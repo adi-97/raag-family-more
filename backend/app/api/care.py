@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import adult_member, family_or_404, get_now, get_session, ist_iso, member_in_family
+from app.api.deps import adult_member, family_or_404, get_now, get_session, member_in_family
+from app.timeutil import ist_iso
 from app.calls.service import new_call
 from app.models import Call, CallStatus, ConsentStatus, Expense, Mood, Reading, Reminder, ReminderEvent, ReminderKind, Role
 from app.services.check_in import MAX_PAISE, current_month, month_bounds, reading_out, shared_expenses

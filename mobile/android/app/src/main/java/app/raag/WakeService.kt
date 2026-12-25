@@ -150,13 +150,15 @@ class WakeService : Service(), RecognitionListener {
         private const val LISTENING_ID = 1
         private const val ALERT_ID = 2
         private const val DEBOUNCE_MS = 3_000L
-        private val WAKE_NAMES = setOf("rag", "raga")
-        private const val GRAMMAR = "[\"hey rag\", \"hey raga\", \"hey rock\", \"hey rug\", \"hey rob\", \"hey\", \"okay\", \"hello\", \"[unk]\"]"
+        private val WAKE_CALLS = setOf("hey", "a", "ay", "hi", "o")
+        private val WAKE_NAMES = setOf("rag", "raga", "rog", "ragu")
+        private val GRAMMAR = (WAKE_CALLS.flatMap { call -> WAKE_NAMES.map { "\"$call $it\"" } } +
+            listOf("\"hey rock\"", "\"hey rug\"", "\"hey rob\"", "\"hey\"", "\"okay\"", "\"hello\"", "\"[unk]\""))
+            .joinToString(", ", "[", "]")
 
         fun isWake(text: String): Boolean {
             val words = text.lowercase().split(" ").filter { it.isNotBlank() }
-            val at = words.indexOf("hey")
-            return at >= 0 && at + 1 < words.size && words[at + 1] in WAKE_NAMES
+            return words.zipWithNext().any { (call, name) -> call in WAKE_CALLS && name in WAKE_NAMES }
         }
 
         fun start(context: Context) {

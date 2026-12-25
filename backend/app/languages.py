@@ -42,3 +42,38 @@ NATIVE_NAMES = {
     Language.TAMIL: "தமிழ்",
     Language.TELUGU: "తెలుగు",
 }
+
+SCRIPT_BLOCKS = (
+    (0x0900, Language.HINDI),
+    (0x0980, Language.BENGALI),
+    (0x0A00, Language.PUNJABI),
+    (0x0A80, Language.GUJARATI),
+    (0x0B00, Language.ODIA),
+    (0x0B80, Language.TAMIL),
+    (0x0C00, Language.TELUGU),
+    (0x0C80, Language.KANNADA),
+    (0x0D00, Language.MALAYALAM),
+)
+BLOCK_SIZE = 0x80
+DEVANAGARI = {Language.HINDI, Language.MARATHI}
+
+
+def _script_of(ch: str) -> Language | None:
+    point = ord(ch)
+    if ch.isascii():
+        return Language.ENGLISH if ch.isalpha() else None
+    return next((lang for start, lang in SCRIPT_BLOCKS if start <= point < start + BLOCK_SIZE), None)
+
+
+def written_in(text: str, usual: str) -> str:
+    counts: dict[Language, int] = {}
+    for ch in text:
+        lang = _script_of(ch)
+        if lang:
+            counts[lang] = counts.get(lang, 0) + 1
+    if not counts:
+        return usual
+    found = max(counts, key=counts.get)
+    if found == Language.HINDI and usual in DEVANAGARI:
+        return usual
+    return found.value

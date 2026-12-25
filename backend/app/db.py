@@ -64,6 +64,11 @@ def make_session_factory(engine: Engine) -> sessionmaker:
 def init_db(engine: Engine) -> None:
     from app import models
 
+    if engine.dialect.name != "sqlite":
+        from app.migrate import upgrade
+
+        upgrade(engine)
+        return
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
 

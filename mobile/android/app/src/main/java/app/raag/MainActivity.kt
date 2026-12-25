@@ -28,6 +28,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -90,7 +93,9 @@ class MainActivity : Activity() {
         }
         column.addView(label("Raag", 34f, true))
         column.addView(label("Where care sounds like family.", 18f, false))
-        column.addView(label("Paste Amma's link from the Family Hub (Family → Amma's screen).", 18f, false).apply { setPadding(0, 48, 0, 12) })
+        column.addView(label("Scan the QR code on Amma's card in the Family Hub (Users & access).", 18f, false).apply { setPadding(0, 48, 0, 12) })
+        column.addView(button("Scan QR code") { scan() })
+        column.addView(label("Or paste her link:", 16f, false).apply { setPadding(0, 36, 0, 12) })
         val field = EditText(this).apply {
             hint = "http://192.168.1.10:8765/link/…"
             textSize = 18f
@@ -98,21 +103,30 @@ class MainActivity : Activity() {
             setText(saved?.page ?: "")
         }
         column.addView(field)
-        column.addView(button("Save and continue") {
-            val link = Prefs.parse(field.text.toString())
-            if (link == null) {
-                Toast.makeText(this, "That doesn't look like Amma's link", Toast.LENGTH_LONG).show()
-            } else {
-                Prefs.saveLink(this, link)
-                val need = missing()
-                if (need.isEmpty()) show() else requestPermissions(need.toTypedArray(), PERMISSIONS)
-            }
-        })
+        column.addView(button("Save and continue") { useLink(field.text.toString()) })
         column.addView(label("For \"Hey Raag\" to open Raag by itself, allow it to display over other apps.", 16f, false).apply { setPadding(0, 48, 0, 12) })
         column.addView(button(if (Settings.canDrawOverlays(this)) "Allowed ✓" else "Allow Raag to open by itself") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         })
         setContentView(ScrollView(this).apply { addView(column) })
+    }
+
+    private fun useLink(text: String) {
+        val link = Prefs.parse(text)
+        if (link == null) {
+            Toast.makeText(this, "That doesn't look like Amma's link", Toast.LENGTH_LONG).show()
+            return
+        }
+        Prefs.saveLink(this, link)
+        val need = missing()
+        if (need.isEmpty()) show() else requestPermissions(need.toTypedArray(), PERMISSIONS)
+    }
+
+    private fun scan() {
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { code -> useLink(code.rawValue ?: "") }
+            .addOnFailureListener { Toast.makeText(this, "Couldn't scan. Paste the link instead.", Toast.LENGTH_LONG).show() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

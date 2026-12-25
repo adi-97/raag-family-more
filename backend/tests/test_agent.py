@@ -166,3 +166,109 @@ def test_the_agent_sees_the_conversation_so_far(home):
     first, second = planner.seen[0][0], planner.seen[1][0]
     assert "conversation with her so far" not in first
     assert "என் மகள் பத்தி யோசிக்கிறேன்" in second and "உங்க மகள் பிரியா நலமா?" in second
+
+
+def test_she_is_never_put_through_to_someone_she_did_not_name(home):
+    say, _ = home
+    planner = SequencePlanner(
+        ToolCall("call_family", {"member_id": 1, "her_words": "Arjun கிட்ட பேசணும்"}),
+        ToolCall("reply", {"text": "Arjun-க்கு போன் இல்லை அம்மா. Priya-வை கூப்பிடட்டுமா?"}),
+    )
+    agent.set_planner(planner)
+    r = say("Arjun கிட்ட பேசணும்")
+    assert "action" not in r and "Priya" in r["reply"]
+
+
+def test_a_call_needs_her_to_ask_for_one(home):
+    say, _ = home
+    agent.set_planner(SequencePlanner(
+        ToolCall("call_family", {"member_id": 1, "her_words": "இன்னைக்கு மழை வருமா?"}),
+        ToolCall("reply", {"text": "மழை பற்றி எனக்குத் தெரியாது அம்மா."}),
+    ))
+    r = say("இன்னைக்கு மழை வருமா?")
+    assert "action" not in r and r["reply"].startswith("மழை")
+    agent.set_planner(SequencePlanner(ToolCall("call_family", {"member_id": 1, "her_words": "சரி, கூப்பிடு"})))
+    assert "action" in say("சரி, கூப்பிடு")
+
+
+def test_her_yes_calls_the_parent_she_was_offered_for_a_grandchild(home):
+    say, ids = home
+    agent.set_planner(SequencePlanner(ToolCall("reply", {"text": "Arjun-க்கு போன் இல்லை அம்மா. Priya-வை கூப்பிடட்டுமா?"})))
+    say("Arjun கிட்ட பேசணும்")
+    agent.set_planner(SequencePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "Arjun கிட்ட பேசணும்"})))
+    r = say("சரி, கூப்பிடு")
+    assert r["action"]["call"] == ids["Priya"]
+
+
+def test_a_yes_without_that_offer_calls_no_one(home):
+    say, ids = home
+    agent.set_planner(SequencePlanner(ToolCall("reply", {"text": "Rahul-ஐ கூப்பிடட்டுமா?"})))
+    say("Arjun கிட்ட பேசணும்")
+    agent.set_planner(SequencePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "Arjun கிட்ட பேசணும்"})))
+    assert "action" not in say("சரி")
+
+
+class FakeDecider:
+    def __init__(self, intent, who, sure=0.95):
+        self.answers, self.seen = {"intent": (intent, sure), "who": (who, sure)}, []
+
+    def decide(self, state, questions):
+        self.seen.append((state, questions))
+        return self.answers
+
+
+@pytest.fixture
+def decide():
+    def install(intent, who, sure=0.95):
+        fake = FakeDecider(intent, who, sure)
+        agent.set_decider(fake)
+        return fake
+    yield install
+    agent.set_decider(agent.NullDecider())
+
+
+def test_prism_starts_a_named_call_without_the_planner(home, decide):
+    say, ids = home
+    planner = use(None)
+    prism = decide("call_family", f"m{ids['Priya']}")
+    r = say("Priya kitta pesanum")
+    assert r["action"]["call"] == ids["Priya"] and planner.seen == []
+    state, questions = prism.seen[0]
+    assert "Priya kitta pesanum" in state and f"m{ids['Arjun']}" not in questions["who"]["criteria"]
+
+
+def test_unsure_prism_falls_back_to_the_planner(home, decide):
+    say, ids = home
+    planner = use(ToolCall("reply", {"text": "சரி"}))
+    decide("call_family", f"m{ids['Priya']}", sure=0.6)
+    assert say("Priya kitta pesanum")["reply"] == "சரி" and len(planner.seen) == 1
+
+
+def test_code_still_checks_what_prism_picked(home, decide):
+    say, ids = home
+    planner = use(ToolCall("reply", {"text": "சரி"}))
+    decide("call_family", f"m{ids['Rahul']}")
+    r = say("Priya kitta pesanum")
+    assert "action" not in r and len(planner.seen) == 1
+
+
+def test_reply_language_follows_her_script(home):
+    from app.services import translation
+
+    class Says:
+        def __init__(self, code):
+            self.code = code
+
+        def identify(self, text):
+            return self.code
+
+    say, ids = home
+    assert say("ভালো আছি")["language"] == "bn-IN"
+    translation.set_identifier(Says("ta-IN"))
+    try:
+        assert "language" not in say("nalla irukken")
+        translation.set_identifier(Says("en-IN"))
+        assert say("I am fine today")["language"] == "en-IN"
+    finally:
+        translation.set_identifier(translation.NullIdentifier())
+    assert "language" not in say("I am fine today")

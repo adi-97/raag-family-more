@@ -1,4 +1,30 @@
-import { html, join } from "../lib.js";
+import { dayLabel, html, join } from "../lib.js";
+import { dateText, monthText, speechCode, weekdayText } from "../languages.js";
+
+export const tr = (text, vars) => window.__raagCtx.tr(text, vars);
+const locale = () => speechCode(window.__raagCtx.lang);
+
+export function clock(iso) {
+  const [h, m] = String(iso).slice(11, 16).split(":").map(Number);
+  return new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+}
+
+export function dayText(dateStr, todayStr) {
+  const label = dayLabel(dateStr, todayStr);
+  if (label === "Today") return tr("Today");
+  if (label === "Tomorrow") return tr("Tomorrow");
+  return dateText(new Date(`${dateStr}T12:00:00+05:30`), window.__raagCtx.lang);
+}
+
+export const weekdayName = (i) => weekdayText((i + 1) % 7, window.__raagCtx.lang);
+export const monthName = (i) => monthText(i, window.__raagCtx.lang);
+
+export function agoText(n) {
+  if (n == null) return tr("no call logged yet");
+  if (n === 0) return tr("today");
+  if (n === 1) return tr("yesterday");
+  return tr("{n} days ago", { n });
+}
 
 const WORDS = {
   scheduled: "scheduled",
@@ -21,10 +47,10 @@ const WORDS = {
 const TONE = { done: "ok", completed: "ok", delivered: "warn", planned: "warn", later: "warn", missed: "bad", declined: "bad", failed: "bad", no_answer: "bad", skipped: "mute", cancelled: "mute" };
 
 export function chip(status, tones = TONE, words = WORDS) {
-  return html`<span class="chip ${tones[status] ?? ""}">${words[status] ?? String(status).replaceAll("_", " ")}</span>`;
+  return html`<span class="chip ${tones[status] ?? ""}">${tr(words[status] ?? String(status).replaceAll("_", " "))}</span>`;
 }
 
-export const empty = (text) => html`<p class="empty">${text}</p>`;
+export const empty = (text) => html`<p class="empty">${tr(text)}</p>`;
 
 export const nameOf = (m) => m.form_of_address || m.name;
 
@@ -34,14 +60,14 @@ export function memberOptions(members, selected) {
 
 export function deleteButton(ctx, key, label = "Delete") {
   return ctx.confirming === key
-    ? html`<button class="btn sm danger-solid" data-action="delete" data-key="${key}">Sure? ${label}</button><button class="btn sm" data-action="cancel" data-key="${key}">Keep</button>`
-    : html`<button class="btn sm danger" data-action="ask-delete" data-key="${key}">${label}</button>`;
+    ? html`<button class="btn sm danger-solid" data-action="delete" data-key="${key}">${tr("Sure? {action}", { action: tr(label) })}</button><button class="btn sm" data-action="cancel" data-key="${key}">${tr("Keep")}</button>`
+    : html`<button class="btn sm danger" data-action="ask-delete" data-key="${key}">${tr(label)}</button>`;
 }
 
 export const isEditing = (ctx, key) => ctx.editing === key;
 
 export function editActions(label = "Save") {
-  return html`<div class="actions"><button class="btn primary sm">${label}</button><button type="button" class="btn sm" data-action="cancel">Cancel</button></div>`;
+  return html`<div class="actions"><button class="btn primary sm">${tr(label)}</button><button type="button" class="btn sm" data-action="cancel">${tr("Cancel")}</button></div>`;
 }
 
 export const sharedActions = {

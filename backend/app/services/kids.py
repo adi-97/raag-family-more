@@ -2,10 +2,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.calls.service import address_of, caregiver
-from app.languages import Language
+from app.services import prefs
 from app.models import (
     Channel,
     DoneRule,
@@ -26,7 +26,6 @@ BEDTIME = time(20, 30)
 BEDTIME_STORY = "bedtime_story"
 CLOSED_STATUSES = {"done", "skipped", "cancelled", "declined"}
 QUIET_ELDER_KINDS = {ReminderKind.MEDICINE, ReminderKind.CHECK_IN, ReminderKind.HABIT, ReminderKind.BRIEF}
-GRANDPARENT_WORDS = {Language.MALAYALAM: "Ammamma", Language.TAMIL: "Paati", Language.HINDI: "Dadi"}
 DAY_FORMAT = "%a %d %b"
 
 
@@ -40,7 +39,7 @@ class Window:
 
 
 def grandparent_word(elder: Member) -> str:
-    return GRANDPARENT_WORDS.get(elder.language) or address_of(elder)
+    return prefs.grandkids_call(object_session(elder), elder)
 
 
 def parent_of(session: Session, child: Member) -> Member | None:

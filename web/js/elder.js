@@ -1,18 +1,17 @@
-import { $, api, esc, html, istDate, join, raw, toast } from "./lib.js";
+import { $, api, esc, html, istDate, join, raw, toast, wireMenus } from "./lib.js";
+import { HELLO, floatingSneham } from "./sneham.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
-import { brandName, pickerOptions, speechCode, storedLanguage } from "./languages.js";
+import { brandName, dateText, pick, pickerOptions, storedLanguage } from "./languages.js";
 import { canHear, hear, setVoiceToken, speak as talk } from "./talk.js";
 import { mountVoiceNotes, playVoice } from "./elder-voice.js";
 import { helpButton, tour } from "./tour.js";
 import { ELDER_TOUR } from "./tours.js";
+import { applyTheme, setThemeDefaults } from "./themes.js";
+
+wireMenus();
 
 const LANG_KEY = "elderLang";
-const MIC_BLOCKED = {
-  "en-IN": "The mic needs a secure https link. Please type instead.",
-  "ta-IN": "மைக் வேலை செய்ய https இணைப்பு தேவை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.",
-  "hi-IN": "माइक के लिए https लिंक चाहिए। कृपया लिखकर भेजें।",
-  "ml-IN": "മൈക്കിന് https ലിങ്ക് വേണം. ദയവായി ടൈപ്പ് ചെയ്യുക.",
-};
+const MIC_BLOCKED = ["The mic needs a secure https link. Please type instead.", "மைக் வேலை செய்ய https இணைப்பு தேவை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.", "माइक के लिए https लिंक चाहिए। कृपया लिखकर भेजें।", "മൈക്കിന് https ലിങ്ക് വേണം. ദയവായി ടൈപ്പ് ചെയ്യുക.", "মাইকের একটি সুরক্ষিত https লিঙ্ক প্রয়োজন। অনুগ্রহ করে টাইপ করুন।", "માઇકને સુરક્ષિત https લિંકની જરૂર છે. કૃપા કરીને તેના બદલે ટાઇપ કરો.", "ಮೈಕ್‌ಗೆ ಸುರಕ್ಷಿತ https ಲಿಂಕ್ ಅಗತ್ಯವಿದೆ. ದಯವಿಟ್ಟು ಬದಲಿಗೆ ಟೈಪ್ ಮಾಡಿ.", "माइकला सुरक्षित https लिंकची आवश्यकता आहे. कृपया त्याऐवजी टाइप करा.", "ମାଇକ୍କୁ ଏକ ସୁରକ୍ଷିତ https ଲିଙ୍କ୍ ଦରକାର। ଦୟାକରି ଏହା ବଦଳରେ ଟାଇପ୍ କରନ୍ତୁ।", "ਮਾਈਕ ਨੂੰ ਇੱਕ ਸੁਰੱਖਿਅਤ https ਲਿੰਕ ਦੀ ਲੋੜ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਇਸ ਦੀ ਬਜਾਏ ਟਾਈਪ ਕਰੋ।", "మైక్‌కు సురక్షితమైన https లింక్ అవసరం. దయచేసి బదులుగా టైప్ చేయండి."];
 const COLORS = [
   "linear-gradient(135deg,#f3c95b,#c9891a)",
   "linear-gradient(135deg,#7fc8a9,#2f8a63)",
@@ -45,7 +44,7 @@ async function recoverTokenFromActiveFamily() {
   return null;
 }
 
-const speak = (text) => talk(text, state.lang);
+const speak = (text, lang = state.lang) => talk(text, lang);
 
 function bubble(who, content) {
   const el = document.createElement("div");
@@ -86,10 +85,10 @@ async function ask(text) {
       callBubble(contact, res.action.tel ?? `tel:${contact.phone}`, pending);
     } else if (res.joy) {
       pending.innerHTML = html`${res.reply}${res.link ? html`<a class="call-now joy-link" href="${res.link.url}" ${res.link.url.startsWith("/") ? "" : raw('target="_blank" rel="noopener"')}>▶ ${res.link.label}</a>` : ""}`.__html;
-      speak(res.reply);
+      speak(res.reply, res.language);
     } else if (res.reply && !res.choices) {
       pending.textContent = res.reply;
-      speak(res.reply);
+      speak(res.reply, res.language);
     } else {
       pending.textContent = state.t.notSure;
       speak(state.t.notSure);
@@ -133,8 +132,9 @@ function messageItems() {
   return [
     ...state.postcards.map((p) => ({
       from: localName(state.lang, p.from),
-      text: p.audio_seconds && p.original_text === "🎤" ? `🎙️ ${p.audio_seconds}s` : localMessage(state.lang, p.translated_text || p.original_text || p.text),
+      text: p.audio_seconds && p.original_text === "🎤" ? `🎙️ ${p.audio_seconds}s` : localMessage(state.lang, p.text || p.original_text),
       voice: p.audio_seconds ? p.id : null,
+      heard: Boolean(p.audio_seconds && p.original_text && p.original_text !== "🎤"),
     })),
     ...(state.data?.messages ?? []).map((m) => ({
       from: localName(state.lang, m.from),
@@ -159,31 +159,51 @@ function renderMessages() {
           <button type="button" class="play-btn" data-play="${i}" aria-label="${state.t.play}">
             <span aria-hidden="true">${m.voice ? "▶️" : "🔊"}</span> <span>${state.t.play}</span>
           </button>
+          ${m.heard ? html`<button type="button" class="play-btn" data-say-text="${i}"><span aria-hidden="true">🔊</span> <span>${pick(IN_MY_LANGUAGE, state.lang)}</span></button>` : ""}
         </div>`,
     ),
   );
   mountVoiceNotes(state.token, state.data, state.lang);
 }
 
-const GAMES_LABEL = { "en-IN": "Games", "ta-IN": "விளையாட்டு", "hi-IN": "खेल", "ml-IN": "കളികൾ" };
+let sneham = null;
+
+function mountSneham() {
+  sneham ??= floatingSneham(() => {
+    document.querySelector('.book-tab[data-page="assistant-card"]')?.click();
+    $("#say")?.focus();
+  });
+  const message = (HELLO[state.lang] ?? HELLO["en-IN"]).replace("{assistant}", state.data?.assistant ?? "Sneham");
+  sneham.say(message);
+  sneham.close(state.t.close);
+  return sneham;
+}
+
+const IN_MY_LANGUAGE = ["In my language", "என் மொழியில்", "मेरी भाषा में", "എന്റെ ഭാഷയിൽ", "আমার ভাষায়", "મારી ભાષામાં", "ನನ್ನ ಭಾಷೆಯಲ್ಲಿ", "माझ्या भाषेत", "ମୋ ଭାଷାରେ", "ਮੇਰੀ ਭਾਸ਼ਾ ਵਿੱਚ", "నా భాషలో"];
+const GAMES_LABEL = ["Games", "விளையாட்டு", "खेल", "കളികൾ", "গেমস", "રમતો", "ಆಟಗಳು", "खेळ", "ଖେଳଗୁଡ଼ିକ", "ਖੇਡਾਂ", "ఆటలు"];
+
+const tourNames = () => ({ assistant: state.data?.assistant ?? "", elder: state.data ? localName(state.lang, state.data.name) : "" });
 
 function renderChrome() {
   const { t, lang } = state;
   document.documentElement.lang = lang.slice(0, 2);
-  $("#games-label").textContent = GAMES_LABEL[lang] ?? GAMES_LABEL["en-IN"];
+  $("#games-label").textContent = pick(GAMES_LABEL, lang);
+  for (const menu of document.querySelectorAll(".menu-btn")) {
+    menu.setAttribute("aria-label", t.menu);
+    menu.title = t.menu;
+  }
+  $("#foot-family").textContent = t.familyHub;
   $("#games-link").href = state.token ? `/games?t=${state.token}` : "/games";
   $("#back-raag").textContent = `← ${brandName(lang)}`;
   $("#foot-raag").textContent = brandName(lang);
   document.title = document.title.replace(/^[^·]+·/, `${brandName(lang)} ·`);
   $(".elder-top-bar .tour-help")?.remove();
-  $("#games-link").after(helpButton(lang, () => tour("elder", ELDER_TOUR, { lang: state.lang, force: true })));
+  $("#games-link").after(helpButton(lang, () => tour("elder", ELDER_TOUR, { lang: state.lang, force: true, names: tourNames() })));
+  if (sneham) mountSneham();
   const elderName = state.data ? localName(lang, state.data.name) : "";
+  if (elderName) document.title = `${brandName(lang)} · ${elderName}`;
   $("#hello").textContent = elderName ? `${t.hello}, ${elderName}` : t.hello;
-  $("#when").textContent = new Date().toLocaleDateString(speechCode(lang), {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  $("#when").textContent = dateText(new Date(), lang, true);
   $("#family-heading").textContent = `📞 ${t.familyHeading}`;
   $("#voice-heading").textContent = `🎤 ${t.voiceHeading}`;
   $("#say").placeholder = t.placeholder;
@@ -221,7 +241,7 @@ function setupVoice() {
   const mic = $("#mic");
   if (window.RaagNative) return;
   if (!canHear()) {
-    mic.onclick = () => toast(MIC_BLOCKED[state.lang] ?? MIC_BLOCKED["en-IN"]);
+    mic.onclick = () => toast(pick(MIC_BLOCKED, state.lang));
     return;
   }
   mic.onclick = async () => {
@@ -260,6 +280,10 @@ async function load() {
   }
   setConnectedState(true);
   setVoiceToken(state.token);
+  localStorage.setItem("elderName", state.data.name);
+  setThemeDefaults(state.data.themes);
+  applyTheme("elder");
+  document.dispatchEvent(new Event("raag:theme"));
   if (!localStorage.getItem(LANG_KEY)) {
     state.lang = storedLanguage(LANG_KEY, state.data.language);
     state.t = strings(state.lang);
@@ -271,8 +295,29 @@ async function load() {
   const postcards = await api(`/v1/link/${state.token}/postcards`).catch(() => []);
   state.postcards = Array.isArray(postcards) ? postcards : postcards.postcards ?? [];
   renderMessages();
-  tour("elder", ELDER_TOUR, { lang: state.lang });
+  tour("elder", ELDER_TOUR, { lang: state.lang, names: tourNames() });
+  mountSneham().greet();
 }
+
+const LIVE_MS = 30 * 1000;
+let lastSeen = "";
+
+async function refreshQuietly() {
+  if (document.hidden || !state.token) return;
+  const [data, postcards] = await Promise.all([api(`/v1/link/${state.token}`).catch(() => null), api(`/v1/link/${state.token}/postcards`).catch(() => null)]);
+  if (!data) return;
+  const cards = Array.isArray(postcards) ? postcards : postcards?.postcards ?? state.postcards;
+  const seen = JSON.stringify([data, cards]);
+  if (seen === lastSeen) return;
+  lastSeen = seen;
+  state.data = data;
+  state.postcards = cards;
+  renderContacts();
+  renderMessages();
+}
+
+setInterval(refreshQuietly, LIVE_MS);
+document.addEventListener("visibilitychange", refreshQuietly);
 
 $("#elder-seed")?.addEventListener("click", async (ev) => {
   const btn = ev.currentTarget;
@@ -309,6 +354,8 @@ $("#quick-asks")?.addEventListener("click", (ev) => {
 });
 
 $("#messages").addEventListener("click", (ev) => {
+  const said = ev.target.closest("[data-say-text]");
+  if (said) return speak(messageItems()[Number(said.dataset.sayText)].text, state.lang);
   const b = ev.target.closest("[data-play]");
   if (!b) return;
   const m = messageItems()[Number(b.dataset.play)];

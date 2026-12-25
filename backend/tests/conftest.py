@@ -25,6 +25,8 @@ from app.models import (
 from app.timeutil import IST
 
 os.environ["SARVAM_AGENT"] = "0"
+os.environ["NEWS_FEED"] = "0"
+os.environ["WEATHER_FEED"] = "0"
 
 
 def ist(y, m, d, hh=0, mm=0):

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, photo_url
 from app.models import Clip, Member, MemberStatus, Role
+from app.services import prefs
 
 router = APIRouter(prefix="/v1/link", tags=["elder link"])
 
@@ -22,8 +23,10 @@ def link_data(token: str, session: Session = Depends(get_session)):
     names = {m.id: m.name for m in family}
     clips = session.scalars(select(Clip).where(Clip.family_id == elder.family_id).order_by(Clip.created_at.desc()))
     return {
-        "name": elder.form_of_address or elder.name,
+        "name": prefs.elder_word(elder),
         "language": elder.language,
+        "assistant": prefs.assistant_name(session, elder.family_id),
+        "themes": prefs.merged(session, elder.family_id)["themes"],
         "contacts": [
             {"id": m.id, "name": m.name, "phone": m.phone, "role": m.role, "relation": m.relation, "photo_url": photo_url(m)}
             for m in family

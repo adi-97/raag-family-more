@@ -33,66 +33,77 @@ function profileCard(ctx, data) {
   const p = data.profile ?? {};
   if (isEditing(ctx, "profile")) {
     return html`<form class="form" data-form="profile">
-      ${join(PROFILE.map(([k, label, ph]) => html`<label class="field ${k === "emergency_notes" || k === "conditions" ? "full" : ""}">${label}<input name="${k}" value="${p[k] ?? ""}" placeholder="${ph}"></label>`))}
-      <label class="field">Book appointments on<select name="booking_app"><option value="">Family's first choice (Apps)</option>${join(catalog(ctx).map((a) => html`<option value="${a.key}" ${a.key === p.booking_app ? "selected" : ""}>${a.label}</option>`))}<option value="${CUSTOM}" ${p.booking_url && !p.booking_app ? "selected" : ""}>Clinic's own website</option></select></label>
-      <label class="field">Booking link<input name="booking_url" type="url" value="${p.booking_url ?? ""}" placeholder="https://… (optional)"></label>
+      ${join(PROFILE.map(([k, label, ph]) => html`<label class="field ${k === "emergency_notes" || k === "conditions" ? "full" : ""}">${ctx.tr(label)}<input name="${k}" value="${p[k] ?? ""}" placeholder="${ctx.tr(ph)}"></label>`))}
+      <label class="field">${ctx.tr("Book appointments on")}<select name="booking_app"><option value="">${ctx.tr("Family's first choice (Apps)")}</option>${join(catalog(ctx).map((a) => html`<option value="${a.key}" ${a.key === p.booking_app ? "selected" : ""}>${a.label}</option>`))}<option value="${CUSTOM}" ${p.booking_url && !p.booking_app ? "selected" : ""}>${ctx.tr("Clinic's own website")}</option></select></label>
+      <label class="field">${ctx.tr("Booking link")}<input name="booking_url" type="url" value="${p.booking_url ?? ""}" placeholder="${ctx.tr("https://… (optional)")}"></label>
       ${editActions()}
     </form>`;
   }
   const filled = PROFILE.filter(([k]) => p[k]);
   return html`
-    ${filled.length ? html`<dl class="facts">${join(filled.map(([k, label]) => html`<div class="${k === "emergency_notes" ? "wide" : ""}"><dt>${label}</dt><dd>${k === "doctor_phone" ? html`<a href="tel:${p[k]}">${p[k]}</a>` : p[k]}</dd></div>`))}</dl>` : empty("No health profile yet. Add blood group, allergies and the doctor's number for emergencies.")}
+    ${filled.length ? html`<dl class="facts">${join(filled.map(([k, label]) => html`<div class="${k === "emergency_notes" ? "wide" : ""}"><dt>${ctx.tr(label)}</dt><dd>${k === "doctor_phone" ? html`<a href="tel:${p[k]}">${p[k]}</a>` : p[k]}</dd></div>`))}</dl>` : empty(ctx.tr("No health profile yet. Add blood group, allergies and the doctor's number for emergencies."))}
     <div class="book">
-      <strong>📅 Book a consultation</strong>
+      <strong>📅 ${ctx.tr("Book a consultation")}</strong>
       <div class="book-actions">
-        ${p.doctor_phone ? html`<a class="btn" href="tel:${p.doctor_phone}" data-action="call-doctor">📞 Call ${p.doctor_name || "the doctor"}</a>` : ""}
-        <button class="btn primary" data-action="book">Book on ${bookTarget(ctx, p).label} ↗</button>
+        ${p.doctor_phone ? html`<a class="btn" href="tel:${p.doctor_phone}" data-action="call-doctor">📞 ${ctx.tr("Call {doctor}", { doctor: p.doctor_name || ctx.tr("the doctor") })}</a>` : ""}
+        <button class="btn primary" data-action="book">${ctx.tr("Book on {app}", { app: bookTarget(ctx, p).label })} ↗</button>
       </div>
     </div>
-    <div class="card-actions"><button class="btn sm" data-action="edit" data-key="profile">${filled.length ? "Edit profile" : "Add profile"}</button></div>`;
+    <div class="card-actions"><button class="btn sm" data-action="edit" data-key="profile">${ctx.tr(filled.length ? "Edit profile" : "Add profile")}</button></div>`;
+}
+
+function stock(ctx, m) {
+  const left = m.tablets_left == null ? html`<span class="muted">${ctx.tr("Tablet count not set")}</span>` : html`${ctx.tr("{tablets} tablets · about {days} days left", { tablets: m.tablets_left, days: m.days_left })}${m.running_low ? html` <span class="chip bad">${ctx.tr("Running low")}</span>` : ""}`;
+  return html`<form class="stock" data-form="medicine-refill" data-id="${m.id}">
+    <small>${left}</small>
+    <input name="tablets" type="number" min="1" max="1000" placeholder="${ctx.tr("Bought")}" aria-label="${ctx.tr("Tablets bought")}" required>
+    <button class="btn sm">${ctx.tr("Add tablets")}</button>
+  </form>`;
 }
 
 function medicineRow(ctx, m) {
   const key = `medicine:${m.id}`;
   if (isEditing(ctx, key)) {
     return html`<li class="row editing"><form class="form" data-form="medicine-edit" data-id="${m.id}">
-      <label class="field">Medicine<input name="name" value="${m.name}" required></label>
-      <label class="field">When<input name="instructions" value="${m.instructions ?? ""}" placeholder="after breakfast"></label>
-      <label class="field full">Times<input name="times" value="${(m.times ?? []).join(", ")}" placeholder="09:00, 21:00" required></label>
+      <label class="field">${ctx.tr("Medicine")}<input name="name" value="${m.name}" required></label>
+      <label class="field">${ctx.tr("When")}<input name="instructions" value="${m.instructions ?? ""}" placeholder="${ctx.tr("after breakfast")}"></label>
+      <label class="field">${ctx.tr("Times")}<input name="times" value="${(m.times ?? []).join(", ")}" placeholder="09:00, 21:00" required></label>
+      <label class="field">${ctx.tr("Tablets left")}<input name="tablets_left" type="number" min="0" max="1000" value="${m.tablets_left ?? ""}"></label>
       ${editActions()}
     </form></li>`;
   }
   return html`<li class="row ${m.active ? "" : "paused"}">
-    <div class="main"><strong>💊 ${m.name}</strong><small>${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}${m.active ? "" : " · stopped"}</small></div>
-    <div class="side wrap">${m.active ? html`<button class="btn sm" data-action="edit" data-key="${key}">Edit</button>${deleteButton(ctx, key, "Stop")}` : ""}</div>
+    <div class="main"><strong>💊 ${m.name}</strong><small>${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}${m.active ? "" : ` · ${ctx.tr("stopped")}`}</small>${m.active ? stock(ctx, m) : ""}</div>
+    <div class="side wrap">${m.active ? html`<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, ctx.tr("Stop"))}` : ""}</div>
   </li>`;
 }
 
 function medicinesCard(ctx, data, member) {
   const rows = data.medicines ?? [];
   return html`
-    ${rows.length ? html`<ul class="rows">${join(rows.map((m) => medicineRow(ctx, m)))}</ul>` : empty("No medicines yet.")}
-    <details class="add" ${rows.length ? "" : "open"}><summary>+ Add a medicine</summary>
+    ${rows.length ? html`<ul class="rows">${join(rows.map((m) => medicineRow(ctx, m)))}</ul>` : empty(ctx.tr("No medicines yet."))}
+    <details class="add" ${rows.length ? "" : "open"}><summary>+ ${ctx.tr("Add a medicine")}</summary>
       <form class="form" data-form="medicine-add">
-        <label class="field">Medicine<input name="name" placeholder="Amlodipine 5 mg" required></label>
-        <label class="field">When<input name="instructions" placeholder="after breakfast"></label>
-        <label class="field full">Times<input name="times" placeholder="09:00, 21:00" required></label>
-        <div class="actions"><button class="btn primary sm">Add medicine</button><small class="muted">${member.role === "elder" ? "She gets a call at these times." : "A notification at these times."}</small></div>
+        <label class="field">${ctx.tr("Medicine")}<input name="name" placeholder="Amlodipine 5 mg" required></label>
+        <label class="field">${ctx.tr("When")}<input name="instructions" placeholder="${ctx.tr("after breakfast")}"></label>
+        <label class="field">${ctx.tr("Times")}<input name="times" placeholder="09:00, 21:00" required></label>
+        <label class="field">${ctx.tr("Tablets in hand")}<input name="tablets_left" type="number" min="0" max="1000"></label>
+        <div class="actions"><button class="btn primary sm">${ctx.tr("Add medicine")}</button><small class="muted">${ctx.tr(member.role === "elder" ? "She gets a call at these times." : "A notification at these times.")}</small></div>
       </form>
     </details>`;
 }
 
-function trend(readings) {
+function trend(ctx, readings) {
   const bp = readings.filter((r) => r.kind === "bp").slice(0, 14).reverse();
   if (bp.length < 2) return "";
   const w = 320, h = 90, lo = 60, hi = 180;
   const x = (i) => Math.round((i / (bp.length - 1)) * (w - 20)) + 10;
   const y = (v) => Math.round(h - ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * (h - 10)) - 5;
   const line = (k) => bp.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
-  return html`<svg class="trend" viewBox="0 0 ${w} ${h}" role="img" aria-label="Blood pressure trend">
+  return html`<svg class="trend" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.tr("Blood pressure trend")}">
     <rect x="0" y="${y(140)}" width="${w}" height="${y(90) - y(140)}" class="band"></rect>
     <polyline points="${line("systolic")}" class="sys"></polyline><polyline points="${line("diastolic")}" class="dia"></polyline>
-  </svg><p class="legend"><span class="sys">● Upper</span> <span class="dia">● Lower</span> <span class="muted">shaded = 90–140</span></p>`;
+  </svg><p class="legend"><span class="sys">● ${ctx.tr("Upper")}</span> <span class="dia">● ${ctx.tr("Lower")}</span> <span class="muted">${ctx.tr("shaded = 90–140")}</span></p>`;
 }
 
 function readingsCard(ctx, data) {
@@ -100,26 +111,26 @@ function readingsCard(ctx, data) {
   const latest = Object.keys(READINGS).map((k) => readings.find((r) => r.kind === k)).filter(Boolean);
   const today = ctx.todayIst();
   return html`
-    ${latest.length ? html`<div class="stats">${join(latest.map((r) => html`<div class="stat"><div class="v">${value(r)}<small> ${READINGS[r.kind].unit}</small></div><div class="k">${READINGS[r.kind].label} · ${dayLabel(istDate(r.at_ist), today)}</div></div>`))}</div>` : empty("No readings yet. Amma can say them on her evening call, or add one here.")}
-    ${trend(readings)}
-    ${readings.length ? html`<details class="add"><summary>All readings (${readings.length})</summary><ul class="rows compact">${join(readings.map((r) => html`<li class="row"><div class="main"><strong>${READINGS[r.kind]?.label ?? r.kind}: ${value(r)} ${READINGS[r.kind]?.unit ?? r.unit ?? ""}</strong><small>${dayLabel(istDate(r.at_ist), today)}, ${time12(r.at_ist)}</small></div></li>`))}</ul></details>` : ""}
-    <details class="add"><summary>+ Add a reading</summary>
+    ${latest.length ? html`<div class="stats">${join(latest.map((r) => html`<div class="stat"><div class="v">${value(r)}<small> ${READINGS[r.kind].unit}</small></div><div class="k">${ctx.tr(READINGS[r.kind].label)} · ${dayLabel(istDate(r.at_ist), today)}</div></div>`))}</div>` : empty(ctx.tr("No readings yet. {elder} can say them on her evening call, or add one here."))}
+    ${trend(ctx, readings)}
+    ${readings.length ? html`<details class="add"><summary>${ctx.tr("All readings ({n})", { n: readings.length })}</summary><ul class="rows compact">${join(readings.map((r) => html`<li class="row"><div class="main"><strong>${READINGS[r.kind] ? ctx.tr(READINGS[r.kind].label) : r.kind}: ${value(r)} ${READINGS[r.kind]?.unit ?? r.unit ?? ""}</strong><small>${dayLabel(istDate(r.at_ist), today)}, ${time12(r.at_ist)}</small></div></li>`))}</ul></details>` : ""}
+    <details class="add"><summary>+ ${ctx.tr("Add a reading")}</summary>
       <form class="form" data-form="reading" data-kind="bp">
-        <label class="field">Type<select name="kind" data-sets="kind">${join(Object.entries(READINGS).map(([k, r]) => html`<option value="${k}">${r.label}</option>`))}</select></label>
-        <label class="field" data-for-kind="bp">Upper / lower<span class="pair"><input name="systolic" type="number" placeholder="130"><input name="diastolic" type="number" placeholder="85"></span></label>
-        <label class="field" data-for-kind="sugar pulse spo2 weight temperature">Value<input name="value" type="number" step="0.1"></label>
-        <div class="actions"><button class="btn primary sm">Save reading</button></div>
+        <label class="field">${ctx.tr("Type")}<select name="kind" data-sets="kind">${join(Object.entries(READINGS).map(([k, r]) => html`<option value="${k}">${ctx.tr(r.label)}</option>`))}</select></label>
+        <label class="field" data-for-kind="bp">${ctx.tr("Upper / lower")}<span class="pair"><input name="systolic" type="number" placeholder="130"><input name="diastolic" type="number" placeholder="85"></span></label>
+        <label class="field" data-for-kind="sugar pulse spo2 weight temperature">${ctx.tr("Value")}<input name="value" type="number" step="0.1"></label>
+        <div class="actions"><button class="btn primary sm">${ctx.tr("Save reading")}</button></div>
       </form>
     </details>`;
 }
 
-function recordForm(r = {}) {
+function recordForm(ctx, r = {}) {
   return html`
-    <label class="field">Type<select name="kind">${join(RECORD_KINDS.map(([k, label]) => html`<option value="${k}" ${k === r.kind ? "selected" : ""}>${label}</option>`))}</select></label>
-    <label class="field">Date<input name="on" type="date" value="${r.on ?? ""}" required></label>
-    <label class="field">Title<input name="title" value="${r.title ?? ""}" placeholder="BP review" required></label>
-    <label class="field">Doctor<input name="doctor" value="${r.doctor ?? ""}" placeholder="optional"></label>
-    <label class="field full">Notes<textarea name="notes" rows="2" placeholder="What the doctor said, results, next steps">${r.notes ?? ""}</textarea></label>`;
+    <label class="field">${ctx.tr("Type")}<select name="kind">${join(RECORD_KINDS.map(([k, label]) => html`<option value="${k}" ${k === r.kind ? "selected" : ""}>${ctx.tr(label)}</option>`))}</select></label>
+    <label class="field">${ctx.tr("Date")}<input name="on" type="date" value="${r.on ?? ""}" required></label>
+    <label class="field">${ctx.tr("Title")}<input name="title" value="${r.title ?? ""}" placeholder="${ctx.tr("BP review")}" required></label>
+    <label class="field">${ctx.tr("Doctor")}<input name="doctor" value="${r.doctor ?? ""}" placeholder="${ctx.tr("optional")}"></label>
+    <label class="field full">${ctx.tr("Notes")}<textarea name="notes" rows="2" placeholder="${ctx.tr("What the doctor said, results, next steps")}">${r.notes ?? ""}</textarea></label>`;
 }
 
 function recordsCard(ctx, data) {
@@ -127,12 +138,12 @@ function recordsCard(ctx, data) {
   return html`
     ${rows.length ? html`<ol class="timeline">${join(rows.map((r) => {
       const key = `record:${r.id}`;
-      if (isEditing(ctx, key)) return html`<li class="editing"><form class="form" data-form="record-edit" data-id="${r.id}">${recordForm(r)}${editActions()}</form></li>`;
+      if (isEditing(ctx, key)) return html`<li class="editing"><form class="form" data-form="record-edit" data-id="${r.id}">${recordForm(ctx, r)}${editActions()}</form></li>`;
       return html`<li><span class="dot">${RECORD_ICON[r.kind] ?? "📌"}</span><div class="main"><strong>${r.title}</strong><small>${r.on}${r.doctor ? ` · ${r.doctor}` : ""}</small>${r.notes ? html`<p>${r.notes}</p>` : ""}</div>
-        <div class="side wrap"><button class="btn sm" data-action="edit" data-key="${key}">Edit</button>${deleteButton(ctx, key)}</div></li>`;
-    }))}</ol>` : empty("No records yet. Add doctor visits, test reports and prescriptions to keep them in one place.")}
-    <details class="add" ${rows.length ? "" : "open"}><summary>+ Add a record</summary>
-      <form class="form" data-form="record-add">${recordForm({ on: ctx.todayIst(), kind: "visit" })}<div class="actions"><button class="btn primary sm">Add record</button></div></form>
+        <div class="side wrap"><button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, ctx.tr("Delete"))}</div></li>`;
+    }))}</ol>` : empty(ctx.tr("No records yet. Add doctor visits, test reports and prescriptions to keep them in one place."))}
+    <details class="add" ${rows.length ? "" : "open"}><summary>+ ${ctx.tr("Add a record")}</summary>
+      <form class="form" data-form="record-add">${recordForm(ctx, { on: ctx.todayIst(), kind: "visit" })}<div class="actions"><button class="btn primary sm">${ctx.tr("Add record")}</button></div></form>
     </details>`;
 }
 
@@ -140,6 +151,7 @@ function body(f, keys) {
   return Object.fromEntries(keys.map((k) => [k, (f.get(k) ?? "").toString().trim() || null]));
 }
 
+const tablets = (f) => (f.get("tablets_left") === "" || f.get("tablets_left") == null ? null : Number(f.get("tablets_left")));
 const timesOf = (f) => String(f.get("times")).split(",").map((t) => t.trim()).filter(Boolean).map((t) => t.padStart(5, "0"));
 
 export default {
@@ -153,19 +165,19 @@ export default {
   },
   render(ctx) {
     const member = selected(ctx);
-    if (!member) return empty("Add a family member first.");
+    if (!member) return empty(ctx.tr("Add a family member first."));
     const data = ctx.extra.medical ?? {};
     if (data.member_id !== member.id) return html`${picker(ctx, member)}<div class="grid"><div class="card skeleton" style="height:180px"></div></div>`;
     return html`
       ${picker(ctx, member)}
       <div class="cols">
         <div class="grid">
-          <div class="card"><h2>🩺 Health profile <small>${nameOf(member)}</small></h2>${profileCard(ctx, data)}</div>
-          <div class="card"><h2>📈 Readings</h2>${readingsCard(ctx, data)}</div>
-          <div class="card"><h2>🗂️ Visits, reports & prescriptions</h2>${recordsCard(ctx, data)}</div>
+          <div class="card"><h2>🩺 ${ctx.tr("Health profile")} <small>${nameOf(member)}</small></h2>${profileCard(ctx, data)}</div>
+          <div class="card"><h2>📈 ${ctx.tr("Readings")}</h2>${readingsCard(ctx, data)}</div>
+          <div class="card"><h2>🗂️ ${ctx.tr("Visits, reports & prescriptions")}</h2>${recordsCard(ctx, data)}</div>
         </div>
         <div class="grid sticky">
-          <div class="card"><h2>💊 Medicines</h2>${medicinesCard(ctx, data, member)}</div>
+          <div class="card"><h2>💊 ${ctx.tr("Medicines")}</h2>${medicinesCard(ctx, data, member)}</div>
         </div>
       </div>`;
   },
@@ -191,7 +203,7 @@ export default {
       const [kind, id] = d.key.split(":");
       const path = kind === "medicine" ? `medicines/${id}` : `medical/records/${id}`;
       ctx.confirming = null;
-      ctx.run(() => ctx.api(`${base(ctx)}/${path}`, { method: "DELETE" }), kind === "medicine" ? "Medicine stopped. No more reminders for it." : "Record removed.", b);
+      ctx.run(() => ctx.api(`${base(ctx)}/${path}`, { method: "DELETE" }), ctx.tr(kind === "medicine" ? "Medicine stopped. No more reminders for it." : "Record removed."), b);
     },
   },
   forms: {
@@ -201,21 +213,24 @@ export default {
         const values = { ...body(f, PROFILE.map(([k]) => k)), booking_app: app && app !== CUSTOM ? app : null, booking_url: safeUrl(String(f.get("booking_url") || "").trim()) };
         await ctx.api(`${base(ctx)}/members/${ctx.medicalMember}/medical/profile`, { method: "PUT", body: values });
         ctx.editing = null;
-      }, "Profile saved.");
+      }, ctx.tr("Profile saved."));
     },
     "medicine-add"(ctx, f, form) {
       const clip = ctx.data.clips.find((c) => c.purpose === "medicine_time");
       ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), opening_clip_id: clip?.id ?? null } });
+        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), opening_clip_id: clip?.id ?? null, tablets_left: tablets(f) } });
         form.reset();
         await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
-      }, "Medicine added. Reminders are set.");
+      }, ctx.tr("Medicine added. Reminders are set."));
+    },
+    "medicine-refill"(ctx, f, form) {
+      ctx.run(() => ctx.api(`${base(ctx)}/medicines/${form.dataset.id}/refill`, { method: "POST", body: { tablets: Number(f.get("tablets")) } }), ctx.tr("Tablets added."));
     },
     "medicine-edit"(ctx, f, form) {
       ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}`, { method: "PATCH", body: { name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
+        await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}`, { method: "PATCH", body: { name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), tablets_left: tablets(f) } });
         ctx.editing = null;
-      }, "Medicine updated. Reminder times changed.");
+      }, ctx.tr("Medicine updated. Reminder times changed."));
     },
     reading(ctx, f, form) {
       const kind = f.get("kind");
@@ -226,30 +241,30 @@ export default {
         await ctx.api(`${base(ctx)}/readings`, { method: "POST", body: { member_id: ctx.medicalMember, kind, ...reading } });
         form.reset();
         form.dataset.kind = "bp";
-      }, "Reading saved.");
+      }, ctx.tr("Reading saved."));
     },
     "record-add"(ctx, f, form) {
       ctx.run(async () => {
         await ctx.api(`${base(ctx)}/medical/records`, { method: "POST", body: { member_id: ctx.medicalMember, kind: f.get("kind"), ...body(f, ["title", "on", "doctor", "notes"]) } });
         form.reset();
-      }, "Record added.");
+      }, ctx.tr("Record added."));
     },
     "record-edit"(ctx, f, form) {
       ctx.run(async () => {
         await ctx.api(`${base(ctx)}/medical/records/${form.dataset.id}`, { method: "PATCH", body: { kind: f.get("kind"), ...body(f, ["title", "on", "doctor", "notes"]) } });
         ctx.editing = null;
-      }, "Record updated.");
+      }, ctx.tr("Record updated."));
     },
   },
 };
 
 registerHandoff("booking", {
-  question: (b) => `Did you book an appointment for ${b.name}?`,
+  question: (b, ctx) => ctx.tr("Did you book an appointment for {name}?", { name: b.name }),
   fields: (b, ctx) => html`
-    <label class="field">Date<input name="on" type="date" value="${ctx.todayIst()}" required></label>
-    <label class="field">Time<input name="time" type="time" value="10:00" required></label>
-    <label class="field">With<input name="doctor" value="${b.doctor}" placeholder="Doctor or clinic"></label>
-    <label class="field">Remind<select name="reminded">${memberOptions(ctx.members("elder", "me", "adult"), b.member_id)}</select></label>`,
+    <label class="field">${ctx.tr("Date")}<input name="on" type="date" value="${ctx.todayIst()}" required></label>
+    <label class="field">${ctx.tr("Time")}<input name="time" type="time" value="10:00" required></label>
+    <label class="field">${ctx.tr("With")}<input name="doctor" value="${b.doctor}" placeholder="${ctx.tr("Doctor or clinic")}"></label>
+    <label class="field">${ctx.tr("Remind")}<select name="reminded">${memberOptions(ctx.members("elder", "me", "adult"), b.member_id)}</select></label>`,
   yes: "Yes, add a reminder",
   done: "Appointment saved. Reminders the day before and that morning.",
   async confirm(ctx, b, f) {
@@ -262,7 +277,7 @@ registerHandoff("booking", {
         for_member_id: b.member_id,
         reminded_member_id: reminded,
         kind: "appointment",
-        title: `Doctor appointment at ${hm12(f.get("time"))}${doctor ? ` with ${doctor}` : ""}`,
+        title: doctor ? ctx.tr("Doctor appointment at {time} with {doctor}", { time: hm12(f.get("time")), doctor }) : ctx.tr("Doctor appointment at {time}", { time: hm12(f.get("time")) }),
         channel: isElder ? "call" : "notification",
         done_rule: isElder ? "ack" : "tap",
         schedule: { type: "lead", due: f.get("on"), offsets_days: [1, 0], time: "08:00" },
@@ -270,7 +285,7 @@ registerHandoff("booking", {
     });
     await ctx.api(`/v1/families/${ctx.familyId}/medical/records`, {
       method: "POST",
-      body: { member_id: b.member_id, kind: "visit", title: "Appointment booked", on: f.get("on"), doctor: doctor || null, notes: `At ${hm12(f.get("time"))}` },
+      body: { member_id: b.member_id, kind: "visit", title: ctx.tr("Appointment booked"), on: f.get("on"), doctor: doctor || null, notes: ctx.tr("At {time}", { time: hm12(f.get("time")) }) },
     });
   },
 });

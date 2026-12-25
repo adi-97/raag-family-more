@@ -140,3 +140,11 @@ def test_game_wins_reach_the_family(client, fam, chat):
     assert client.post(f"/v1/link/{token}/games/won", json={"game": "chess"}).status_code == 422
     assert client.post("/v1/link/nope/games/won", json={"game": "sudoku"}).status_code == 404
     assert joys(client, fam)[0]["activities"] == {"sudoku": 1}
+
+
+def test_news_reads_out_the_top_headlines(chat, monkeypatch):
+    from app.services import news
+
+    monkeypatch.setattr(news, "headlines", lambda language: [news.Headline(f"செய்தி {i}", "Dinamani", "https://x.in") for i in range(5)])
+    r = chat("இன்னைக்கு செய்தி சொல்லு")
+    assert "1. செய்தி 0." in r["reply"] and "3. செய்தி 2." in r["reply"] and "செய்தி 3" not in r["reply"]

@@ -1,9 +1,8 @@
-import { daysAgo, dayLabel, html, istDate, join, time12 } from "../lib.js";
-import { canHear, hear, setVoiceToken, speak } from "../talk.js";
-import { fill } from "./i18n.js";
+import { fill, html, istDate, join } from "../lib.js";
+import { canHear, hear, setVoiceToken, speak, stopSpeaking } from "../talk.js";
 import { callButton, closenessFor, nudgeActions, starterText } from "./nudge.js";
 import { collectAnswer, renderPhone } from "./phone.js";
-import { chip } from "./ui.js";
+import { agoText, chip, clock, dayText, tr } from "./ui.js";
 
 const STATUS = { planned: "warn", queued: "warn", in_progress: "warn", completed: "ok", no_answer: "bad", failed: "bad", cancelled: "mute" };
 const PURPOSE = { reminders: "Reminders", consent: "Consent", practice: "Practice", emergency_callback: "Safety callback", order_confirm: "Order check", shop_order: "Shop", order_update: "Order update", delivery_followup: "Delivery check" };
@@ -17,11 +16,11 @@ function elderCard(ctx, elder) {
   const name = elder.form_of_address || elder.name;
   const starter = starterText(ctx, c);
   const consent = elder.consent_status === "given"
-    ? html`<span class="chip ok">Agreed to calls</span>`
-    : html`<button class="btn sm primary" data-action="consent" data-member="${elder.id}">Place consent call</button>`;
+    ? html`<span class="chip ok">${ctx.tr("Agreed to calls")}</span>`
+    : html`<button class="btn sm primary" data-action="consent" data-member="${elder.id}">${ctx.tr("Place consent call")}</button>`;
   return html`
     <div class="row">
-      <div class="main"><strong>${name}</strong><small>Last real conversation: ${daysAgo(c.last_real_conversation_days)}${c.last_with ? ` · with ${c.last_with}` : ""}${starter ? ` · ${ctx.t.starter}: ${starter}` : ""}</small></div>
+      <div class="main"><strong>${name}</strong><small>${ctx.tr("Last real conversation: {when}", { when: agoText(c.last_real_conversation_days) })}${c.last_with ? ` · ${ctx.tr("with {name}", { name: c.last_with })}` : ""}${starter ? ` · ${ctx.t.starter}: ${starter}` : ""}</small></div>
       <div class="side">${consent}
         ${callButton(ctx, elder, elder.phone, false)}
       </div>
@@ -31,10 +30,10 @@ function elderCard(ctx, elder) {
 function history(ctx) {
   const today = ctx.todayIst();
   const rows = ctx.data.calls;
-  if (!rows.length) return html`<p class="empty">No calls yet.</p>`;
+  if (!rows.length) return html`<p class="empty">${ctx.tr("No calls yet.")}</p>`;
   return html`<ul class="rows">${join(rows.map((c) => {
     const what = (c.script?.items || []).map((i) => i.prompt || i.name).filter(Boolean).join(" · ") || c.script?.prompt || c.script?.message || "";
-    return html`<li class="row"><div class="main"><strong>${dayLabel(istDate(c.at_ist), today)}, ${time12(c.at_ist)}</strong> · ${PURPOSE[c.purpose] ?? c.purpose} to ${c.member}${c.attempt > 1 ? ` (try ${c.attempt})` : ""}<small>${what}</small></div><div class="side">${chip(c.status, STATUS)}</div></li>`;
+    return html`<li class="row"><div class="main"><strong>${dayText(istDate(c.at_ist), today)}, ${clock(c.at_ist)}</strong> · ${ctx.tr("{purpose} to {name}", { purpose: ctx.tr(PURPOSE[c.purpose] ?? c.purpose), name: c.member })}${c.attempt > 1 ? ` (${ctx.tr("try {n}", { n: c.attempt })})` : ""}<small>${what}</small></div><div class="side">${chip(c.status, STATUS)}</div></li>`;
   }))}</ul>`;
 }
 
@@ -82,6 +81,50 @@ async function speakAs(ctx) {
   }
 }
 
+const simCall = (id, what) => `/v1/sim/calls/${id}/${what}`;
+let playing = 0;
+
+async function playLine(id, line) {
+  const res = await fetch(simCall(id, "speak"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: line.dataset.line }) });
+  if (!res.ok) throw new Error(res.status === 409 ? tr("The call has ended.") : tr("Voice is not available right now."));
+  line.querySelector(".said").textContent = decodeURIComponent(res.headers.get("X-Said") ?? "");
+  const audio = new Audio(URL.createObjectURL(await res.blob()));
+  await new Promise((done) => {
+    audio.onended = audio.onerror = done;
+    audio.play().catch(done);
+  });
+  URL.revokeObjectURL(audio.src);
+}
+
+async function playCall(ctx, d) {
+  const mine = ++playing;
+  stopSpeaking();
+  const root = document.querySelector(`.phone[data-call="${d.call}"]`);
+  for (const line of root?.querySelectorAll("[data-line]") ?? []) {
+    if (mine !== playing || !line.isConnected) return;
+    line.classList.add("speaking");
+    try {
+      await playLine(d.call, line);
+    } catch (err) {
+      return ctx.toast(err.message);
+    } finally {
+      line.classList.remove("speaking");
+    }
+  }
+}
+
+async function heard(ctx, button, id) {
+  if (!canHear()) return ctx.toast(ctx.t.notHeard);
+  playing++;
+  button.classList.add("busy");
+  const text = await hear("", simCall(id, "hear")).catch(() => null);
+  button.classList.remove("busy");
+  if (!text) ctx.toast(ctx.t.notHeard);
+  return text;
+}
+
+const callOf = (el) => el.closest(".phone")?.dataset.call;
+
 export default {
   id: "calls",
   label: "Calls to parents",
@@ -92,32 +135,47 @@ export default {
     return html`
       <div class="cols">
         <div class="grid">
-          <div class="card"><h2>Parents <small>A real family call every week matters most</small></h2>
+          <div class="card"><h2>${ctx.tr("Parents")} <small>${ctx.tr("A real family call every week matters most")}</small></h2>
             <div class="rows">${join(ctx.members("elder").map((e) => elderCard(ctx, e)))}</div>
           </div>
-          <div class="card"><h2>Assistant calls <small>Reminders, check-ins and orders</small></h2>${history(ctx)}</div>
+          <div class="card"><h2>${ctx.tr("Assistant calls")} <small>${ctx.tr("Reminders, check-ins and orders")}</small></h2>${history(ctx)}</div>
         </div>
         <div class="grid">${live.length ? renderPhone(live[0], ctx.members("child")) : ""}${speakPanel(ctx)}</div>
       </div>`;
   },
   actions: {
     "speak-as": speakAs,
+    "play-call": playCall,
+    async "hear-reply"(ctx, d, el) {
+      const text = await heard(ctx, el, callOf(el));
+      const input = document.querySelector(`[data-reply="${d.key}"]`);
+      if (text && input) input.value = text;
+    },
+    async "hear-checkin"(ctx, d, el) {
+      const id = callOf(el);
+      const text = await heard(ctx, el, id);
+      if (!text) return;
+      const result = await ctx.api(simCall(id, "checkin"), { method: "POST", body: { text } }).catch((err) => ctx.toast(err.message));
+      const list = document.querySelector(`[data-captured="${d.event}"]`);
+      if (!result || !list) return;
+      list.insertAdjacentHTML("afterbegin", html`<li class="row"><div class="main"><strong>${tr("She said")}</strong><small>${text}</small></div></li>${join(result.decisions.filter((x) => x.kind !== "chitchat").map((x) => html`<li class="row"><div class="main">✓ ${x.summary ?? x.kind}</div><div class="side">${chip(x.verdict, TONE, VERDICT_WORDS(ctx))}</div></li>`))}`.__html);
+    },
     quick(ctx, d) {
       const input = document.querySelector(`[data-reply="${d.key}"]`);
       if (input) input.value = d.text;
     },
     answer(ctx, d) {
       const root = document.querySelector(`.phone[data-call="${d.call}"]`);
-      ctx.run(() => ctx.api(`/v1/sim/calls/${d.call}/answer`, { method: "POST", body: collectAnswer(root) }), "Call finished. Answers saved.");
+      ctx.run(() => ctx.api(`/v1/sim/calls/${d.call}/answer`, { method: "POST", body: collectAnswer(root) }), ctx.tr("Call finished. Answers saved."));
     },
     noanswer(ctx, d) {
-      ctx.run(() => ctx.api(`/v1/sim/calls/${d.call}/no_answer`, { method: "POST" }), "No answer. Trying again in 10 minutes.");
+      ctx.run(() => ctx.api(`/v1/sim/calls/${d.call}/no_answer`, { method: "POST" }), ctx.tr("No answer. Trying again in 10 minutes."));
     },
     consent(ctx, d) {
       ctx.run(async () => {
         await ctx.api(`/v1/families/${ctx.familyId}/members/${d.member}/consent_call`, { method: "POST" });
         await ctx.api("/v1/tick", { method: "POST" });
-      }, "Consent call placed.");
+      }, ctx.tr("Consent call placed."));
     },
     ...nudgeActions,
   },

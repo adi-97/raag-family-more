@@ -1,4 +1,5 @@
-import { daysAgo, html, istDate, join, rupees, time12 } from "../lib.js";
+import { html, istDate, join, rupees } from "../lib.js";
+import { agoText, clock } from "./ui.js";
 
 function elderBanner(ctx) {
   const elders = ctx.members("elder");
@@ -10,15 +11,15 @@ function elderBanner(ctx) {
       const open = ctx.data.alerts.filter((a) => a.member_id === elder.id && !a.handled_by);
       const meds = ctx.data.upcoming.filter((u) => u.for_member_id === elder.id && u.kind === "medicine" && istDate(u.at_ist) === today);
       let tone = "green";
-      let word = "All calm";
-      if (open.some((a) => a.level === "urgent")) [tone, word] = ["red", "Urgent attention"];
-      else if (open.some((a) => a.level === "action") || meds.some((m) => ["missed", "declined"].includes(m.status))) [tone, word] = ["amber", "Needs check-in"];
-      if (elder.status !== "active") [tone, word] = ["amber", elder.status === "paused" ? "Calls paused" : "Calls stopped"];
+      let word = ctx.tr("All calm");
+      if (open.some((a) => a.level === "urgent")) [tone, word] = ["red", ctx.tr("Urgent attention")];
+      else if (open.some((a) => a.level === "action") || meds.some((m) => ["missed", "declined"].includes(m.status))) [tone, word] = ["amber", ctx.tr("Needs check-in")];
+      if (elder.status !== "active") [tone, word] = ["amber", elder.status === "paused" ? ctx.tr("Calls paused") : ctx.tr("Calls stopped")];
       const doneMeds = meds.filter((m) => m.status === "done").length;
       const nextItem = ctx.data.upcoming.find((u) => u.for_member_id === elder.id && ["scheduled", "pending", "planned"].includes(u.status));
       const summary = [
-        meds.length ? `${doneMeds}/${meds.length} medicines confirmed today` : "No medicines due today",
-        nextItem ? `Next: ${nextItem.title} at ${time12(nextItem.at_ist)}` : null,
+        meds.length ? ctx.tr("{done}/{total} medicines confirmed today", { done: doneMeds, total: meds.length }) : ctx.tr("No medicines due today"),
+        nextItem ? ctx.tr("Next: {title} at {time}", { title: nextItem.title, time: clock(nextItem.at_ist) }) : null,
       ].filter(Boolean).join(" · ");
       const linkHref = elder.link_token ? `/link/${elder.link_token}` : "/elder";
       return html`
@@ -31,8 +32,8 @@ function elderBanner(ctx) {
             </div>
           </div>
           <div class="hub-banner-actions">
-            <a class="btn sm" href="/family/today" data-tab="today">Open Today →</a>
-            <a class="btn sm" href="${linkHref}">👵 ${name}'s screen →</a>
+            <a class="btn sm" href="/family/today" data-tab="today">${ctx.tr("Open Today →")}</a>
+            <a class="btn sm" href="${linkHref}">👵 ${ctx.tr("{name}'s screen →", { name })}</a>
           </div>
         </div>`;
     }),
@@ -73,14 +74,14 @@ function sectionStats(ctx) {
 
   return [
     {
-      group: "Care & Calls",
+      group: ctx.tr("Care & Calls"),
       items: [
         {
           tab: "today",
           icon: "☀️",
-          title: ctx.t.today ?? "Today",
-          stat: openAlerts ? `${openAlerts} alert${openAlerts > 1 ? "s" : ""} open` : "All calm · 0 alerts",
-          sub: openApprovals ? `${openApprovals} approval waiting` : `${dueToday} items scheduled today`,
+          title: ctx.t.today,
+          stat: openAlerts ? (openAlerts > 1 ? ctx.tr("{n} alerts open", { n: openAlerts }) : ctx.tr("{n} alert open", { n: openAlerts })) : ctx.tr("All calm · 0 alerts"),
+          sub: openApprovals ? ctx.tr("{n} approval waiting", { n: openApprovals }) : ctx.tr("{n} items scheduled today", { n: dueToday }),
           badge: openAlerts + openApprovals,
           urgent: openAlerts > 0,
         },
@@ -88,8 +89,8 @@ function sectionStats(ctx) {
           tab: "calls",
           icon: "📞",
           title: ctx.t.calls ?? "Calls to parents",
-          stat: liveCalls ? "📞 Phone ringing now!" : `${d.calls.length} recent call${d.calls.length === 1 ? "" : "s"}`,
-          sub: `Last family chat: ${daysAgo(lastTalk)}`,
+          stat: liveCalls ? ctx.tr("Phone ringing now!") : d.calls.length === 1 ? ctx.tr("{n} recent call", { n: 1 }) : ctx.tr("{n} recent calls", { n: d.calls.length }),
+          sub: ctx.tr("Last family chat: {when}", { when: agoText(lastTalk) }),
           badge: liveCalls,
           urgent: liveCalls > 0,
         },
@@ -97,34 +98,34 @@ function sectionStats(ctx) {
           tab: "reminders",
           icon: "⏰",
           title: ctx.t.reminders ?? "Reminders",
-          stat: `${dueToday} today · ${totalUpcoming} upcoming`,
-          sub: "Tracks done, later, said no, or missed",
+          stat: ctx.tr("{today} today · {upcoming} upcoming", { today: dueToday, upcoming: totalUpcoming }),
+          sub: ctx.tr("Tracks done, later, said no, or missed"),
           badge: 0,
         },
       ],
     },
     {
-      group: "Health & Medical",
+      group: ctx.tr("Health & Medical"),
       items: [
         {
           tab: "medical",
           icon: "🩺",
           title: ctx.t.medical ?? "Medical records",
-          stat: latestBp ? `Latest BP: ${latestBp.label}` : `${medItems.length} medicine dose${medItems.length === 1 ? "" : "s"} today`,
-          sub: "Blood group, allergies, visits & prescriptions",
+          stat: latestBp ? ctx.tr("Latest BP: {bp}", { bp: latestBp.label }) : medItems.length === 1 ? ctx.tr("{n} medicine dose today", { n: 1 }) : ctx.tr("{n} medicine doses today", { n: medItems.length }),
+          sub: ctx.tr("Blood group, allergies, visits & prescriptions"),
           badge: 0,
         },
       ],
     },
     {
-      group: "Home & Money",
+      group: ctx.tr("Home & Money"),
       items: [
         {
           tab: "bills",
           icon: "🧾",
           title: ctx.t.bills ?? "House bills",
-          stat: dueSoonBills ? `${dueSoonBills} due soon or overdue` : `${billsList.length} tracked bills`,
-          sub: billsData.month_total_paise ? `~${rupees(billsData.month_total_paise)} / month avg` : "Auto-advances due dates when paid",
+          stat: dueSoonBills ? ctx.tr("{n} due soon or overdue", { n: dueSoonBills }) : ctx.tr("{n} tracked bills", { n: billsList.length }),
+          sub: billsData.month_total_paise ? ctx.tr("~{amount} / month avg", { amount: rupees(billsData.month_total_paise) }) : ctx.tr("Auto-advances due dates when paid"),
           badge: overdueBills,
           urgent: overdueBills > 0,
         },
@@ -132,45 +133,45 @@ function sectionStats(ctx) {
           tab: "expenses",
           icon: "💰",
           title: ctx.t.expenses ?? "Expenses",
-          stat: `${rupees(monthSpent)} this month`,
-          sub: `${expCount} logged entr${expCount === 1 ? "y" : "ies"}`,
+          stat: ctx.tr("{amount} this month", { amount: rupees(monthSpent) }),
+          sub: expCount === 1 ? ctx.tr("{n} logged entry", { n: 1 }) : ctx.tr("{n} logged entries", { n: expCount }),
           badge: 0,
         },
         {
           tab: "orders",
           icon: "🛒",
           title: ctx.t.orders ?? "Needs & orders",
-          stat: openNeeds ? `${openNeeds} new request${openNeeds > 1 ? "s" : ""} from parent` : `${activeOrders} active order${activeOrders === 1 ? "" : "s"}`,
-          sub: openApprovals ? `${openApprovals} waiting for family approval` : "Address withheld until approved",
+          stat: openNeeds ? (openNeeds > 1 ? ctx.tr("{n} new requests from parent", { n: openNeeds }) : ctx.tr("{n} new request from parent", { n: openNeeds })) : activeOrders === 1 ? ctx.tr("{n} active order", { n: 1 }) : ctx.tr("{n} active orders", { n: activeOrders }),
+          sub: openApprovals ? ctx.tr("{n} waiting for family approval", { n: openApprovals }) : ctx.tr("Address withheld until approved"),
           badge: openNeeds + openApprovals,
         },
       ],
     },
     {
-      group: "Family & Elder View",
+      group: ctx.tr("Family & Elder View"),
       items: [
         {
           tab: "family",
           icon: "👪",
           title: ctx.t.family ?? "Family",
-          stat: `${membersCount} family members`,
-          sub: "Send voice postcards & listen to Paati's stories",
+          stat: ctx.tr("{n} family members", { n: membersCount }),
+          sub: ctx.tr("Send voice postcards & listen to {elder}'s stories"),
           badge: 0,
         },
         {
           tab: "users",
           icon: "🔐",
-          title: "Users & access",
-          stat: ctx.authUser ? `Signed in as ${ctx.authUser.name}` : "Sign in or claim family",
-          sub: "Invites, roles & companion link rotation",
+          title: ctx.tr("Users & access"),
+          stat: ctx.authUser ? ctx.tr("Signed in as {name}", { name: ctx.authUser.name }) : ctx.tr("Sign in or claim family"),
+          sub: ctx.tr("Invites, roles & companion link rotation"),
           badge: 0,
         },
         {
           href: elder?.link_token ? `/link/${elder.link_token}` : "/elder",
           icon: "👵",
-          title: `${elder ? elder.form_of_address || elder.name : "Elder"} · Companion Screen`,
-          stat: "11 Indian languages",
-          sub: "Open her dedicated companion screen →",
+          title: ctx.tr("{name} · Companion Screen", { name: elder ? elder.form_of_address || elder.name : ctx.tr("Elder") }),
+          stat: ctx.tr("11 Indian languages"),
+          sub: ctx.tr("Open her dedicated companion screen →"),
         },
       ],
     },
@@ -193,9 +194,9 @@ function renderCard(item) {
     </div>`;
 
   if (item.href) {
-    return html`<a class="hub-card elder-tile" href="${item.href}">${inner}</a>`;
+    return html`<a class="hub-card door elder-tile" href="${item.href}">${inner}</a>`;
   }
-  return html`<a class="hub-card ${item.urgent ? "attention" : ""}" href="/family/${item.tab}" data-tab="${item.tab}">${inner}</a>`;
+  return html`<a class="hub-card door ${item.urgent ? "attention" : ""}" href="/family/${item.tab}" data-tab="${item.tab}">${inner}</a>`;
 }
 
 export default {
@@ -213,7 +214,9 @@ export default {
   render(ctx) {
     const groups = sectionStats(ctx);
     return html`
-      <div class="hub">
+      <div class="hub castle">
+        <div class="castle-gate" aria-hidden="true"><span class="leaf left"></span><span class="leaf right"></span></div>
+        <div class="castle-towers" aria-hidden="true"><span class="tower left"></span><span class="tower right"></span></div>
         ${elderBanner(ctx)}
         ${join(
           groups.map(

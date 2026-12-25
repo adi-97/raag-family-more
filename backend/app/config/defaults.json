@@ -1,0 +1,63 @@
+{
+  "assistant_name": "Sneham",
+  "elder_nickname": "Amma",
+  "weather_city": "Chennai",
+  "grandkids_call": {
+    "ta-IN": "Paati",
+    "ml-IN": "Ammamma",
+    "hi-IN": "Dadi",
+    "en-IN": "Grandma"
+  },
+  "nickname_suggestions": [
+    "Amma",
+    "Appa",
+    "Paati",
+    "Thatha",
+    "Ammamma",
+    "Appooppan",
+    "Nani",
+    "Nana",
+    "Dadi",
+    "Dada",
+    "Ammachi",
+    "Meemaw",
+    "Grandma",
+    "Grandpa",
+    "Granny"
+  ],
+  "themes": {
+    "family": "castle",
+    "elder": "calm",
+    "kids": "space"
+  },
+  "theme_choices": {
+    "family": [
+      "castle",
+      "night",
+      "notebook",
+      "chalk",
+      "ocean",
+      "garden"
+    ],
+    "elder": [
+      "calm",
+      "sunrise",
+      "lotus",
+      "sky",
+      "chalk",
+      "contrast"
+    ],
+    "kids": [
+      "space",
+      "sports",
+      "chalk",
+      "ocean"
+    ]
+  },
+  "limits": {
+    "assistant_name": 24,
+    "hub_title": 40,
+    "nickname": 24,
+    "city": 60
+  }
+}

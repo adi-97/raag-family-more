@@ -34,7 +34,8 @@ from app.models import (
 from app.notifications import rupees
 from app.reminders import schedule as sched
 from app.reminders.acks import _normalise
-from app.services import check_in, closeness, dashboard, safety
+from app.services import check_in, closeness, dashboard, refills, safety
+from app.services.lines import line
 from app.services.needs import create_need
 from app.timeutil import ist_at, ist_date, ist_iso
 
@@ -71,6 +72,27 @@ PRIVACY_PHRASES = (
     "parayaruthu",
     "പറയല്ലേ",
     "പറയരുത്",
+    "বলবেন না",
+    "কাউকে বলো না",
+    "bolben na",
+    "કહેતા નહીં",
+    "કોઈને ન કહેશો",
+    "kehta nahi",
+    "ಹೇಳಬೇಡಿ",
+    "ಹೇಳಬೇಡ",
+    "helabedi",
+    "सांगू नका",
+    "सांगू नको",
+    "sangu naka",
+    "କହନ୍ତୁ ନାହିଁ",
+    "କହିବ ନାହିଁ",
+    "kahantu nahin",
+    "ਨਾ ਦੱਸਣਾ",
+    "ਨਾ ਦੱਸੋ",
+    "na dasso",
+    "చెప్పకండి",
+    "చెప్పొద్దు",
+    "cheppakandi",
 )
 
 BP_RE = re.compile(r"(?i)\b(?:bp|blood\s*pressure)\b[^0-9]{0,20}(\d{2,3})\s*(?:/|over|by)\s*(\d{2,3})")
@@ -86,6 +108,10 @@ NEED_RE = re.compile(
 NEED_STOP_RE = re.compile(r"(?i)\b(?:and\s+(?:i|my|spent|paid|bp|sugar|took|don'?t)|but\b|don'?t\s+tell|do\s+not\s+tell|please\b)")
 MED_VERB_RE = re.compile(r"(?i)\b(?:took|taken|had\s+my|finished\s+my|eduthutten|eduthen|kha\s+li|le\s+li|kazhichu)\b")
 MED_NOUN_RE = re.compile(r"(?i)\b(?:tablet|tablets|medicine|medicines|pill|pills|dose|maathirai|goli|dawa|marunnu)\b")
+PURCHASE_RE = re.compile(r"(?i)\b(?:bought|buy|got|purchased|picked\s+up|refilled|vaangi\w*|vangi\w*|kharid\w*|le\s+aay\w*|medichu|vaangitten)\b")
+TABLET_COUNT_RE = re.compile(r"(?i)\b(\d{1,4})\s*(?:[^\W\d]+\s+){0,2}(?:tablets?|pills?|capsules?|maathirai|mathirai|goli\w*|gulika)\b")
+GENERIC_MED_WORDS = {"tablet", "tablets", "medicine", "medicines", "pill", "pills", "capsule", "capsules", "syrup", "the", "of"}
+MAX_PURCHASE = 1000
 
 EXPENSE_CATEGORIES = (
     ("medicine", ("medicine", "tablet", "pill", "pharmacy", "medical", "maathirai", "dawa")),
@@ -306,7 +332,7 @@ def extractor_prompt(elder: Member, medicines: list[Medicine], language: str, by
         "needs (items she ran out of, needs, or wants bought, with text and category), "
         "medicine_taken (medicine names taken), "
         "concerns (non-emergency symptoms), "
-        "stories (kind story/memory/recipe, text, question). "
+        "stories (kind story/memory/recipe, text, question): only when she actually tells a story, memory or recipe, never for a question she asks. "
         "Every item must carry her_words: the exact words she said that show it. Record only what she actually said; never guess. "
         "If she asks not to tell the family, include affected categories in hold_back. "
         "For greetings, chitchat, or call/game requests, pass empty arrays."
@@ -327,6 +353,27 @@ def _infer_expense_category(text: str) -> str | None:
         if any(w in low for w in words):
             return category
     return None
+
+
+def _medicine_named(text: str, medicines: list[Medicine]) -> Medicine | None:
+    low = text.lower()
+    words = set(re.findall(r"\w+", low))
+    hits = [m for m in medicines if m.name.lower() in low or (set(re.findall(r"\w+", m.name.lower())) - GENERIC_MED_WORDS) & words]
+    return hits[0] if len(hits) == 1 else None
+
+
+def purchase_proposals(text: str, medicines: list[Medicine]) -> list[Proposal]:
+    if not PURCHASE_RE.search(text):
+        return []
+    count = TABLET_COUNT_RE.search(text)
+    medicine = _medicine_named(text, medicines)
+    if not count or medicine is None or not 0 < int(count.group(1)) <= MAX_PURCHASE:
+        return []
+    out = [Proposal("refill", {"medicine_id": medicine.id, "tablets": int(count.group(1)), "from_code": True})]
+    paid = EXPENSE_RE.search(text)
+    if paid:
+        out.append(Proposal("expense", {"amount_paise": round(float(paid.group(1)) * 100), "category": "medicines", "note": text[:160], "from_code": True}))
+    return out
 
 
 def rule_extract(text: str, medicines: list[Medicine]) -> ExtractionResult:
@@ -614,6 +661,15 @@ def _apply_proposal(
         summary = f"Mood {score}/5" if shared else private_summary
         return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "moods", row.id, summary)
 
+    if kind == "refill":
+        medicine = session.get(Medicine, args["medicine_id"])
+        if medicine is None or medicine.member_id != elder.id:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "unknown_medicine", now)
+        refills.refill(medicine, args["tablets"])
+        session.flush()
+        summary = f"{args['tablets']} {medicine.name} added, {medicine.tablets_left} left"
+        return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "medicines", medicine.id, summary if shared else private_summary)
+
     if kind == "expense":
         amount = check_in._whole(args.get("amount_paise"), 1, check_in.MAX_PAISE)
         if amount is None:
@@ -752,25 +808,25 @@ def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine
     return rule_extract(masked, medicines)
 
 
-def _reply_for(decisions: list[CaptureDecision], elder: Member, to: Member | None = None) -> str | None:
+def _reply_for(decisions: list[CaptureDecision], elder: Member, language: str, to: Member | None = None) -> str | None:
     if any(d.kind == "safety" and d.reason == "emergency" for d in decisions):
-        return safety.TEXT["safety"]["emergency_line"]
+        return line("emergency", language)
     if any(d.kind == "safety" and d.reason == "scam" for d in decisions):
-        return "This sounds like a scam pattern. Don't share any number. I have alerted your family."
+        return line("scam", language)
     if any(d.kind == "safety" and d.reason == "stop" for d in decisions):
-        return "Okay. I will not call again and I have let your family know."
+        return line("stop", language)
     if any(d.kind == "safety" and d.reason == "medical_advice" for d in decisions):
-        return "I can't advise on tablets. Please check with your doctor; I have let your family know."
+        return line("medical", language)
     saved = [d for d in decisions if d.verdict in (CaptureVerdict.SAVED_SHARED, CaptureVerdict.SAVED_PRIVATE, CaptureVerdict.ESCALATED)]
     if not saved:
         return None
     parts = [d.summary for d in saved if d.verdict == CaptureVerdict.SAVED_SHARED and d.summary]
     if any(d.verdict == CaptureVerdict.SAVED_PRIVATE for d in saved):
-        parts.append("kept private as you asked")
+        parts.append(line("kept_private", language))
     if any(d.verdict == CaptureVerdict.ESCALATED and d.kind == "concern" for d in saved):
-        parts.append("let your family know")
+        parts.append(line("told_family", language))
     name = address_of(to or elder)
-    return f"Noted, {name}: {', '.join(parts)}." if parts else f"Noted, {name}."
+    return line("noted_with", language, name=name, parts=", ".join(parts)) if parts else line("noted", language, name=name)
 
 
 def _spoken_forms(value) -> set[str]:
@@ -785,6 +841,8 @@ def _spoken_forms(value) -> set[str]:
 
 
 def _grounded(proposal: Proposal, said: set[str], text: str, from_rules: bool) -> bool:
+    if proposal.args.get("from_code"):
+        return True
     if not from_rules and not closeness.said_in(proposal.args.get("her_words"), text):
         return False
     if proposal.kind == "reading":
@@ -824,12 +882,20 @@ def orchestrate(
 
     medicines = list(session.scalars(select(Medicine).where(Medicine.member_id == elder.id, Medicine.active.is_(True)).order_by(Medicine.id)))
     extraction = _extract(elder, masked, lang, medicines, by)
+    bought = purchase_proposals(masked, medicines)
+    if bought:
+        kinds = {p.kind for p in bought}
+        kept = [p for p in extraction.proposals if p.kind != "medicine_taken" and p.kind not in kinds]
+        extraction = ExtractionResult(kept + bought, extraction.hold_back, extraction.from_rules)
     has_private = bool(extraction.hold_back) and any(p.kind in extraction.hold_back for p in extraction.proposals)
     ledger_utterance = "[held back at elder's request]" if has_private else masked
 
     decisions = [] if by else _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
     said = set(NUMBER_RE.findall(masked))
     for proposal in extraction.proposals:
+        if proposal.kind == "story" and masked.rstrip().endswith("?"):
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "a_question", now))
+            continue
         if by is not None and proposal.kind in ONLY_SHE_CONFIRMS:
             decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "only_she_confirms", now))
             continue
@@ -850,7 +916,7 @@ def orchestrate(
     return {
         "trace_id": trace,
         "masked_text": masked,
-        "reply": _reply_for(decisions, elder, by),
+        "reply": _reply_for(decisions, elder, lang, by),
         "decisions": [decision_out(d, names) for d in decisions],
     }
 

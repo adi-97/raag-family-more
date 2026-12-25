@@ -1,5 +1,4 @@
-import { html } from "../lib.js";
-import { fill } from "./i18n.js";
+import { fill, html } from "../lib.js";
 
 export function closenessFor(ctx, elderId) {
   const section = ctx.data.closeness;

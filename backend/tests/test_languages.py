@@ -55,3 +55,77 @@ def test_elder_chat_uses_selected_language(client):
     r = client.post(f"/v1/link/{token}/chat", json={"text": "Priya ki ఫోన్ చెయ్యి", "language": "te-IN"})
     assert r.status_code == 200 and r.json().get("action", {}).get("call")
     assert client.post(f"/v1/link/{token}/chat", json={"text": "hi", "language": "xx-IN"}).status_code == 422
+
+
+SCRIPTS = {
+    Language.HINDI: "ऀ-ॿ",
+    Language.MARATHI: "ऀ-ॿ",
+    Language.BENGALI: "ঀ-৿",
+    Language.PUNJABI: "਀-੿",
+    Language.GUJARATI: "઀-૿",
+    Language.ODIA: "଀-୿",
+    Language.TAMIL: "஀-௿",
+    Language.TELUGU: "ఀ-౿",
+    Language.KANNADA: "ಀ-೿",
+    Language.MALAYALAM: "ഀ-ൿ",
+}
+
+
+def _tables():
+    from app.services import joys_content as jc, kids_words, lines
+    from app.services.news import SITES
+
+    yield "SAY", jc.SAY.values()
+    yield "MEMORY_QUESTIONS", jc.MEMORY_QUESTIONS
+    yield "RIDDLES", jc.RIDDLES
+    yield "LINES", lines.LINES.values()
+    yield "GAME_WORDS", jc.GAME_WORDS.values()
+    yield "ASK_WORDS", jc.ASK_WORDS.values()
+    yield "STOP_WORDS", [jc.STOP_WORDS]
+    yield "YES_WORDS", [jc.YES_WORDS]
+    yield "NEWS_LANG", [jc.NEWS_LANG]
+    yield "SITES", [SITES]
+    yield "WORDS", [kids_words.WORDS | {Language.ENGLISH: 1}]
+
+
+@pytest.mark.parametrize("name,tables", list(_tables()), ids=lambda v: v if isinstance(v, str) else "")
+def test_language_tables_cover_every_language(name, tables):
+    for table in tables:
+        assert set(table) == set(Language), (name, set(Language) - set(table))
+
+
+def test_native_text_is_in_the_right_script():
+    import re
+
+    from app.services import joys_content as jc, kids_words, lines
+
+    def texts(value):
+        if isinstance(value, str):
+            yield value
+        else:
+            for item in value:
+                yield from texts(item)
+
+    groups = [*jc.SAY.values(), *jc.MEMORY_QUESTIONS, *lines.LINES.values()]
+    for table in groups:
+        for language, pattern in SCRIPTS.items():
+            assert re.search(f"[{pattern}]", table[language]), (language, table[language])
+    for tables in (*jc.GAME_WORDS.values(), *jc.ASK_WORDS.values(), jc.STOP_WORDS, jc.YES_WORDS):
+        for language, pattern in SCRIPTS.items():
+            assert any(re.search(f"[{pattern}]", w) for w in tables[language]), (language, tables[language])
+    for entry in jc.RIDDLES:
+        for language, pattern in SCRIPTS.items():
+            question, answers = entry[language]
+            assert re.search(f"[{pattern}]", question) and any(re.search(f"[{pattern}]", a) for a in answers)
+    for language, words in kids_words.WORDS.items():
+        assert len(words) == len(kids_words.WORDS[Language.TAMIL])
+        assert all(re.search(f"[{SCRIPTS[language]}]", w) for w, _ in words)
+
+
+def test_localised_replies_fill_their_placeholders():
+    from app.services.lines import LINES, line
+
+    for key, table in LINES.items():
+        fields = {"name": "Priya", "parts": "x", "elder": "Amma"}
+        for language in Language:
+            assert "{" not in line(key, language, **fields), (key, language)

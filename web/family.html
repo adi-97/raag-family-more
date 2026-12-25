@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#8fcca3">
   <title>Raag · Family</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&family=Patrick+Hand&family=Baloo+2:wght@500;700&family=Baloo+Thambi+2:wght@500;700&family=Baloo+Chettan+2:wght@500;700&display=swap">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/family.css">
-  <link rel="stylesheet" href="/static/css/hub.css">
-  <link rel="stylesheet" href="/static/css/calendar.css">
-  <link rel="stylesheet" href="/static/css/members.css">
-  <link rel="stylesheet" href="/static/css/users.css">
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/vintage.css">
   <link rel="stylesheet" href="/static/css/calm.css">
+  <link rel="stylesheet" href="/static/css/kids.css">
+  <link rel="stylesheet" href="/static/css/themes.css">
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="modulepreload" href="/static/js/lib.js">
   <link rel="modulepreload" href="/static/js/languages.js">
@@ -24,41 +25,56 @@
   <script type="module" src="/static/js/family/app.js"></script>
   <script type="module" src="/static/js/family/onboard.js"></script>
 </head>
-<body class="family">
+<body class="family castle-world">
   <header class="top">
     <div class="top-row">
       <div class="brand-head">
-        <a class="brand-badge brand-logo" href="/" title="Raag home"><img src="/static/img/raag-mark.png" alt="Raag"></a>
+        <a class="brand-badge brand-logo" href="/" title="Raag" data-tr-title="Raag home"><img src="/static/img/raag-mark.png" alt="Raag"></a>
         <div>
           <h1 id="app-heading"><a class="title-home" href="/family" data-nav="home" data-t="title">Raag · Family Hub</a></h1>
           <small id="family-label" data-t="loading">Loading…</small>
         </div>
       </div>
       <div class="top-actions">
+        <details class="menu"><summary class="menu-btn" aria-label="Menu" title="Menu" data-tr-aria="Menu" data-tr-title="Menu">☰</summary><div class="menu-panel">
+        <div class="menu-group"><p class="menu-label" data-tr="Go to">Go to</p>
         <button class="btn sm" id="back-hub" type="button" data-tab="home" hidden>← Family Home</button>
+        <a class="btn sm" id="start-page" href="/"><span aria-hidden="true">🏠</span> <span data-tr="Start page">Start page</span></a>
+        <a class="btn sm" id="elder-home" href="/elder" hidden></a>
+        </div>
+        <div class="menu-group"><p class="menu-label" data-tr="Look &amp; language">Look &amp; language</p>
+        <select class="lang-select" id="lang" aria-label="Language"></select>
+        <select class="lang-select" id="theme" aria-label="Theme" data-tr-aria="Theme"></select>
+        <a class="btn sm" href="/family/settings" data-tab="settings"><span aria-hidden="true">⚙️</span> <span data-tr="Customize">Customize</span></a>
+        </div>
+        <div class="menu-group"><p class="menu-label" data-tr="Account">Account</p>
+        <a class="btn sm" id="account-btn" href="/family/users" data-tab="users">🔐 Sign in</a>
+        <button class="btn sm" id="signout" type="button" hidden data-tr="Sign out">Sign out</button>
+        </div>
+        <div class="menu-group"><p class="menu-label" data-tr="Demo">Demo</p>
         <button class="btn sm clock-toggle" id="clock-toggle" type="button" aria-expanded="false">
           <span>🕒</span> <span id="clock-pill">--</span>
         </button>
-        <select class="lang-select" id="lang" aria-label="Language"></select>
-        <a class="btn sm" id="account-btn" href="/family/users" data-tab="users">🔐 Sign in</a>
-        <a class="btn sm" id="elder-home" href="/elder" hidden></a>
         <button class="btn primary sm" id="seed" data-t="startDemo">Start demo family</button>
+        </div>
+        <div class="menu-group" id="menu-help"></div>
+        </div></details>
       </div>
     </div>
   </header>
 
-  <div class="clockbar" id="clockbar" aria-label="Demo clock" hidden>
+  <div class="clockbar" id="clockbar" aria-label="Demo clock" data-tr-aria="Demo clock" hidden>
     <div class="clockbar-inner">
       <span class="label" data-t="clock">Demo clock</span>
       <span class="now" id="clock">--</span>
-      <button class="btn" data-jump="07:00">7 am</button>
-      <button class="btn" data-jump="09:00">9 am (Medicine)</button>
-      <button class="btn" data-jump="18:30">6:30 pm (Check-in)</button>
-      <button class="btn" data-jump="20:00">8 pm</button>
-      <button class="btn" data-jump="21:00">9 pm</button>
-      <button class="btn" data-add="10">+10 min</button>
-      <button class="btn" data-add="60">+1 h</button>
-      <button class="btn" data-add="1440">+1 day</button>
+      <button class="btn" data-jump="07:00" data-tr="7 am">7 am</button>
+      <button class="btn" data-jump="09:00" data-tr="9 am (Medicine)">9 am (Medicine)</button>
+      <button class="btn" data-jump="18:30" data-tr="6:30 pm (Check-in)">6:30 pm (Check-in)</button>
+      <button class="btn" data-jump="20:00" data-tr="8 pm">8 pm</button>
+      <button class="btn" data-jump="21:00" data-tr="9 pm">9 pm</button>
+      <button class="btn" data-add="10" data-tr="+10 min">+10 min</button>
+      <button class="btn" data-add="60" data-tr="+1 h">+1 h</button>
+      <button class="btn" data-add="1440" data-tr="+1 day">+1 day</button>
       <button class="btn" id="real-time" data-t="realTime">Real time</button>
     </div>
   </div>

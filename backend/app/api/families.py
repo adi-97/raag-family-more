@@ -30,7 +30,7 @@ from app.models import (
 )
 from app.reminders import manage, schedule as sched
 from app.reminders.engine import ReminderRuleError, validate_reminder
-from app.services import dashboard, reminder_admin
+from app.services import dashboard, prefs, refills, reminder_admin
 from app.timeutil import parse_hhmm, to_ist
 
 router = APIRouter(prefix="/v1/families", tags=["families"])
@@ -83,6 +83,7 @@ class MedicineIn(BaseModel):
     instructions: str | None = None
     times: list[str] = Field(min_length=1)
     opening_clip_id: int | None = None
+    tablets_left: int | None = Field(default=None, ge=0, le=1000)
 
 
 class ReminderIn(BaseModel):
@@ -111,6 +112,11 @@ class MedicinePatch(BaseModel):
     instructions: str | None = None
     times: list[str] | None = Field(default=None, min_length=1)
     active: bool | None = None
+    tablets_left: int | None = Field(default=None, ge=0, le=1000)
+
+
+class RefillIn(BaseModel):
+    tablets: int = Field(ge=1, le=1000)
 
 
 class ClipIn(BaseModel):
@@ -162,6 +168,23 @@ def delete_family(family_id: int, session: Session = Depends(get_session)):
     session.execute(delete(Job).where(Job.family_id == family_id))
     session.execute(delete(Family).where(Family.id == family_id))
     session.commit()
+
+
+@router.get("/{family_id}/settings")
+def get_settings(family_id: int, session: Session = Depends(get_session)):
+    family_or_404(session, family_id)
+    return prefs.merged(session, family_id)
+
+
+@router.put("/{family_id}/settings")
+def put_settings(family_id: int, body: prefs.PrefsIn, session: Session = Depends(get_session)):
+    family_or_404(session, family_id)
+    for elder_id in body.elders:
+        if member_in_family(session, family_id, elder_id).role != Role.ELDER:
+            raise HTTPException(422, "nicknames for grandkids are set on elders only")
+    result = prefs.update(session, family_id, body)
+    session.commit()
+    return result
 
 
 @router.get("/{family_id}/dashboard")
@@ -257,7 +280,7 @@ def add_medicine(family_id: int, body: MedicineIn, session: Session = Depends(ge
     member = member_in_family(session, family_id, body.member_id)
     if member.role == Role.CHILD:
         raise HTTPException(422, "a child's medicine course is reminded to a parent")
-    medicine = Medicine(member_id=member.id, name=body.name, instructions=body.instructions)
+    medicine = Medicine(member_id=member.id, name=body.name, instructions=body.instructions, tablets_left=body.tablets_left)
     session.add(medicine)
     session.flush()
     is_elder = member.role == Role.ELDER
@@ -354,6 +377,9 @@ def patch_medicine(family_id: int, medicine_id: int, body: MedicinePatch, sessio
     changes = body.model_dump(exclude_unset=True)
     if "instructions" in changes:
         medicine.instructions = changes["instructions"]
+    if "tablets_left" in changes:
+        medicine.tablets_left = changes["tablets_left"]
+        medicine.low_warned_on = None
     reminder = reminder_admin.medicine_reminder(session, medicine.id)
     reminder_changes = {}
     if changes.get("name"):
@@ -366,6 +392,14 @@ def patch_medicine(family_id: int, medicine_id: int, body: MedicinePatch, sessio
         reminder_changes["schedule"] = {**(reminder.schedule if reminder else {}), "type": "daily", "times": changes["times"]}
     if reminder and reminder_changes:
         _apply_changes(session, reminder, reminder_changes, now)
+    session.commit()
+    return reminder_admin.medicine_out(session, medicine)
+
+
+@router.post("/{family_id}/medicines/{medicine_id}/refill")
+def refill_medicine(family_id: int, medicine_id: int, body: RefillIn, session: Session = Depends(get_session)):
+    medicine = _live_medicine(session, family_id, medicine_id)
+    refills.refill(medicine, body.tablets)
     session.commit()
     return reminder_admin.medicine_out(session, medicine)
 

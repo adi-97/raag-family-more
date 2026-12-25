@@ -1,5 +1,6 @@
 import { esc, html, join, raw } from "../lib.js";
 import { languageName } from "../languages.js";
+import { tr } from "./ui.js";
 
 const QUICK = {
   "en-IN": ["Yes, thank you", "Okay", "Later", "No"],
@@ -15,6 +16,7 @@ const QUICK = {
   "te-IN": ["అవును, ధన్యవాదాలు", "సరే", "తర్వాత", "లేదు"],
 };
 let quick = QUICK["ta-IN"];
+const MIC = (action, attrs) => raw(`<button type="button" class="btn sm" data-action="${action}" ${attrs}>🎙️ ${esc(tr("Say it"))}</button>`);
 const PURPOSE_LABEL = {
   reminders: "Reminder call",
   consent: "Consent call",
@@ -26,32 +28,35 @@ const PURPOSE_LABEL = {
   delivery_followup: "Delivery check",
 };
 
-const say = (who, text, cls = "") => (text ? html`<div class="say ${cls}"><div class="who">${who}</div>${text}</div>` : raw(""));
+const say = (who, text, cls = "") => (text ? html`<div class="say ${cls}" data-line="${text}"><div class="who">${tr(who)}</div>${text}<div class="said" lang="${lineLang}"></div></div>` : raw(""));
+let lineLang = "ta-IN";
 
 function replyBox(key, placeholder) {
   return html`
-    <input data-reply="${key}" placeholder="${placeholder}" aria-label="Reply">
-    <div class="quick">${join(quick.map((q) => html`<button type="button" class="btn sm" data-action="quick" data-key="${key}" data-text="${q}">${q}</button>`))}</div>`;
+    <input data-reply="${key}" placeholder="${tr(placeholder)}" aria-label="${tr("Reply")}">
+    <div class="quick">${MIC("hear-reply", `data-key="${esc(key)}"`)}${join(quick.map((q) => html`<button type="button" class="btn sm" data-action="quick" data-key="${key}" data-text="${q}">${q}</button>`))}</div>`;
 }
 
 function checkInBox(item, children) {
   const id = item.event_id;
   return html`
     <div class="checkin" data-checkin="${id}">
-      <div class="say"><div class="who">Helper asks</div>${(item.questions || []).map((q) => q.text ?? q).join(" · ")}</div>
+      <div class="say"><div class="who">${tr("Helper asks")}</div>${(item.questions || []).map((q) => q.text ?? q).join(" · ")}</div>
+      <div class="voice-checkin">${MIC("hear-checkin", `data-event="${id}"`)}<span class="muted">${tr("Answer by voice: she speaks, Raag picks out what to save.")}</span></div>
+      <ul class="rows captured" data-captured="${id}"></ul>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <input data-field="mood" type="number" min="1" max="5" placeholder="Mood 1–5">
-        <input data-field="mood_words" placeholder="In her words">
-        <input data-field="bp" placeholder="BP e.g. 138/88">
-        <input data-field="expense" type="number" min="0" placeholder="Spent ₹">
-        <input data-field="expense_category" placeholder="On what (medicine…)">
-        <input data-field="need" placeholder="Needs (e.g. dosa)">
-        <input data-field="story" placeholder="Story she told" style="grid-column:1/-1">
+        <input data-field="mood" type="number" min="1" max="5" placeholder="${tr("Mood 1–5")}">
+        <input data-field="mood_words" placeholder="${tr("In her words")}">
+        <input data-field="bp" placeholder="${tr("BP e.g. 138/88")}">
+        <input data-field="expense" type="number" min="0" placeholder="${tr("Spent ₹")}">
+        <input data-field="expense_category" placeholder="${tr("On what (medicine…)")}">
+        <input data-field="need" placeholder="${tr("Needs (e.g. dosa)")}">
+        <input data-field="story" placeholder="${tr("Story she told")}" style="grid-column:1/-1">
         <select data-field="story_for" style="grid-column:1/-1;border-radius:10px;padding:8px">
-          <option value="">Story for the family</option>
-          ${join(children.map((c) => html`<option value="${c.id}">Bedtime story for ${c.name}</option>`))}
+          <option value="">${tr("Story for the family")}</option>
+          ${join(children.map((c) => html`<option value="${c.id}">${tr("Bedtime story for {name}", { name: c.name })}</option>`))}
         </select>
-        <label style="grid-column:1/-1;font-size:13px"><input type="checkbox" data-field="hold"> "Don't tell Priya" (hold back non-urgent items)</label>
+        <label style="grid-column:1/-1;font-size:13px"><input type="checkbox" data-field="hold"> ${tr("\"Don't tell {name}\" (hold back non-urgent items)", { name: window.__raagCtx.owner()?.name ?? "" })}</label>
       </div>
       ${replyBox(id, "Anything else she said…")}
     </div>`;
@@ -60,9 +65,9 @@ function checkInBox(item, children) {
 function quoteBox() {
   return html`
     <div data-quote style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-      <input data-field="price" type="number" min="0" placeholder="Shop's price ₹">
-      <input data-field="eta" type="number" min="0" placeholder="Delivery in minutes">
-      <label style="grid-column:1/-1;font-size:13px"><input type="checkbox" data-field="available" checked> Items available</label>
+      <input data-field="price" type="number" min="0" placeholder="${tr("Shop's price ₹")}">
+      <input data-field="eta" type="number" min="0" placeholder="${tr("Delivery in minutes")}">
+      <label style="grid-column:1/-1;font-size:13px"><input type="checkbox" data-field="available" checked> ${tr("Items available")}</label>
     </div>`;
 }
 
@@ -70,7 +75,7 @@ const TOOL_ARG = { set_speech_rate: "rate" };
 
 function toolBox(item) {
   if (item.answers) {
-    return html`<select data-tool="${item.tool}" data-arg="${TOOL_ARG[item.tool] ?? "answer"}" style="width:100%;border-radius:10px;padding:8px;margin-bottom:8px"><option value="">— her answer —</option>${join(item.answers.map((a) => html`<option>${a}</option>`))}</select>`;
+    return html`<select data-tool="${item.tool}" data-arg="${TOOL_ARG[item.tool] ?? "answer"}" style="width:100%;border-radius:10px;padding:8px;margin-bottom:8px"><option value="">${tr("— her answer —")}</option>${join(item.answers.map((a) => html`<option>${a}</option>`))}</select>`;
   }
   return html`<div data-tool-args="${item.tool}" style="display:flex;gap:6px;margin-bottom:8px">${join((item.args || []).map((a) => html`<input type="time" data-arg="${a}" aria-label="${a}">`))}</div>`;
 }
@@ -83,16 +88,20 @@ function itemBlock(item, children) {
   return raw(say("Helper", item.prompt).__html + (item.expects_answer ? replyBox(item.event_id, "What she says…").__html : ""));
 }
 
+const langOf = (s) => (s.language ? languageName(s.language) : tr("her language"));
+
 export function renderPhone(call, children) {
   if (!call) {
-    return html`<div class="phone"><h2>Phone simulator</h2><p class="muted">No call right now. Move the demo clock to a reminder time (9 am, 6:30 pm, 9 pm).</p></div>`;
+    return html`<div class="phone"><h2>${tr("Phone simulator")}</h2><p class="muted">${tr("No call right now. Move the demo clock to a reminder time (9 am, 6:30 pm, 9 pm).")}</p></div>`;
   }
   const s = call.script || {};
   quick = QUICK[s.language] ?? QUICK["en-IN"];
+  lineLang = s.language ?? "ta-IN";
   const items = Array.isArray(s.items) ? s.items : [];
   return html`
     <div class="phone" data-call="${call.id}">
-      <h2><span><span class="ring">📞</span> ${PURPOSE_LABEL[call.purpose] ?? call.purpose}</span><small class="muted">${call.purpose === "shop_order" ? "for" : "to"} ${call.member}${call.attempt > 1 ? ` · try ${call.attempt}` : ""}</small></h2>
+      <h2><span><span class="ring">📞</span> ${tr(PURPOSE_LABEL[call.purpose] ?? call.purpose)}</span><small class="muted">${call.purpose === "shop_order" ? tr("for {name}", { name: call.member }) : tr("to {name}", { name: call.member })}${call.attempt > 1 ? ` · ${tr("try {n}", { n: call.attempt })}` : ""}</small></h2>
+      <button type="button" class="btn primary play-call" data-action="play-call" data-call="${call.id}">🔊 ${tr("Hear the call in {language}", { language: langOf(s) })}</button>
       ${say("Helper", s.greeting)}
       ${s.family_message ? say("Family message", s.family_message.text, "family") : ""}
       ${say("Message", s.message)}
@@ -103,10 +112,10 @@ export function renderPhone(call, children) {
       ${s.delivery_address ? say("Address (shared after approval)", s.delivery_address) : ""}
       ${say("Helper", s.closing)}
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn ok" data-action="answer" data-call="${call.id}">Hang up (answered)</button>
-        <button class="btn" data-action="noanswer" data-call="${call.id}">Didn't answer</button>
+        <button class="btn ok" data-action="answer" data-call="${call.id}">${tr("Hang up (answered)")}</button>
+        <button class="btn" data-action="noanswer" data-call="${call.id}">${tr("Didn't answer")}</button>
       </div>
-      <p class="muted" style="margin-top:8px;font-size:12px">Shown in English. The real call will speak ${esc(s.language ? languageName(s.language) : "her language")}.</p>
+      <p class="muted" style="margin-top:8px;font-size:12px">${tr("Shown in English. Press 🔊 to hear it the way she does, in {language}, then answer with 🎙️.", { language: langOf(s) })}</p>
     </div>`;
 }
 

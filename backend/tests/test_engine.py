@@ -21,7 +21,6 @@ from app.models import (
     Reminder,
     ReminderEvent,
     ReminderKind,
-    Role,
 )
 from tests.conftest import add_reminder, ist
 

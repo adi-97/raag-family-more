@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,8 +13,10 @@ from app.api.link import elder_for_token
 from app.languages import Language
 from app.model_log import work_slip
 from app.models import CaptureVerdict, Member, MemberStatus, Role
+from app.services import assist as assistant
 from app.services import intake as service
-from app.services.hearing import MAX_AUDIO_BYTES, MAX_SECONDS, get_transcriber, is_wav, seconds_of
+from app.services import kids_corner
+from app.services.hearing import MAX_AUDIO_BYTES, MAX_SECONDS, MAX_SPEAK_CHARS, get_transcriber, is_wav, seconds_of, spoken
 
 router = APIRouter(tags=["intake"])
 
@@ -22,6 +26,12 @@ class IntakeIn(BaseModel):
     language: Language | None = None
     source: str = Field(default="elder_voice", min_length=1, max_length=24)
     trace_id: str | None = Field(default=None, max_length=32)
+
+
+class AssistIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    screen: str | None = Field(default=None, max_length=40)
+    language: Language | None = None
 
 
 class MemberIntakeIn(BaseModel):
@@ -120,3 +130,52 @@ async def member_hear(
     if not text:
         raise HTTPException(422, "not_heard")
     return {"text": text, "language": code, "work_slip": slip}
+
+
+class MemberSpeakIn(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_SPEAK_CHARS)
+    language: Language | None = None
+
+
+@router.post("/v1/families/{family_id}/members/{member_id}/speak")
+async def member_speak(family_id: int, member_id: int, body: MemberSpeakIn, session: Session = Depends(get_session)):
+    family_or_404(session, family_id)
+    member = member_in_family(session, family_id, member_id)
+    if member.role == Role.CHILD:
+        try:
+            kids_corner.kid_of(session, family_id, member_id)
+        except kids_corner.KidError as error:
+            raise HTTPException(error.status, str(error)) from error
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "say something to read aloud")
+    code = (body.language or Language(member.language)).value
+    with work_slip() as slip:
+        try:
+            audio = await run_in_threadpool(spoken, text, code)
+        except Exception:
+            raise HTTPException(503, "provider_unavailable")
+    if not audio:
+        raise HTTPException(503, "provider_unavailable")
+    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "private, max-age=86400", "X-Work-Slip": json.dumps(slip)})
+
+
+@router.post("/v1/families/{family_id}/members/{member_id}/assist")
+def member_assist(
+    family_id: int,
+    member_id: int,
+    body: AssistIn,
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+):
+    family_or_404(session, family_id)
+    member = adult_member(session, family_id, member_id)
+    try:
+        elder = _subject_elder(session, family_id, None)
+    except HTTPException:
+        elder = None
+    language = (body.language or Language(member.language)).value
+    with work_slip() as slip:
+        result = assistant.assist(session, member, elder, body.text, body.screen, now, language)
+    session.commit()
+    return {**result, "work_slip": slip}

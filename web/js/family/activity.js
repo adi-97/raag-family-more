@@ -10,8 +10,16 @@ const ICON = { intake: "🎙️", need: "🛒", expense: "💰", alert: "🔔", 
 let cache = null;
 let loadedAt = 0;
 
+const PURPOSE = { reminders: "Medicine reminder call", consent: "Consent call", practice: "Practice call", order_confirm: "Order confirmation", shop_order: "Shop order", order_update: "Order update", delivery_followup: "Delivery follow-up" };
+
 function words(ctx) {
-  return { saved: ctx.t.badgeSaved, private: ctx.t.badgePrivate, escalated: ctx.t.badgeEscalated, ignored: ctx.t.badgeIgnored };
+  return { saved: ctx.t.badgeSaved, private: ctx.t.badgePrivate, escalated: ctx.t.badgeEscalated, ignored: ctx.t.badgeIgnored, real: "real call", action: "needs action", in_progress: "calling" };
+}
+
+function said(ctx, item) {
+  if (item.kind === "call") return ctx.tr(PURPOSE[item.text.replaceAll(" ", "_")] ?? item.text);
+  const talk = item.kind === "conversation" && /^call with (.+)$/.exec(item.text);
+  return talk ? ctx.tr("Call with {name}", { name: talk[1] }) : item.text;
 }
 
 function row(ctx, item) {
@@ -19,7 +27,7 @@ function row(ctx, item) {
     <li class="row act">
       <div class="main">
         <span aria-hidden="true">${ICON[item.kind] ?? "•"}</span> <strong>${item.who ?? ""}</strong> <small class="when">${istStamp(item.at)}</small>
-        <span class="text">${item.text}</span>
+        <span class="text">${said(ctx, item)}</span>
         ${item.translated_text ? html`<small>${item.translated_text}</small>` : ""}
       </div>
       <div class="side">${item.badge ? chip(item.badge, TONE, words(ctx)) : ""}</div>
@@ -58,7 +66,7 @@ export default {
         ${join(ctx.members("elder").map((e) => nudge(ctx, e)))}
         <div class="card">
           <form class="update" data-form="update">
-            <input name="text" placeholder="${ctx.t.updateHint}" aria-label="${ctx.t.updateHint}" autocomplete="off">
+            <input name="text" placeholder="${ctx.say(ctx.t.updateHint)}" aria-label="${ctx.say(ctx.t.updateHint)}" autocomplete="off">
             ${canHear() ? html`<button type="button" class="btn" data-action="mic">🎙️ ${ctx.t.mic}</button>` : ""}
             <button class="btn primary">${ctx.t.send}</button>
           </form>

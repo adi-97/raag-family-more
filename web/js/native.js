@@ -1,10 +1,11 @@
 import { speak } from "./talk.js";
+import { pick } from "./languages.js";
 
 const bridge = window.RaagNative;
-const PROMPT = { "ta-IN": "சொல்லுங்கள்", "en-IN": "Yes, tell me", "hi-IN": "जी, बोलिए", "ml-IN": "പറയൂ" };
-const NOT_HEARD = { "ta-IN": "கேட்கவில்லை, மீண்டும் சொல்லுங்கள்", "en-IN": "I didn't hear that. Please say it again", "hi-IN": "सुनाई नहीं दिया, फिर से कहिए", "ml-IN": "കേട്ടില്ല, ഒന്നുകൂടി പറയൂ" };
+const PROMPT = ["Yes, tell me", "சொல்லுங்கள்", "जी, बोलिए", "പറയൂ", "হ্যাঁ, বলো", "હા, મને કહો", "ಹೌದು, ಹೇಳಿ", "हो, मला सांगा", "ହଁ, ମୋତେ କୁହ", "ਹਾਂ, ਮੈਨੂੰ ਦੱਸੋ", "సరే, చెప్పు"];
+const NOT_HEARD = ["I didn't hear that. Please say it again", "கேட்கவில்லை, மீண்டும் சொல்லுங்கள்", "सुनाई नहीं दिया, फिर से कहिए", "കേട്ടില്ല, ഒന്നുകൂടി പറയൂ", "আমি সেটা শুনতে পাইনি। অনুগ্রহ করে আবার বলুন", "મેં તે સાંભળ્યું નહીં. મહેરબાની કરીને ફરીથી કહો", "ನನಗೆ ಅದು ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಅದನ್ನು ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ", "मला ते ऐकू आले नाही. कृपया ते पुन्हा सांगा", "ମୁଁ ତାହା ଶୁଣିଲି ନାହିଁ। ଦୟାକରି ପୁଣି ଥରେ କୁହନ୍ତୁ", "ਮੈਨੂੰ ਉਹ ਨਹੀਂ ਸੁਣਾਈ ਦਿੱਤਾ। ਕਿਰਪਾ ਕਰਕੇ ਇਸਨੂੰ ਦੁਬਾਰਾ ਕਹੋ", "నాకు అది వినబడలేదు. దయచేసి మళ్ళీ చెప్పండి"];
 const language = () => localStorage.getItem("elderLang") || "ta-IN";
-const pick = (map) => map[language()] ?? map["en-IN"];
+const say = (row) => pick(row, language());
 
 if (bridge) {
   document.documentElement.classList.add("in-app");
@@ -35,10 +36,10 @@ if (bridge) {
   };
 
   window.raagWake = async () => {
-    await speak(pick(PROMPT), language());
+    await speak(say(PROMPT), language());
     bridge.listen(language());
   };
-  window.raagNotHeard = () => speak(pick(NOT_HEARD), language());
+  window.raagNotHeard = () => speak(say(NOT_HEARD), language());
 
   const share = () => bridge.setLanguage(language());
   share();

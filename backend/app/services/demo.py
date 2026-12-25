@@ -62,14 +62,15 @@ def _members(session: Session, family: Family, today: date) -> dict[str, Member]
     session.flush()
     arjun = Member(family_id=family.id, role=Role.CHILD, name="Arjun", relation="Grandson", language=Language.ENGLISH, birth_date=date(today.year - 9, 3, 14))
     kavya = Member(family_id=family.id, role=Role.CHILD, name="Kavya", relation="Granddaughter", language=Language.ENGLISH, birth_date=today - timedelta(days=548))
-    session.add_all([arjun, kavya])
+    meera = Member(family_id=family.id, role=Role.CHILD, name="Meera", relation="Granddaughter", language=Language.ENGLISH, birth_date=date(today.year - 14, 5, 20))
+    session.add_all([arjun, kavya, meera])
     session.flush()
-    return {"priya": priya, "rahul": rahul, "amma": amma, "arjun": arjun, "kavya": kavya}
+    return {"priya": priya, "rahul": rahul, "amma": amma, "arjun": arjun, "kavya": kavya, "meera": meera}
 
 
 def _core(session: Session, demo: DemoFamily, now: datetime) -> None:
     m, today, fid = demo.members, demo.today, demo.family.id
-    session.add_all([ParentConsent(child_id=m[c].id, parent_id=m["priya"].id, consented_at=now) for c in ("arjun", "kavya")])
+    session.add_all([ParentConsent(child_id=m[c].id, parent_id=m["priya"].id, consented_at=now) for c in ("arjun", "kavya", "meera")])
     clip = Clip(family_id=fid, recorded_by_id=m["arjun"].id, purpose="medicine_time", text="Paati, medicine time! Love you!")
     bp = Medicine(member_id=m["amma"].id, name="BP tablet", instructions="after breakfast")
     sugar = Medicine(member_id=m["amma"].id, name="sugar tablet", instructions="after dinner")

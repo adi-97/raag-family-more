@@ -1,13 +1,16 @@
 import base64
+import json
 import os
+import re
 from collections import OrderedDict
 from pathlib import Path
 
 from app.model_log import record, watched
-from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
-from app.services.hearing import NullSpeaker, NullTranscriber, set_speaker, set_transcriber
+from app.services.agent import NullDecider, NullPlanner, ToolCall, parse_call, set_decider, set_planner
+from app.services.hearing import NullSpeaker, NullTranscriber, audio_kind, set_speaker, set_transcriber
+from app.services.kids_corner import NullRewriter, set_rewriter
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
-from app.services.translation import NullTranslator, set_translator
+from app.services.translation import NullIdentifier, NullTranslator, set_identifier, set_translator
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -19,6 +22,16 @@ TTS_MODEL = "bulbul:v4-flash"
 TTS_PACE = 0.85
 TTS_VOICE = "chaitra_kn_conversation"
 TIMEOUT_SECONDS = 8.0
+CARD_TOOL = [
+    {
+        "type": "function",
+        "function": {
+            "name": "write_card",
+            "description": "The finished card for the child",
+            "parameters": {"type": "object", "properties": {"card": {"type": "string"}}, "required": ["card"]},
+        },
+    }
+]
 
 
 def load_env(path: Path | None = None) -> None:
@@ -64,17 +77,21 @@ class SarvamTranscriber:
         self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
         self.model = model
 
-    def transcribe(self, audio: bytes, language: str) -> str | None:
+    def transcribe(self, audio: bytes, language: str, mode: str = "codemix") -> str | None:
+        mime, ext = audio_kind(audio) or ("audio/wav", "wav")
         with watched(self.model, "transcribe", language=language, audio_bytes=len(audio)):
             response = self.client.speech_to_text.transcribe(
-                file=("speech.wav", audio, "audio/wav"),
+                file=(f"speech.{ext}", audio, mime),
                 model=self.model,
-                mode="codemix",
+                mode=mode,
                 language_code=language,
             )
         if not (response.transcript or "").strip():
             record(self.model, "transcribe", "empty", language=language, audio_bytes=len(audio))
         return response.transcript
+
+    def transcribe_native(self, audio: bytes, language: str) -> str | None:
+        return self.transcribe(audio, language, "transcribe")
 
 
 class SarvamSpeaker:
@@ -118,6 +135,16 @@ class SarvamExtractor:
         return result
 
 
+SCHEMA_LEAK = re.compile(r"""^\s*\{.*['"]enum['"]\s*:\s*\[\s*['"](.+?)['"]\s*[\],]""", re.S)
+
+
+def unwrap_translation(text: str) -> str | None:
+    if not text.lstrip().startswith("{"):
+        return text
+    leaked = SCHEMA_LEAK.match(text)
+    return leaked.group(1).strip() if leaked else None
+
+
 class SarvamTranslator:
     def __init__(self, api_key: str, model: str = TRANSLATE_MODEL, timeout: float = TIMEOUT_SECONDS):
         from sarvamai import SarvamAI
@@ -138,7 +165,7 @@ class SarvamTranslator:
                 )
         except Exception:
             return None
-        translated = (response.translated_text or "").strip()
+        translated = unwrap_translation((response.translated_text or "").strip())
         if not translated:
             record(self.model, "translate", "empty", said=text, source=source, target=target)
             return None
@@ -148,13 +175,85 @@ class SarvamTranslator:
         return translated
 
 
+class SarvamDecider:
+    def __init__(self, api_key: str, model: str = "sarvam-prism", timeout: float = 3):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def decide(self, state: str, questions: dict) -> dict[str, tuple[str, float]] | None:
+        try:
+            with watched(self.model, "decide", said=state):
+                response = self.client.decisions.create(model=self.model, state=state, questions=questions)
+        except Exception:
+            return None
+        return {key: (answer.choice, float(answer.confidence)) for key, answer in (response.answers or {}).items() if getattr(answer, "choice", None)}
+
+
+class SarvamIdentifier:
+    def __init__(self, api_key: str, timeout: float = 3):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.cache: OrderedDict[str, str | None] = OrderedDict()
+
+    def identify(self, text: str) -> str | None:
+        if text in self.cache:
+            return self.cache[text]
+        try:
+            with watched("sarvam-lid", "identify", said=text):
+                found = self.client.text.identify_language(input=text[:500]).language_code
+        except Exception:
+            return None
+        self.cache[text] = found
+        if len(self.cache) > TRANSLATE_CACHE:
+            self.cache.popitem(last=False)
+        return found
+
+
+class SarvamRewriter:
+    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def rewrite(self, text: str, language: str) -> str | None:
+        system = (
+            f"Rewrite a grandmother's memory as a short, warm card for a child, in the language with code {language}. "
+            "At most three short sentences, simple words, plain text only, keep every fact the same, add nothing new. "
+            "Call write_card with the card."
+        )
+        with watched(self.model, "kid_card", said=text, language=language):
+            response = self.client.chat.completions(
+                model=self.model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+                tools=CARD_TOOL,
+                tool_choice="required",
+                reasoning_effort="low",
+                max_tokens=600,
+            )
+        calls = response.choices[0].message.tool_calls or []
+        try:
+            content = str(json.loads(calls[0].function.arguments).get("card", "")).strip() if calls else ""
+        except (ValueError, AttributeError):
+            content = ""
+        if not content:
+            record(self.model, "kid_card", "empty", said=text, finish=response.choices[0].finish_reason)
+        return content or None
+
+
 def configure() -> bool:
     load_env()
     key = os.environ.get("SARVAM_API_KEY", "")
     enabled = bool(key) and os.environ.get("SARVAM_AGENT", "1") == "1"
     set_planner(SarvamPlanner(key) if enabled else NullPlanner())
+    set_decider(SarvamDecider(key) if enabled else NullDecider())
+    set_identifier(SarvamIdentifier(key) if enabled else NullIdentifier())
     set_transcriber(SarvamTranscriber(key) if enabled else NullTranscriber())
     set_speaker(SarvamSpeaker(key) if enabled else NullSpeaker())
     set_extractor(SarvamExtractor(key) if enabled else NullExtractor())
     set_translator(SarvamTranslator(key) if enabled else NullTranslator())
+    set_rewriter(SarvamRewriter(key) if enabled else NullRewriter())
     return enabled

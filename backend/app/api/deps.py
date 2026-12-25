@@ -4,7 +4,6 @@ from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.models import Family, Member, Role
-from app.timeutil import ist_iso
 
 
 def get_session(request: Request):

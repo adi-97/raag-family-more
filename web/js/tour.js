@@ -1,12 +1,13 @@
-import { storedLanguage } from "./languages.js";
+import { named } from "./lib.js";
+import { pick, storedLanguage } from "./languages.js";
 
-const DONE = { "en-IN": "Done", "ta-IN": "முடிந்தது", "hi-IN": "हो गया", "ml-IN": "കഴിഞ്ഞു" };
-const NEXT = { "en-IN": "Next", "ta-IN": "அடுத்து", "hi-IN": "आगे", "ml-IN": "അടുത്തത്" };
-const BACK = { "en-IN": "Back", "ta-IN": "பின்", "hi-IN": "पीछे", "ml-IN": "പിന്നോട്ട്" };
-const SKIP = { "en-IN": "Skip", "ta-IN": "தவிர்", "hi-IN": "छोड़ें", "ml-IN": "ഒഴിവാക്കുക" };
-const HELP = { "en-IN": "How to use", "ta-IN": "எப்படி பயன்படுத்துவது", "hi-IN": "कैसे इस्तेमाल करें", "ml-IN": "എങ്ങനെ ഉപയോഗിക്കാം" };
+const DONE = ["Done", "முடிந்தது", "हो गया", "കഴിഞ്ഞു", "সম্পন্ন", "પૂર્ણ થયું", "ಆಗಿದೆ", "झाले", "ସରିଲା", "ਹੋ ਗਿਆ", "పూర్తయింది"];
+const NEXT = ["Next", "அடுத்து", "आगे", "അടുത്തത്", "পরবর্তী", "આગળ", "ಮುಂದೆ", "पुढे", "ପରବର୍ତ୍ତୀ", "ਅੱਗੇ", "తరువాత"];
+const BACK = ["Back", "பின்", "पीछे", "പിന്നോട്ട്", "ফিরে যান", "પાછા", "ಹಿಂತಿರುಗಿ", "मागे", "ଫେରିବା", "ਵਾਪਸ", "వెనక్కి"];
+const SKIP = ["Skip", "தவிர்", "छोड़ें", "ഒഴിവാക്കുക", "বাদ দিন", "છોડો", "ಬಿಟ್ಟುಬಿಡು", "सोडा", "ଛାଡ଼ନ୍ତୁ", "ਛੱਡੋ", "దాటవేయి"];
+const HELP = ["How to use", "எப்படி பயன்படுத்துவது", "कैसे इस्तेमाल करें", "എങ്ങനെ ഉപയോഗിക്കാം", "ব্যবহার করার নিয়মাবলী", "કેવી રીતે ઉપયોગ કરવો", "ಬಳಸುವುದು ಹೇಗೆ", "कसे वापरावे", "କିପରି ବ୍ୟବହାର କରିବେ", "ਇਸਤੇਮਾਲ ਕਿਵੇਂ ਕਰੀਏ", "ఎలా ఉపయోగించాలి"];
 
-const pick = (map, lang) => map[lang] ?? map["en-IN"];
+const text = (map, lang) => map[lang] ?? map["en-IN"];
 const seenKey = (key) => `raagTour:${key}`;
 let active = null;
 
@@ -32,9 +33,9 @@ function seen(key) {
   return localStorage.getItem(seenKey(key)) === "1";
 }
 
-export function tour(key, steps, { lang = storedLanguage("elderLang"), force = false } = {}) {
+export function tour(key, steps, { lang = storedLanguage("elderLang"), force = false, names = {} } = {}) {
   if (active || (!force && seen(key))) return;
-  const list = steps.filter((s) => !s.target || visible(document.querySelector(s.target)));
+  const list = steps.map((s) => ({ ...s, title: named(s.title, names), text: named(s.text, names) })).filter((s) => !s.target || visible(document.querySelector(s.target)));
   if (!list.length) return;
   ensureStyles();
   const ring = el("div", "tour-ring");
@@ -92,7 +93,7 @@ export function tour(key, steps, { lang = storedLanguage("elderLang"), force = f
     next.type = "button";
     next.onclick = () => (last ? finish() : show(i + 1));
     nav.append(next);
-    card.append(head, el("h2", "tour-title", pick(step.title, lang)), el("p", "tour-text", pick(step.text, lang)), dots, nav);
+    card.append(head, el("h2", "tour-title", text(step.title, lang)), el("p", "tour-text", text(step.text, lang)), dots, nav);
     place();
     requestAnimationFrame(() => {
       if (target) target.scrollIntoView({ block: "center", behavior: "instant" });

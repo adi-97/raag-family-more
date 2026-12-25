@@ -1,39 +1,6 @@
 :root {
-  --bg: #f5f7fb;
-  --surface: #ffffff;
-  --surface-2: #f7f9fc;
-  --ink: #111827;
-  --ink-2: #374151;
-  --ink-3: #6b7280;
-  --line: #e5eaf2;
-  --line-strong: #d5deeb;
-  --brand: #264899;
-  --navy: #1d356e;
-  --saffron: #e89b1c;
-  --saffron-deep: #c47d0e;
   --terracotta: #c25b38;
-  --tint-blue: #eef3ff;
-  --tint-mint: #ebf8f2;
-  --tint-amber: #fef6e6;
-  --tint-rose: #fdf0f0;
-  --tint-lilac: #f3f0ff;
-  --gold: #eef3ff;
-  --gold-soft: #f6f8fd;
-  --gold-deep: #182747;
-  --on-gold: #1d356e;
-  --ok: #157347;
-  --ok-2: #eaf7f0;
-  --warn: #9a5b08;
-  --warn-2: #fef5e5;
-  --bad: #b91c1c;
-  --bad-2: #fef0f0;
-  --info: #264899;
-  --info-2: #eef3ff;
-  --r-sm: 10px;
-  --r: 14px;
-  --shadow: 0 1px 3px rgba(17, 24, 39, .04), 0 4px 12px rgba(17, 24, 39, .03);
-  --shadow-gold: 0 2px 8px rgba(38, 72, 153, .12);
-  --sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, "Helvetica Neue", Arial,
+  --sans: Inter, "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Malayalam", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, "Helvetica Neue", Arial,
     "Noto Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Kannada",
     "Noto Sans Malayalam", "Noto Sans Oriya", "Noto Sans Gurmukhi", "Noto Sans Telugu", "Nirmala UI", sans-serif;
   --serif: var(--sans);
@@ -47,29 +14,23 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { min-height: 100vh; background: var(--bg); }
+body { min-height: 100vh; }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { font-family: var(--sans); letter-spacing: -.018em; }
 button, input, select, textarea { font: inherit; color: inherit; }
-a { color: var(--brand); }
 [hidden] { display: none !important; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
   padding: 8px 14px; cursor: pointer; font-weight: 600; text-decoration: none; color: var(--ink);
   transition: background var(--fast), border-color var(--fast), color var(--fast), transform var(--fast);
 }
-.btn:hover { background: var(--surface-2); border-color: #bcc8dc; }
 .btn:active { transform: scale(.985); }
 .btn.primary {
-  background: var(--brand); border-color: var(--brand); color: #fff;
   box-shadow: var(--shadow-gold);
 }
-.btn.primary:hover { background: var(--navy); border-color: var(--navy); }
-.btn.ok {
-  background: var(--ok-2); border-color: #bce3cd; color: var(--ok);
-}
+.btn.primary:hover { border-color: var(--navy); }
 .btn.ok:hover { background: #dcf1e5; }
 .btn.danger { background: var(--bad-2); color: var(--bad); border-color: #f5caca; }
 .btn.sm { padding: 6px 12px; font-size: 13.5px; }
@@ -77,7 +38,7 @@ a { color: var(--brand); }
 
 .field { display: grid; gap: 5px; font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
 .field input, .field select, .field textarea {
-  border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 9px 12px; background: var(--surface); min-width: 0;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 9px 12px; min-width: 0;
   transition: border-color var(--fast), box-shadow var(--fast);
 }
 .field input:focus, .field select:focus, .field textarea:focus {
@@ -96,8 +57,7 @@ a { color: var(--brand); }
 .chip.mute { background: #eef1f6; color: #5b6475; }
 
 .toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px);
-  background: #111827; color: #f9fafb; padding: 11px 20px; border-radius: 999px; font-size: 14.5px; font-weight: 500;
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); border-radius: 999px; font-weight: 500;
   box-shadow: 0 10px 28px rgba(17, 24, 39, .2);
   opacity: 0; transition: opacity var(--fast), transform var(--fast); pointer-events: none; z-index: 60;
 }

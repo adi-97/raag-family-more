@@ -3,14 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#8fcca3">
-  <title>ராகம் · அம்மா முகப்பு</title>
+  <meta name="theme-color" content="#cfe9d8">
+  <title>ராகம்</title>
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/elder.css">
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/vintage.css">
   <link rel="stylesheet" href="/static/css/songs.css">
   <link rel="stylesheet" href="/static/css/calm.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Baloo+Thambi+2:wght@500;700&family=Baloo+Chettan+2:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/static/css/amma.css">
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="modulepreload" href="/static/js/lib.js">
   <link rel="modulepreload" href="/static/js/i18n.js">
@@ -18,19 +22,25 @@
   <script type="module" src="/static/js/elder.js"></script>
   <script type="module" src="/static/js/native.js"></script>
   <script type="module" src="/static/js/elder-songs.js"></script>
+  <script type="module" src="/static/js/elder-news.js"></script>
+  <script type="module" src="/static/js/elder-today.js"></script>
+  <script type="module" src="/static/js/elder-book.js"></script>
 </head>
 <body class="elder">
   <main class="elder-app">
     <header class="elder-top">
       <img class="page-logo" src="/static/img/raag-logo.webp" alt="Raag" width="150" height="184">
       <div class="elder-top-bar">
+        <details class="menu"><summary class="menu-btn" aria-label="Menu" title="Menu">☰</summary><div class="menu-panel">
         <a class="home-crumb" href="/" id="back-raag">← ராகம்</a>
         <a class="games-chip" id="games-link" href="/games"><span aria-hidden="true">🎲</span> <span id="games-label">விளையாட்டு</span></a>
+        <button class="theme-chip" id="theme-btn" type="button"></button>
         <label class="lang-pick">
           <span class="sr-only" id="lang-label">மொழி</span>
           <span class="lang-globe" aria-hidden="true">🌐</span>
           <select id="lang"></select>
         </label>
+        </div></details>
       </div>
       <div class="elder-greeting">
         <h1 id="hello">வணக்கம்</h1>

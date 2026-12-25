@@ -1,4 +1,5 @@
 import { html, join, toast } from "../lib.js";
+import { speak } from "../talk.js";
 import { empty } from "./ui.js";
 import { canRecord, clock, record } from "../recorder.js";
 import { memberActions, memberForms, membersCard } from "./members.js";
@@ -12,45 +13,47 @@ function joysCard(ctx) {
   const elders = ctx.members("elder");
   const lines = rows.map((r) => {
     const who = elders.find((m) => m.id === r.elder_id);
-    const bits = Object.entries(r.activities).map(([k, n]) => `${JOY_LABEL[k] ?? k} ×${n}`);
-    return html`<li class="row"><div class="main"><strong>${who ? who.form_of_address || who.name : "Parent"}</strong><small>${bits.join(" · ")}</small></div></li>`;
+    const bits = Object.entries(r.activities).map(([k, n]) => `${JOY_LABEL[k] ? ctx.tr(JOY_LABEL[k]) : k} ×${n}`);
+    return html`<li class="row"><div class="main"><strong>${who ? who.form_of_address || who.name : ctx.tr("Parent")}</strong><small>${bits.join(" · ")}</small></div></li>`;
   });
-  return html`<div class="card"><h2>✨ What they enjoyed this week <small>Only when they asked for it</small></h2>${lines.length ? html`<ul class="rows">${join(lines)}</ul>` : empty("Nothing yet. Amma can ask her helper for a riddle, a song, the news, or to tell a memory or recipe.")}</div>`;
+  return html`<div class="card"><h2>✨ ${ctx.tr("What they enjoyed this week")} <small>${ctx.tr("Only when they asked for it")}</small></h2>${lines.length ? html`<ul class="rows">${join(lines)}</ul>` : empty(ctx.tr("Nothing yet. {elder} can ask her helper for a riddle, a song, the news, or to tell a memory or recipe."))}</div>`;
 }
 
 const voice = { live: null, clip: null };
 const VOICE_ONLY = "🎤";
 
 function postcardRow(ctx, p) {
-  const words = p.original_text === VOICE_ONLY ? "Voice message" : `${p.original_text}${p.translated_text ? ` · ${p.translated_text}` : ""}`;
-  const player = p.audio_seconds ? html`<audio controls preload="none" src="/v1/families/${ctx.familyId}/postcards/${p.id}/audio"></audio>` : "";
-  return html`<li class="row postcard-row"><div class="main"><strong>${p.audio_seconds ? "🎙️ " : ""}${p.from} → ${p.to}</strong><small>${words}${p.original_text === VOICE_ONLY ? "" : ` · translation ${String(p.translation_status).replace("_", " ")}`}</small>${player}</div></li>`;
+  const shown = p.text && p.text !== p.original_text ? p.text : null;
+  const words = p.original_text === VOICE_ONLY ? ctx.tr("Voice message") : `${p.original_text}${shown ? ` · ${shown}` : ""}`;
+  const hear = p.audio_seconds && p.original_text !== VOICE_ONLY ? html`<button class="btn sm" data-action="hear-postcard" data-text="${shown ?? p.original_text}" data-lang="${shown ? p.target_language : p.original_language}">🔊 ${ctx.tr("Hear in my language")}</button>` : "";
+  const player = p.audio_seconds ? html`<audio controls preload="none" src="/v1/families/${ctx.familyId}/postcards/${p.id}/audio"></audio>${hear}` : "";
+  return html`<li class="row postcard-row"><div class="main"><strong>${p.audio_seconds ? "🎙️ " : ""}${p.from} → ${p.to}</strong><small>${words}${p.original_text === VOICE_ONLY ? "" : ` · ${ctx.tr("translation {status}", { status: ctx.tr(String(p.translation_status).replace("_", " ")) })}`}</small>${player}</div></li>`;
 }
 
 function postcards(ctx) {
   const rows = ctx.extra.people?.postcards ?? [];
-  if (!rows.length) return empty("No voice postcards yet.");
+  if (!rows.length) return empty(ctx.tr("No voice postcards yet."));
   return html`<ul class="rows">${join(rows.map((p) => postcardRow(ctx, p)))}</ul>`;
 }
 
-function voiceButton() {
+function voiceButton(ctx) {
   if (!canRecord()) return "";
-  return html`<div class="voice-rec full"><button type="button" class="btn" data-action="voice-rec">🎙️ Record a voice message</button><span class="muted voice-state"></span></div>`;
+  return html`<div class="voice-rec full"><button type="button" class="btn" data-action="voice-rec">🎙️ ${ctx.tr("Record a voice message")}</button><span class="muted voice-state"></span></div>`;
 }
 
-function showVoice(form) {
+function showVoice(ctx, form) {
   const button = form.querySelector('[data-action="voice-rec"]');
   const label = form.querySelector(".voice-state");
   if (!button) return;
-  button.textContent = voice.live ? "⏹ Stop" : voice.clip ? "🎙️ Record again" : "🎙️ Record a voice message";
+  button.textContent = voice.live ? `⏹ ${ctx.tr("Stop")}` : `🎙️ ${ctx.tr(voice.clip ? "Record again" : "Record a voice message")}`;
   button.classList.toggle("danger", Boolean(voice.live));
-  if (!voice.live) label.textContent = voice.clip ? `Recorded ${clock(voice.clip.seconds)}. It goes with the postcard.` : "";
+  if (!voice.live) label.textContent = voice.clip ? ctx.tr("Recorded {time}. It goes with the postcard.", { time: clock(voice.clip.seconds) }) : "";
 }
 
 function stories(ctx) {
   const rows = ctx.extra.people?.stories ?? [];
-  if (!rows.length) return empty("No stories yet. Amma can tell one on her evening call.");
-  return html`<ul class="rows">${join(rows.map((s) => html`<li class="row"><div class="main"><strong>${STORY_LABEL[s.kind] ?? STORY_LABEL.story}${s.for_child ? ` for ${s.for_child}` : ""}${s.question ? html` <span class="muted">· ${s.question}</span>` : ""}</strong><small>${s.text}${s.translated_text ? ` · ${s.translated_text}` : ""}</small></div><div class="side"><button class="btn sm" data-action="play" data-text="${s.text}">▶ Play</button></div></li>`))}</ul>`;
+  if (!rows.length) return empty(ctx.tr("No stories yet. {elder} can tell one on her evening call."));
+  return html`<ul class="rows">${join(rows.map((s) => html`<li class="row"><div class="main"><strong>${ctx.tr(STORY_LABEL[s.kind] ?? STORY_LABEL.story)}${s.for_child ? ` ${ctx.tr("for {name}", { name: s.for_child })}` : ""}${s.question ? html` <span class="muted">· ${s.question}</span>` : ""}</strong><small>${s.text}${s.translated_text ? ` · ${s.translated_text}` : ""}</small></div><div class="side"><button class="btn sm" data-action="play" data-text="${s.text}">▶ ${ctx.tr("Play")}</button></div></li>`))}</ul>`;
 }
 
 const list = (v) => (Array.isArray(v) ? v : v?.items ?? v?.postcards ?? v?.stories ?? []);
@@ -70,19 +73,19 @@ export default {
           ${membersCard(ctx)}
           ${joysCard(ctx)}
           ${favouritesCard(ctx)}
-          <div class="card"><h2>Stories, memories &amp; recipes <small>Paati's voice, for the family</small></h2>${stories(ctx)}</div>
+          <div class="card"><h2>${ctx.tr("Stories, memories & recipes")} <small>${ctx.tr("Paati's voice, for the family")}</small></h2>${stories(ctx)}</div>
         </div>
         <div class="grid">
-          <div class="card"><h2>Send a voice postcard <small>Type it, record it, or both. Amma hears it on her page</small></h2>
+          <div class="card"><h2>${ctx.tr("Send a voice postcard")} <small>${ctx.tr("Type it, record it, or both. {elder} hears it on her page")}</small></h2>
             <form class="form" data-form="postcard">
-              <label class="field">From<select name="from">${join(people.map((m) => html`<option value="${m.id}">${m.name}</option>`))}</select></label>
-              <label class="field">To<select name="to">${join(ctx.members("me", "adult", "elder").map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
-              <label class="field full">Message<input name="text" placeholder="Paati, I won the quiz today!"></label>
-              ${voiceButton()}
-              <div class="actions"><button class="btn primary">Send</button></div>
+              <label class="field">${ctx.tr("From")}<select name="from">${join(people.map((m) => html`<option value="${m.id}">${m.name}</option>`))}</select></label>
+              <label class="field">${ctx.tr("To")}<select name="to">${join(ctx.members("me", "adult", "elder").map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
+              <label class="field full">${ctx.tr("Message")}<input name="text" placeholder="${ctx.tr("Paati, I won the quiz today!")}"></label>
+              ${voiceButton(ctx)}
+              <div class="actions"><button class="btn primary">${ctx.tr("Send")}</button></div>
             </form>
           </div>
-          <div class="card"><h2>Postcards</h2>${postcards(ctx)}</div>
+          <div class="card"><h2>${ctx.tr("Postcards")}</h2>${postcards(ctx)}</div>
         </div>
       </div>`;
   },
@@ -90,7 +93,7 @@ export default {
     ...memberActions,
     ...favouriteActions,
     status(ctx, d) {
-      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${d.member}`, { method: "PATCH", body: { status: d.status, paused_until: null } }), d.status === "paused" ? "Calls paused." : "Calls resumed.");
+      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${d.member}`, { method: "PATCH", body: { status: d.status, paused_until: null } }), ctx.tr(d.status === "paused" ? "Calls paused." : "Calls resumed."));
     },
     async "voice-rec"(ctx, d, button) {
       const form = button.closest("form");
@@ -98,17 +101,21 @@ export default {
       if (voice.live) {
         voice.clip = await voice.live.stop();
         voice.live = null;
-        return showVoice(form);
+        return showVoice(ctx, form);
       }
       try {
         voice.clip = null;
         voice.live = await record((s) => {
-          form.querySelector(".voice-state").textContent = `Recording ${clock(s)}`;
+          form.querySelector(".voice-state").textContent = ctx.tr("Recording {time}", { time: clock(s) });
         });
       } catch (_) {
-        toast("Allow the microphone to record.");
+        toast(ctx.tr("Allow the microphone to record."));
       }
-      showVoice(form);
+      showVoice(ctx, form);
+    },
+    "hear-postcard"(ctx, d) {
+      const me = ctx.owner() ?? ctx.members("adult")[0];
+      speak(d.text, d.lang, me && `/v1/families/${ctx.familyId}/members/${me.id}/speak`);
     },
     play(ctx, d) {
       if (!("speechSynthesis" in window)) return;
@@ -132,7 +139,7 @@ export default {
         if (clip) await ctx.api(`/v1/families/${ctx.familyId}/postcards/${card.id}/audio`, { method: "PUT", body: { audio: clip.audio, seconds: clip.seconds } });
         voice.clip = null;
         form.reset();
-      }, clip ? "Voice message sent." : "Postcard sent.");
+      }, ctx.tr(clip ? "Voice message sent." : "Postcard sent."));
     },
   },
 };

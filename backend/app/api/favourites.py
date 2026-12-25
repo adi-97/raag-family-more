@@ -1,12 +1,15 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session
 from app.api.link import elder_for_token
+from app.languages import Language
 from app.services import favourites as svc
+from app.services import news
 
 router = APIRouter(tags=["favourites"])
 
@@ -54,6 +57,12 @@ def delete_favourite(family_id: int, favourite_id: int, session: Session = Depen
 @router.get("/v1/link/{token}/favourites")
 def elder_favourites(token: str, session: Session = Depends(get_session)):
     return svc.list_for(session, elder_for_token(session, token))
+
+
+@router.get("/v1/link/{token}/news")
+async def elder_news(token: str, language: Language | None = None, session: Session = Depends(get_session)):
+    code = (language or Language(elder_for_token(session, token).language)).value
+    return await run_in_threadpool(news.news_out, code)
 
 
 @router.post("/v1/link/{token}/favourites/{favourite_id}/played", status_code=204)

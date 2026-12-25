@@ -24,6 +24,7 @@ CATEGORY_BY_KIND = {
     "other": "other",
 }
 HORIZON = timedelta(days=400)
+LOW_STOCK_DAYS = 3
 
 
 def category(reminder: Reminder) -> str:
@@ -73,6 +74,8 @@ def medicine_reminder(session: Session, medicine_id: int) -> Reminder | None:
 
 def medicine_out(session: Session, medicine: Medicine) -> dict:
     reminder = medicine_reminder(session, medicine.id)
+    doses = max(len(reminder.schedule.get("times", [])) if reminder else 1, 1)
+    days = None if medicine.tablets_left is None else medicine.tablets_left // doses
     return {
         "id": medicine.id,
         "member_id": medicine.member_id,
@@ -81,4 +84,7 @@ def medicine_out(session: Session, medicine: Medicine) -> dict:
         "active": medicine.active,
         "times": reminder.schedule.get("times", []) if reminder else [],
         "reminder_id": reminder.id if reminder else None,
+        "tablets_left": medicine.tablets_left,
+        "days_left": days,
+        "running_low": days is not None and days <= LOW_STOCK_DAYS,
     }
