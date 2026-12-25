@@ -5,17 +5,21 @@ from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 PLANNER_MODEL = "sarvam-105b"
 TIMEOUT_SECONDS = 8.0
 
 
-def load_env(path: Path = ENV_FILE) -> None:
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        name, _, value = line.partition("=")
-        if name.strip() and not name.lstrip().startswith("#") and value.strip():
-            os.environ.setdefault(name.strip(), value.strip())
+def load_env(path: Path | None = None) -> None:
+    paths = (path,) if path is not None else (ENV_FILE, ROOT_ENV_FILE)
+    for env_path in paths:
+        if not env_path.exists():
+            continue
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            name, _, value = line.partition("=")
+            cleaned = value.strip().strip("'\"")
+            if name.strip() and not name.lstrip().startswith("#") and cleaned:
+                os.environ.setdefault(name.strip(), cleaned)
 
 
 class SarvamPlanner:

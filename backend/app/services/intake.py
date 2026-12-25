@@ -155,7 +155,7 @@ def extractor_tools() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "record_care_data",
-                "description": "Extract structured care data worth recording from what the elder said. Return an empty items list for small talk, greetings, or navigation/call requests.",
+                "description": "Extract structured care data worth recording from what the elder said. Omit fields or pass empty arrays for small talk, greetings, or call/game requests.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -163,19 +163,71 @@ def extractor_tools() -> list[dict]:
                             "type": "array",
                             "items": {"type": "string", "enum": list(check_in.HOLDABLE)},
                         },
-                        "items": {
+                        "readings": {
                             "type": "array",
                             "items": {
                                 "type": "object",
                                 "properties": {
-                                    "kind": {"type": "string", "enum": list(PROPOSAL_KINDS)},
-                                    "args": {"type": "object"},
+                                    "kind": {"type": "string", "enum": list(check_in.READING_KINDS)},
+                                    "systolic": {"type": "integer"},
+                                    "diastolic": {"type": "integer"},
+                                    "value": {"type": "number"},
+                                    "unit": {"type": "string"},
                                 },
-                                "required": ["kind", "args"],
+                                "required": ["kind"],
+                            },
+                        },
+                        "mood": {
+                            "type": "object",
+                            "properties": {
+                                "score": {"type": "integer"},
+                                "words": {"type": "string"},
+                            },
+                        },
+                        "expenses": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "amount_paise": {"type": "integer", "description": "Whole paise (rupees * 100)"},
+                                    "category": {"type": "string"},
+                                    "note": {"type": "string"},
+                                },
+                                "required": ["amount_paise"],
+                            },
+                        },
+                        "needs": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "text": {"type": "string"},
+                                    "category": {"type": "string"},
+                                },
+                                "required": ["text"],
+                            },
+                        },
+                        "medicine_taken": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "concerns": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "stories": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": list(STORY_ALLOWED)},
+                                    "text": {"type": "string"},
+                                    "question": {"type": "string"},
+                                },
+                                "required": ["kind", "text"],
                             },
                         },
                     },
-                    "required": ["items"],
                 },
             },
         }
@@ -193,8 +245,32 @@ def parse_extraction(name: str | None, arguments: str | None) -> ExtractionResul
         return None
     raw_holds = payload.get("hold_back") or []
     holds = {item for item in raw_holds if isinstance(item, str) and item in HOLDABLE} if isinstance(raw_holds, list) else set()
-    raw_items = payload.get("items") or []
     proposals: list[Proposal] = []
+    for entry in payload.get("readings") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("reading", entry))
+    if isinstance(payload.get("mood"), dict) and payload["mood"].get("score") is not None:
+        proposals.append(Proposal("mood", payload["mood"]))
+    for entry in payload.get("expenses") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("expense", entry))
+    for entry in payload.get("needs") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("need", entry))
+    for entry in payload.get("medicine_taken") or []:
+        if isinstance(entry, str):
+            proposals.append(Proposal("medicine_taken", {"medicine": entry or None}))
+        elif isinstance(entry, dict):
+            proposals.append(Proposal("medicine_taken", entry))
+    for entry in payload.get("concerns") or []:
+        if isinstance(entry, str):
+            proposals.append(Proposal("concern", {"text": entry}))
+        elif isinstance(entry, dict):
+            proposals.append(Proposal("concern", entry))
+    for entry in payload.get("stories") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("story", entry))
+    raw_items = payload.get("items") or []
     if isinstance(raw_items, list):
         for entry in raw_items:
             if not isinstance(entry, dict):
@@ -211,16 +287,16 @@ def extractor_prompt(elder: Member, medicines: list[Medicine], language: str) ->
     return (
         f"You extract structured care records from what {address_of(elder)} (speaks {lang_name}) says. "
         f"Active medicines on file: {med_names}. "
-        "Call record_care_data with only clear, factual records worth saving: "
-        "reading (kind: bp/sugar/weight/temperature; systolic & diastolic for bp, value & unit for others), "
+        "Call record_care_data using only the exact schema fields: "
+        "readings (bp with systolic+diastolic, or sugar/weight/temperature with value+unit), "
         "mood (score 1-5, words), "
-        "expense (amount_paise as integer rupees*100, category, note), "
-        "need (text, category), "
-        "medicine_taken (medicine name or null), "
-        "concern (text for non-emergency symptoms), "
-        "story (kind: story/memory/recipe, text, question). "
+        "expenses (only actual money spent, amount_paise = integer rupees*100, category, note — never 0), "
+        "needs (items she ran out of, needs, or wants bought, with text and category), "
+        "medicine_taken (list of medicine names taken), "
+        "concerns (list of non-emergency symptom strings), "
+        "stories (kind story/memory/recipe, text, question). "
         "If she asks not to tell the family, include affected categories in hold_back. "
-        "For greetings, chitchat, or call/game requests, return items=[]."
+        "For greetings, chitchat, or call/game requests, pass empty arrays."
     )
 
 
