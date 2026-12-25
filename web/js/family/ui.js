@@ -1,5 +1,5 @@
 import { dayLabel, html, join } from "../lib.js";
-import { speechCode } from "../languages.js";
+import { dateText, monthText, speechCode, weekdayText } from "../languages.js";
 
 export const tr = (text, vars) => window.__raagCtx.tr(text, vars);
 const locale = () => speechCode(window.__raagCtx.lang);
@@ -13,11 +13,11 @@ export function dayText(dateStr, todayStr) {
   const label = dayLabel(dateStr, todayStr);
   if (label === "Today") return tr("Today");
   if (label === "Tomorrow") return tr("Tomorrow");
-  return new Date(`${dateStr}T12:00:00+05:30`).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  return dateText(new Date(`${dateStr}T12:00:00+05:30`), window.__raagCtx.lang);
 }
 
-export const weekdayName = (i) => new Date(Date.UTC(2000, 0, 3 + i)).toLocaleDateString(locale(), { weekday: "short", timeZone: "UTC" });
-export const monthName = (i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString(locale(), { month: "short", timeZone: "UTC" });
+export const weekdayName = (i) => weekdayText((i + 1) % 7, window.__raagCtx.lang);
+export const monthName = (i) => monthText(i, window.__raagCtx.lang);
 
 export function agoText(n) {
   if (n == null) return tr("no call logged yet");

@@ -35,3 +35,28 @@ export function pickerOptions(selected) {
 
 export const UI_LANGS = ["en-IN", "ta-IN", "hi-IN", "ml-IN", "bn-IN", "gu-IN", "kn-IN", "mr-IN", "od-IN", "pa-IN", "te-IN"];
 export const pick = (row, lang) => row[UI_LANGS.indexOf(lang)] ?? row[0];
+
+const DATE_NAMES = {
+  "pa-IN": {
+    months: ["ਜਨਵਰੀ", "ਫ਼ਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ", "ਦਸੰਬਰ"],
+    days: ["ਐਤਵਾਰ", "ਸੋਮਵਾਰ", "ਮੰਗਲਵਾਰ", "ਬੁੱਧਵਾਰ", "ਵੀਰਵਾਰ", "ਸ਼ੁੱਕਰਵਾਰ", "ਸ਼ਨਿੱਚਰਵਾਰ"],
+    short: ["ਐਤ", "ਸੋਮ", "ਮੰਗਲ", "ਬੁੱਧ", "ਵੀਰ", "ਸ਼ੁੱਕਰ", "ਸ਼ਨਿੱਚਰ"],
+  },
+  "od-IN": {
+    months: ["ଜାନୁଆରୀ", "ଫେବୃଆରୀ", "ମାର୍ଚ୍ଚ", "ଅପ୍ରେଲ", "ମଇ", "ଜୁନ", "ଜୁଲାଇ", "ଅଗଷ୍ଟ", "ସେପ୍ଟେମ୍ବର", "ଅକ୍ଟୋବର", "ନଭେମ୍ବର", "ଡିସେମ୍ବର"],
+    days: ["ରବିବାର", "ସୋମବାର", "ମଙ୍ଗଳବାର", "ବୁଧବାର", "ଗୁରୁବାର", "ଶୁକ୍ରବାର", "ଶନିବାର"],
+    short: ["ରବି", "ସୋମ", "ମଙ୍ଗଳ", "ବୁଧ", "ଗୁରୁ", "ଶୁକ୍ର", "ଶନି"],
+  },
+};
+const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function dateText(date, lang, long = false, timeZone = "Asia/Kolkata") {
+  const names = DATE_NAMES[lang];
+  const size = long ? "long" : "short";
+  if (!names) return date.toLocaleDateString(speechCode(lang), { weekday: size, day: "numeric", month: size, timeZone });
+  const part = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", day: "numeric", month: "numeric" }).formatToParts(date).map((p) => [p.type, p.value]));
+  return `${(long ? names.days : names.short)[WEEK.indexOf(part.weekday)]}, ${part.day} ${names.months[part.month - 1]}`;
+}
+
+export const weekdayText = (day, lang) => DATE_NAMES[lang]?.short[day] ?? new Date(Date.UTC(2000, 0, 2 + day)).toLocaleDateString(speechCode(lang), { weekday: "short", timeZone: "UTC" });
+export const monthText = (month, lang) => DATE_NAMES[lang]?.months[month] ?? new Date(Date.UTC(2000, month, 1)).toLocaleDateString(speechCode(lang), { month: "short", timeZone: "UTC" });

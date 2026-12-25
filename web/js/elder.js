@@ -1,7 +1,7 @@
 import { $, api, esc, html, istDate, join, raw, toast, wireMenus } from "./lib.js";
 import { HELLO, floatingSneham } from "./sneham.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
-import { brandName, pick, pickerOptions, speechCode, storedLanguage } from "./languages.js";
+import { brandName, dateText, pick, pickerOptions, storedLanguage } from "./languages.js";
 import { canHear, hear, setVoiceToken, speak as talk } from "./talk.js";
 import { mountVoiceNotes, playVoice } from "./elder-voice.js";
 import { helpButton, tour } from "./tour.js";
@@ -203,11 +203,7 @@ function renderChrome() {
   const elderName = state.data ? localName(lang, state.data.name) : "";
   if (elderName) document.title = `${brandName(lang)} · ${elderName}`;
   $("#hello").textContent = elderName ? `${t.hello}, ${elderName}` : t.hello;
-  $("#when").textContent = new Date().toLocaleDateString(speechCode(lang), {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  $("#when").textContent = dateText(new Date(), lang, true);
   $("#family-heading").textContent = `📞 ${t.familyHeading}`;
   $("#voice-heading").textContent = `🎤 ${t.voiceHeading}`;
   $("#say").placeholder = t.placeholder;
@@ -300,7 +296,7 @@ async function load() {
   state.postcards = Array.isArray(postcards) ? postcards : postcards.postcards ?? [];
   renderMessages();
   tour("elder", ELDER_TOUR, { lang: state.lang, names: tourNames() });
-  mountSneham().greet("elder");
+  mountSneham().greet();
 }
 
 const LIVE_MS = 30 * 1000;

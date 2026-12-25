@@ -210,7 +210,7 @@ body.elder .book .book-tabs { grid-column: 1 / -1; }
 body.elder .elder-app.book { max-width: none; width: 100%; padding: 12px clamp(12px, 3vw, 36px) 150px; }
 body.elder .book .elder-top { max-width: none; }
 body.elder .book .book-page { min-height: calc(100vh - 300px); padding-left: clamp(46px, 5vw, 72px); padding-right: clamp(18px, 4vw, 56px); }
-body.elder .book .book-page > * { max-width: 1100px; }
+body.elder .book .book-page > * { max-width: 1100px; margin-inline: auto; }
 body.elder .book .contacts, body.elder .book .fav-list, body.elder .book .vn-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); column-gap: 32px; }
 body.elder .composer { width: min(900px, calc(100% - 24px)); }
 body.elder.amma-sunrise { --bg: #fbf5ea; --ink: #3a2510; --ink-2: #7a5a3a; --rule: rgba(58, 37, 16, 0.14); --soft: rgba(181, 84, 28, 0.07); --accent: #b5541c; --saffron: #e9a93a; --card: #fffaf1; --glow: #f7dcb0; --chip: #f3e6d2; --paper: #fffaf0; --ink-line: rgba(181, 84, 28, 0.09); }

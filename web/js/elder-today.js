@@ -1,7 +1,7 @@
 import { $, api, html, join } from "./lib.js";
 import { speak } from "./talk.js";
 import { localize } from "./i18n.js";
-import { speechCode } from "./languages.js";
+import { dateText, speechCode } from "./languages.js";
 
 const WORDS = {
   title: ["My day", "என் நாள்", "मेरा दिन", "എന്റെ ദിവസം", "আমার দিন", "મારો દિવસ", "ನನ್ನ ದಿನ", "माझा दिवस", "ମୋ ଦିନ", "ਮੇਰਾ ਦਿਨ", "నా రోజు"],
@@ -56,7 +56,7 @@ function clockText() {
   const code = speechCode(language());
   return {
     time: now.toLocaleTimeString(code, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }),
-    date: now.toLocaleDateString(code, { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }),
+    date: dateText(now, language(), true),
   };
 }
 

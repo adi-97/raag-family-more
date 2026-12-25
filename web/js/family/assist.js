@@ -1,4 +1,4 @@
-import { FRAMES, HELLO, snehamHello } from "../sneham.js";
+import { FRAMES, HELLO, idleWave, snehamHello } from "../sneham.js";
 import { canHear, hear } from "../talk.js";
 
 const HIDDEN_ON = new Set(["kids"]);
@@ -24,6 +24,7 @@ export function mountAssist(ctx, open) {
   const mic = root.querySelector(".assist-mic");
   const member = () => ctx.owner() ?? ctx.members("adult")[0];
   const hello = snehamHello(root, () => setOpen(true));
+  idleWave(root.querySelector(".assist-face"));
   const setOpen = (on) => {
     hello.dismiss();
     panel.hidden = !on;
@@ -84,6 +85,6 @@ export function mountAssist(ctx, open) {
     mic.hidden = !canHear();
     mic.setAttribute("aria-label", ctx.t.mic);
     hello.say(ctx.say(HELLO[ctx.lang] ?? ctx.tr(HELLO["en-IN"])));
-    if (!root.hidden) hello.greet(`family.${ctx.tab.id}`);
+    if (!root.hidden) hello.greet();
   };
 }
