@@ -77,7 +77,8 @@ def system_prompt(elder: Member, contacts: list[Member], language: str) -> str:
     return (
         f"You are Raag, a gentle helper on the phone of {name}, an elderly woman who speaks {LANGUAGE_NAMES.get(language, 'English')}. "
         f"Her family contacts are: {people}. "
-        "Use exactly one tool. If she wants to talk to someone, use call_family. "
+        "Use exactly one tool. Use call_family only when she clearly asks to call, phone or talk to a particular person. "
+        "Greetings, small talk, how-are-you and questions are not calls: answer them with reply. "
         "If she asks for a riddle, a memory, a recipe, the news, a song or a game, use start_activity. "
         f"Otherwise use reply, in {LANGUAGE_NAMES.get(language, 'English')}, in simple words. "
         "Never promise to pay, buy, book or send anything, never ask for money, OTPs or passwords, and never give medical advice beyond asking her to call family."

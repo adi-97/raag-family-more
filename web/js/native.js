@@ -1,4 +1,10 @@
+import { speak } from "./talk.js";
+
 const bridge = window.RaagNative;
+const PROMPT = { "ta-IN": "சொல்லுங்கள்", "en-IN": "Yes, tell me", "hi-IN": "जी, बोलिए", "ml-IN": "പറയൂ" };
+const NOT_HEARD = { "ta-IN": "கேட்கவில்லை, மீண்டும் சொல்லுங்கள்", "en-IN": "I didn't hear that. Please say it again", "hi-IN": "सुनाई नहीं दिया, फिर से कहिए", "ml-IN": "കേട്ടില്ല, ഒന്നുകൂടി പറയൂ" };
+const language = () => localStorage.getItem("elderLang") || "ta-IN";
+const pick = (map) => map[language()] ?? map["en-IN"];
 
 if (bridge) {
   document.documentElement.classList.add("in-app");
@@ -28,13 +34,19 @@ if (bridge) {
     form.requestSubmit();
   };
 
-  const share = () => bridge.setLanguage(localStorage.getItem("elderLang") || "ta-IN");
+  window.raagWake = async () => {
+    await speak(pick(PROMPT), language());
+    bridge.listen(language());
+  };
+  window.raagNotHeard = () => speak(pick(NOT_HEARD), language());
+
+  const share = () => bridge.setLanguage(language());
   share();
   document.querySelector("#lang")?.addEventListener("change", () => setTimeout(share));
 
   const mic = document.querySelector("#mic");
   if (mic) {
     mic.hidden = false;
-    mic.onclick = () => bridge.listen(localStorage.getItem("elderLang") || "ta-IN");
+    mic.onclick = () => bridge.listen(language());
   }
 }

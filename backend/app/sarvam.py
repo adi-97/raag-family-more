@@ -1,14 +1,17 @@
+import base64
 import os
 from pathlib import Path
 
 from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
-from app.services.hearing import NullTranscriber, set_transcriber
+from app.services.hearing import NullSpeaker, NullTranscriber, set_speaker, set_transcriber
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 PLANNER_MODEL = "sarvam-105b"
 STT_MODEL = "saaras:v4"
+TTS_MODEL = "bulbul:v4-flash"
+TTS_PACE = 0.9
 TIMEOUT_SECONDS = 8.0
 
 
@@ -61,6 +64,18 @@ class SarvamTranscriber:
         return response.transcript
 
 
+class SarvamSpeaker:
+    def __init__(self, api_key: str, model: str = TTS_MODEL, timeout: float = TIMEOUT_SECONDS):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def speak(self, text: str, language: str) -> bytes | None:
+        response = self.client.text_to_speech.convert(text=text, language_code=language, model=self.model, pace=TTS_PACE)
+        return base64.b64decode(response.audios[0]) if response.audios else None
+
+
 class SarvamExtractor:
     def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
         from sarvamai import SarvamAI
@@ -87,5 +102,6 @@ def configure() -> bool:
     enabled = bool(key) and os.environ.get("SARVAM_AGENT", "1") == "1"
     set_planner(SarvamPlanner(key) if enabled else NullPlanner())
     set_transcriber(SarvamTranscriber(key) if enabled else NullTranscriber())
+    set_speaker(SarvamSpeaker(key) if enabled else NullSpeaker())
     set_extractor(SarvamExtractor(key) if enabled else NullExtractor())
     return enabled

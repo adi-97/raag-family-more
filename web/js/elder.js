@@ -1,11 +1,18 @@
 import { $, api, esc, html, istDate, join, raw, toast } from "./lib.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
 import { brandName, pickerOptions, speechCode, storedLanguage } from "./languages.js";
+import { canHear, hear, setVoiceToken, speak as talk } from "./talk.js";
 import { mountVoiceNotes, playVoice } from "./elder-voice.js";
 import { helpButton, tour } from "./tour.js";
 import { ELDER_TOUR } from "./tours.js";
 
 const LANG_KEY = "elderLang";
+const MIC_BLOCKED = {
+  "en-IN": "The mic needs a secure https link. Please type instead.",
+  "ta-IN": "மைக் வேலை செய்ய https இணைப்பு தேவை. தயவுசெய்து தட்டச்சு செய்யுங்கள்.",
+  "hi-IN": "माइक के लिए https लिंक चाहिए। कृपया लिखकर भेजें।",
+  "ml-IN": "മൈക്കിന് https ലിങ്ക് വേണം. ദയവായി ടൈപ്പ് ചെയ്യുക.",
+};
 const COLORS = [
   "linear-gradient(135deg,#f3c95b,#c9891a)",
   "linear-gradient(135deg,#7fc8a9,#2f8a63)",
@@ -38,17 +45,7 @@ async function recoverTokenFromActiveFamily() {
   return null;
 }
 
-function speak(text) {
-  if (!("speechSynthesis" in window) || !text) return Promise.resolve();
-  speechSynthesis.cancel();
-  return new Promise((resolve) => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = speechCode(state.lang);
-    u.rate = 0.85;
-    u.onend = u.onerror = resolve;
-    speechSynthesis.speak(u);
-  });
-}
+const speak = (text) => talk(text, state.lang);
 
 function bubble(who, content) {
   const el = document.createElement("div");
@@ -239,24 +236,23 @@ function setLanguage(lang) {
 }
 
 function setupVoice() {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $("#mic");
-  if (!Recognition) {
-    mic.hidden = true;
+  if (window.RaagNative) return;
+  if (!canHear()) {
+    mic.onclick = () => toast(MIC_BLOCKED[state.lang] ?? MIC_BLOCKED["en-IN"]);
     return;
   }
-  mic.onclick = () => {
-    const rec = new Recognition();
-    rec.lang = speechCode(state.lang);
-    rec.interimResults = false;
+  mic.onclick = async () => {
+    if (state.hearing) return;
+    state.hearing = true;
     mic.classList.add("on");
     $("#say").placeholder = state.t.listening;
-    rec.onresult = (ev) => ask(ev.results[0][0].transcript);
-    rec.onend = () => {
-      mic.classList.remove("on");
-      $("#say").placeholder = state.t.placeholder;
-    };
-    rec.start();
+    const text = await hear(state.lang).catch(() => null);
+    state.hearing = false;
+    mic.classList.remove("on");
+    $("#say").placeholder = state.t.placeholder;
+    if (text) ask(text);
+    else speak(state.t.sayAgain);
   };
 }
 
@@ -281,6 +277,7 @@ async function load() {
     }
   }
   setConnectedState(true);
+  setVoiceToken(state.token);
   if (!localStorage.getItem(LANG_KEY)) {
     state.lang = storedLanguage(LANG_KEY, state.data.language);
     state.t = strings(state.lang);

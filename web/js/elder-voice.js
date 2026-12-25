@@ -1,4 +1,5 @@
 import { api, html, join, toast } from "./lib.js";
+import { stopSpeaking } from "./talk.js";
 import { localName } from "./i18n.js";
 import { canRecord, clock, record } from "./recorder.js";
 
@@ -90,6 +91,6 @@ export function mountVoiceNotes(token, data, lang) {
 
 export function playVoice(token, postcardId) {
   const audio = new Audio(`/v1/link/${token}/postcards/${postcardId}/audio`);
-  speechSynthesis?.cancel();
+  stopSpeaking();
   return audio.play().catch(() => {});
 }

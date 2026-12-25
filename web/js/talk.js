@@ -1,0 +1,159 @@
+import { speechCode } from "./languages.js";
+
+const RATE = 16000;
+const LOUD = 0.02;
+const WAIT_MS = 5000;
+const QUIET_MS = 1200;
+const MAX_MS = 10000;
+const KEEP = 30;
+
+const clips = new Map();
+let token = null;
+let current = null;
+let turn = 0;
+
+export const setVoiceToken = (value) => {
+  token = value;
+};
+
+export const canHear = () => Boolean(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+
+export function stopSpeaking() {
+  turn += 1;
+  current?.pause();
+  current = null;
+  window.speechSynthesis?.cancel();
+}
+
+function deviceSpeak(text, lang) {
+  if (!("speechSynthesis" in window)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = speechCode(lang);
+    u.rate = 0.85;
+    u.onend = u.onerror = resolve;
+    speechSynthesis.speak(u);
+  });
+}
+
+async function clip(text, lang) {
+  const key = `${lang}|${text}`;
+  if (clips.has(key)) return clips.get(key);
+  const res = await fetch(`/v1/link/${token}/speak`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language: lang }),
+  });
+  if (!res.ok) return null;
+  const url = URL.createObjectURL(await res.blob());
+  clips.set(key, url);
+  if (clips.size > KEEP) {
+    const [oldest, old] = clips.entries().next().value;
+    clips.delete(oldest);
+    URL.revokeObjectURL(old);
+  }
+  return url;
+}
+
+export async function speak(text, lang) {
+  stopSpeaking();
+  const mine = turn;
+  if (!text) return;
+  const url = token ? await clip(text, lang).catch(() => null) : null;
+  if (mine !== turn) return;
+  if (!url) return deviceSpeak(text, lang);
+  const audio = new Audio(url);
+  current = audio;
+  await new Promise((resolve) => {
+    audio.onended = audio.onerror = resolve;
+    audio.play().catch(() => deviceSpeak(text, lang).then(resolve));
+  });
+  if (current === audio) current = null;
+}
+
+function wav(chunks, from) {
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const step = from / RATE;
+  const count = Math.floor(total / step);
+  const out = new DataView(new ArrayBuffer(44 + count * 2));
+  const text = (at, s) => [...s].forEach((ch, i) => out.setUint8(at + i, ch.charCodeAt(0)));
+  text(0, "RIFF");
+  out.setUint32(4, 36 + count * 2, true);
+  text(8, "WAVEfmt ");
+  out.setUint32(16, 16, true);
+  out.setUint16(20, 1, true);
+  out.setUint16(22, 1, true);
+  out.setUint32(24, RATE, true);
+  out.setUint32(28, RATE * 2, true);
+  out.setUint16(32, 2, true);
+  out.setUint16(34, 16, true);
+  text(36, "data");
+  out.setUint32(40, count * 2, true);
+  const all = new Float32Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  for (let i = 0; i < count; i++) {
+    const start = Math.floor(i * step);
+    const end = Math.max(start + 1, Math.floor((i + 1) * step));
+    let sum = 0;
+    for (let j = start; j < end && j < total; j++) sum += all[j];
+    const v = Math.max(-1, Math.min(1, sum / (end - start)));
+    out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  return new Blob([out.buffer], { type: "audio/wav" });
+}
+
+function record() {
+  return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then((stream) => new Promise((resolve) => {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Context();
+    const source = ctx.createMediaStreamSource(stream);
+    const node = ctx.createScriptProcessor(4096, 1, 1);
+    const chunks = [];
+    const began = performance.now();
+    let heard = 0;
+    let lastLoud = 0;
+    const finish = () => {
+      node.disconnect();
+      source.disconnect();
+      stream.getTracks().forEach((t) => t.stop());
+      ctx.close();
+      resolve(heard ? wav(chunks, ctx.sampleRate) : null);
+    };
+    node.onaudioprocess = (ev) => {
+      const data = ev.inputBuffer.getChannelData(0);
+      chunks.push(new Float32Array(data));
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+      const now = performance.now();
+      if (Math.sqrt(sum / data.length) > LOUD) {
+        heard = heard || now;
+        lastLoud = now;
+      }
+      const done = now - began > MAX_MS || (!heard && now - began > WAIT_MS) || (heard && now - lastLoud > QUIET_MS);
+      if (done) {
+        node.onaudioprocess = null;
+        finish();
+      }
+    };
+    source.connect(node);
+    node.connect(ctx.destination);
+  }));
+}
+
+export async function hear(lang) {
+  if (!token) return null;
+  stopSpeaking();
+  const audio = await record();
+  if (!audio) return null;
+  const res = await fetch(`/v1/link/${token}/hear?language=${encodeURIComponent(lang)}`, {
+    method: "POST",
+    headers: { "Content-Type": "audio/wav" },
+    body: audio,
+  });
+  if (!res.ok) return null;
+  return (await res.json()).text || null;
+}
