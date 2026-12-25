@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import family_or_404, get_now, get_session, ist_iso, member_in_family
 from app.api.link import elder_for_token
 from app.languages import Language
+from app.model_log import work_slip
 from app.models import Postcard, Story
 from app.services import closeness as service
 
@@ -126,9 +127,10 @@ def link_call(token: str, body: CallIn, session: Session = Depends(get_session),
 @router.post("/v1/link/{token}/chat")
 def link_chat(token: str, body: ChatIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     elder = elder_for_token(session, token)
-    reply = service.chat_reply(session, elder, body.text, now, body.language)
+    with work_slip() as slip:
+        reply = service.chat_reply(session, elder, body.text, now, body.language)
     session.commit()
-    return reply
+    return {**reply, "work_slip": slip}
 
 
 @router.get("/v1/link/{token}/postcards")

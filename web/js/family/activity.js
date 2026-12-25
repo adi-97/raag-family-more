@@ -1,0 +1,90 @@
+import { html, istStamp, join } from "../lib.js";
+import { canHear, hear } from "../talk.js";
+import { chip, empty } from "./ui.js";
+import { nudge, nudgeActions } from "./nudge.js";
+
+const REFRESH_MS = 10000;
+const SLIPS = 8;
+const TONE = { saved: "ok", private: "warn", escalated: "bad", ignored: "mute", open: "warn", handled: "ok", urgent: "bad", action: "warn", info: "mute", real: "ok", completed: "ok", failed: "bad", no_answer: "bad" };
+const ICON = { intake: "🎙️", need: "🛒", expense: "💰", alert: "🔔", message: "💌", story: "📖", call: "📞", conversation: "☎️" };
+let cache = null;
+let loadedAt = 0;
+
+function words(ctx) {
+  return { saved: ctx.t.badgeSaved, private: ctx.t.badgePrivate, escalated: ctx.t.badgeEscalated, ignored: ctx.t.badgeIgnored };
+}
+
+function row(ctx, item) {
+  return html`
+    <li class="row act">
+      <div class="main">
+        <span aria-hidden="true">${ICON[item.kind] ?? "•"}</span> <strong>${item.who ?? ""}</strong> <small class="when">${istStamp(item.at)}</small>
+        <span class="text">${item.text}</span>
+        ${item.translated_text ? html`<small>${item.translated_text}</small>` : ""}
+      </div>
+      <div class="side">${item.badge ? chip(item.badge, TONE, words(ctx)) : ""}</div>
+    </li>`;
+}
+
+function slips(rows) {
+  if (!rows.length) return "";
+  return html`<div class="strip" aria-label="Sarvam">${join(rows.slice(0, SLIPS).map((r) => html`<span class="chip ${r.ok ? "" : "bad"}">${r.model} · ${r.op} · ${r.ms}ms</span>`))}</div>`;
+}
+
+function sendUpdate(ctx, text) {
+  const me = ctx.owner();
+  if (!me || !text.trim()) return;
+  loadedAt = 0;
+  return ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${me.id}/intake`, { method: "POST", body: { text: text.trim(), language: ctx.lang } }), null);
+}
+
+export default {
+  id: "activity",
+  label: "Family activity",
+  async load(ctx) {
+    if (cache?.familyId === ctx.familyId && Date.now() - loadedAt < REFRESH_MS) return cache.data;
+    const [feed, recent] = await Promise.all([
+      ctx.api(`/v1/families/${ctx.familyId}/activity`).catch(() => []),
+      ctx.api("/v1/sarvam/recent").catch(() => []),
+    ]);
+    cache = { familyId: ctx.familyId, data: { feed, recent } };
+    loadedAt = Date.now();
+    return cache.data;
+  },
+  render(ctx) {
+    const { feed, recent } = ctx.extra.activity;
+    return html`
+      <div class="grid">
+        ${join(ctx.members("elder").map((e) => nudge(ctx, e)))}
+        <div class="card">
+          <form class="update" data-form="update">
+            <input name="text" placeholder="${ctx.t.updateHint}" aria-label="${ctx.t.updateHint}" autocomplete="off">
+            ${canHear() ? html`<button type="button" class="btn" data-action="mic">🎙️ ${ctx.t.mic}</button>` : ""}
+            <button class="btn primary">${ctx.t.send}</button>
+          </form>
+        </div>
+        <div class="card">
+          ${feed.length ? html`<ul class="rows">${join(feed.map((i) => row(ctx, i)))}</ul>` : empty(ctx.t.nothingYet)}
+        </div>
+        <div class="card"><h2>${ctx.t.sarvamAtWork}</h2>${slips(recent)}</div>
+      </div>`;
+  },
+  forms: {
+    update: (ctx, data) => sendUpdate(ctx, String(data.get("text") ?? "")),
+  },
+  actions: {
+    ...nudgeActions,
+    async mic(ctx, d, button) {
+      const me = ctx.owner();
+      if (!me) return;
+      const label = button.textContent;
+      button.textContent = `🎙️ ${ctx.t.listening}`;
+      button.classList.add("busy");
+      const text = await hear(ctx.lang, `/v1/families/${ctx.familyId}/members/${me.id}/hear`).catch(() => null);
+      button.textContent = label;
+      button.classList.remove("busy");
+      if (!text) return ctx.toast(ctx.t.notHeard);
+      sendUpdate(ctx, text);
+    },
+  },
+};

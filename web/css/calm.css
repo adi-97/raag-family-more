@@ -169,3 +169,16 @@ body.games-page .game-tab { min-height: 60px; }
   border: 2px dashed var(--ok); color: var(--ok); text-align: center;
 }
 .ticket strong { font-size: 22px; }
+
+body.home .trust { list-style: none; margin: 22px auto 0; padding: 0; max-width: 520px; display: grid; gap: 8px; }
+body.home .trust li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid var(--line, #cfe5d6); line-height: 1.45; }
+body.home .trust li > span:first-child { font-size: 1.3rem; }
+
+body.family form.update { display: flex; gap: 8px; align-items: center; }
+body.family form.update input { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; background: #fff; border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; }
+body.family .row.act .main .text { display: block; color: var(--ink); }
+body.family .row.act .when { display: inline; margin-left: 6px; }
+body.family .row.nudge { background: var(--tint-amber); }
+body.family .strip { display: flex; flex-wrap: wrap; gap: 6px; }
+body.family .speak { display: grid; gap: 14px; }
+body.family .speak-big { min-height: 84px; font-size: 20px; border-radius: 20px; }

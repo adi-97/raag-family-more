@@ -4,6 +4,11 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
+def without_slip(body):
+    body.pop("work_slip", None)
+    return body
+
+
 @pytest.fixture
 def client(tmp_path):
     app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
@@ -21,7 +26,7 @@ def fam(client):
 def chat(client, fam):
     rows = client.get(f"/v1/families/{fam}/dashboard").json()["members"]
     token = next(m["link_token"] for m in rows if m["role"] == "elder")
-    return lambda text, language="en-IN": client.post(f"/v1/link/{token}/chat", json={"text": text, "language": language}).json()
+    return lambda text, language="en-IN": without_slip(client.post(f"/v1/link/{token}/chat", json={"text": text, "language": language}).json())
 
 
 def joys(client, fam):

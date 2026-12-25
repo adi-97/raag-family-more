@@ -1,7 +1,7 @@
 import re
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.alerts import create_alert
@@ -10,6 +10,7 @@ from app.calls.registry import register_script_hook, register_tool
 from app.calls.service import address_of, caregiver
 from app.languages import Language
 from app.models import (
+    ChatTurn,
     AlertLevel,
     Call,
     Conversation,
@@ -40,6 +41,11 @@ CHAT_RULES: list = []
 RECENT_POSTCARDS = 5
 SNIPPET = 80
 UNCLEAR_REPLY = "Who would you like to call?"
+HER, RAAG = "her", "raag"
+HISTORY_TURNS = 10
+HISTORY_CHARS = 400
+HISTORY_WINDOW = timedelta(minutes=30)
+HISTORY_KEEP = timedelta(days=1)
 
 CALL_WORDS = {
     Language.ENGLISH: ("call", "phone", "ring", "talk", "speak"),
@@ -173,6 +179,13 @@ def postcard_out(card: Postcard, names: dict[int, str]) -> dict:
     }
 
 
+def _starter(session: Session, elder: Member) -> dict | None:
+    story = session.scalar(select(Story).where(Story.elder_id == elder.id).order_by(Story.created_at.desc(), Story.id.desc()).limit(1))
+    if story is None:
+        return None
+    return {"kind": story.kind, "question": story.question, "text": _snippet(story.text), "language": story.language, "translated_text": story.translated_text and _snippet(story.translated_text)}
+
+
 def _elder_summary(session: Session, elder: Member, names: dict[int, str], now: datetime) -> dict:
     last = last_conversation(session, elder.id)
     cards = session.scalars(
@@ -186,6 +199,9 @@ def _elder_summary(session: Session, elder: Member, names: dict[int, str], now: 
         "name": address_of(elder),
         "last_real_conversation_days": days_since(last.at, now) if last else None,
         "last_with": names.get(last.with_member_id) if last else None,
+        "nudge_due": _nudge_due(session, elder, now),
+        "phone": elder.phone,
+        "starter": _starter(session, elder),
         "postcards": [postcard_out(c, names) for c in cards],
     }
 
@@ -356,6 +372,11 @@ def register_chat_handler(handler) -> None:
         CHAT_HANDLERS.append(handler)
 
 
+def said_in(quote, text: str) -> bool:
+    words = "".join(str(quote or "").split()).lower()
+    return len(words) >= 2 and words in "".join(text.split()).lower()
+
+
 def register_chat_rule(handler) -> None:
     if handler not in CHAT_RULES:
         CHAT_RULES.append(handler)
@@ -399,8 +420,31 @@ def _first(handlers, session: Session, elder: Member, text: str, now: datetime, 
     return next((r for h in handlers if (r := h(session, elder, text, now, language)) is not None), None)
 
 
+def recent_turns(session: Session, elder: Member, now: datetime) -> list[ChatTurn]:
+    rows = session.scalars(
+        select(ChatTurn)
+        .where(ChatTurn.elder_id == elder.id, ChatTurn.at >= now - HISTORY_WINDOW)
+        .order_by(ChatTurn.at.desc(), ChatTurn.id.desc())
+        .limit(HISTORY_TURNS)
+    )
+    return list(rows)[::-1]
+
+
+def _remember(session: Session, elder: Member, her: str, reply: str | None, now: datetime) -> None:
+    session.execute(delete(ChatTurn).where(ChatTurn.elder_id == elder.id, ChatTurn.at < now - HISTORY_KEEP))
+    session.add(ChatTurn(family_id=elder.family_id, elder_id=elder.id, speaker=HER, text=her[:HISTORY_CHARS], at=now))
+    if reply:
+        session.add(ChatTurn(family_id=elder.family_id, elder_id=elder.id, speaker=RAAG, text=reply[:HISTORY_CHARS], at=now))
+    session.flush()
+
+
 def chat_reply(session: Session, elder: Member, text: str, now: datetime, language: str | None = None) -> dict:
-    language = language or elder.language
+    result = _chat_reply(session, elder, text, now, language or elder.language)
+    _remember(session, elder, text.strip(), result.get("reply"), now)
+    return result
+
+
+def _chat_reply(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict:
     for handlers in (CHAT_HANDLERS, CHAT_FALLBACKS, CHAT_RULES):
         if (handled := _first(handlers, session, elder, text, now, language)) is not None:
             return handled

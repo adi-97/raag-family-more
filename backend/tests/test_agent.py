@@ -6,6 +6,11 @@ from app.services import agent
 from app.services.agent import NullPlanner, ToolCall, parse_call
 
 
+def without_slip(body):
+    body.pop("work_slip", None)
+    return body
+
+
 class FakePlanner:
     def __init__(self, call=None, error=False):
         self.call, self.error, self.seen = call, error, []
@@ -32,7 +37,7 @@ def home(client):
     members = client.get(f"/v1/families/{fam}/dashboard").json()["members"]
     token = next(m["link_token"] for m in members if m["role"] == "elder")
     ids = {m["name"]: m["id"] for m in members}
-    say = lambda text, language="ta-IN": client.post(f"/v1/link/{token}/chat", json={"text": text, "language": language}).json()
+    say = lambda text, language="ta-IN": without_slip(client.post(f"/v1/link/{token}/chat", json={"text": text, "language": language}).json())
     return say, ids
 
 
@@ -125,3 +130,39 @@ def test_she_can_ask_family_to_do_something(home):
     assert r["reply"] == "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்." and r["told"]["member_id"] == ids["Rahul"] and r["told"]["postcard_id"]
     use(ToolCall("tell_family", {"member_id": ids["Arjun"], "message": "hi", "reply": "ok", "her_words": "பையன் கிட்ட சொல்லு"}))
     assert "told" not in say(text)
+
+
+class ToolNames:
+    def __init__(self, *calls):
+        self.calls, self.seen = list(calls), []
+
+    def plan(self, system, text, tools):
+        self.seen.append((system, [t["function"]["name"] for t in tools]))
+        return self.calls.pop(0)
+
+
+def test_the_agent_decides_whether_she_is_answering_an_open_activity(home):
+    say, _ = home
+    planner = ToolNames(ToolCall("start_activity", {"kind": "memory"}), ToolCall("reply", {"text": "நான் நலம், அம்மா. நீங்க எப்படி இருக்கீங்க?"}))
+    agent.set_planner(planner)
+    assert say("ஒரு பழைய நினைவு சொல்லட்டுமா")["joy"] == {"activity": "memory", "open": True}
+    r = say("எப்படி இருக்கிறம்மா?")
+    assert r == {"reply": "நான் நலம், அம்மா. நீங்க எப்படி இருக்கீங்க?"}
+    system, tools = planner.seen[1]
+    assert "continue_activity" in tools and "start_riddle" in tools and "memory" in system
+    agent.set_planner(ToolNames(ToolCall("reply", {"text": "சரி"})))
+    assert say("நன்றி")["reply"] == "சரி"
+    agent.set_planner(ToolNames(ToolCall("start_activity", {"kind": "memory"}), ToolCall("continue_activity", {})))
+    say("ஒரு பழைய நினைவு")
+    assert say("நாங்க கோலி விளையாடுவோம்")["joy"] == {"activity": "memory", "open": False}
+
+
+def test_the_agent_sees_the_conversation_so_far(home):
+    say, _ = home
+    planner = ToolNames(ToolCall("reply", {"text": "உங்க மகள் பிரியா நலமா?"}), ToolCall("reply", {"text": "சரி, அவங்களை கூப்பிடலாமா?"}))
+    agent.set_planner(planner)
+    say("என் மகள் பத்தி யோசிக்கிறேன்")
+    say("ஆமா")
+    first, second = planner.seen[0][0], planner.seen[1][0]
+    assert "conversation with her so far" not in first
+    assert "என் மகள் பத்தி யோசிக்கிறேன்" in second and "உங்க மகள் பிரியா நலமா?" in second

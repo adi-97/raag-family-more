@@ -34,6 +34,7 @@ ROUTER_MODULES = [
     "app.api.favourites",
     "app.api.users",
     "app.api.intake",
+    "app.api.activity",
 ]
 
 _loaded: list = []

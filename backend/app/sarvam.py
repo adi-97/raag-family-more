@@ -1,15 +1,20 @@
 import base64
 import os
+from collections import OrderedDict
 from pathlib import Path
 
+from app.model_log import record, watched
 from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
 from app.services.hearing import NullSpeaker, NullTranscriber, set_speaker, set_transcriber
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
+from app.services.translation import NullTranslator, set_translator
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 PLANNER_MODEL = "sarvam-105b"
 STT_MODEL = "saaras:v4"
+TRANSLATE_MODEL = "sarvam-translate:v1"
+TRANSLATE_CACHE = 256
 TTS_MODEL = "bulbul:v4-flash"
 TTS_PACE = 0.85
 TTS_VOICE = "chaitra_kn_conversation"
@@ -36,16 +41,20 @@ class SarvamPlanner:
         self.model = model
 
     def plan(self, system: str, text: str, tools: list[dict]) -> ToolCall | None:
-        response = self.client.chat.completions(
-            model=self.model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
-            tools=tools,
-            tool_choice="required",
-            reasoning_effort="low",
-            max_tokens=1200,
-        )
+        with watched(self.model, "plan", said=text):
+            response = self.client.chat.completions(
+                model=self.model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+                tools=tools,
+                tool_choice="required",
+                reasoning_effort="low",
+                max_tokens=1200,
+            )
         calls = response.choices[0].message.tool_calls or []
-        return parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
+        call = parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
+        if call is None:
+            record(self.model, "plan", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
+        return call
 
 
 class SarvamTranscriber:
@@ -56,12 +65,15 @@ class SarvamTranscriber:
         self.model = model
 
     def transcribe(self, audio: bytes, language: str) -> str | None:
-        response = self.client.speech_to_text.transcribe(
-            file=("speech.wav", audio, "audio/wav"),
-            model=self.model,
-            mode="codemix",
-            language_code=language,
-        )
+        with watched(self.model, "transcribe", language=language, audio_bytes=len(audio)):
+            response = self.client.speech_to_text.transcribe(
+                file=("speech.wav", audio, "audio/wav"),
+                model=self.model,
+                mode="codemix",
+                language_code=language,
+            )
+        if not (response.transcript or "").strip():
+            record(self.model, "transcribe", "empty", language=language, audio_bytes=len(audio))
         return response.transcript
 
 
@@ -73,9 +85,12 @@ class SarvamSpeaker:
         self.model = model
 
     def speak(self, text: str, language: str) -> bytes | None:
-        response = self.client.text_to_speech.convert(
-            text=text, language_code=language, model=self.model, speaker=TTS_VOICE, pace=TTS_PACE
-        )
+        with watched(self.model, "speak", language=language, text=text):
+            response = self.client.text_to_speech.convert(
+                text=text, language_code=language, model=self.model, speaker=TTS_VOICE, pace=TTS_PACE
+            )
+        if not response.audios:
+            record(self.model, "speak", "empty", language=language, text=text)
         return base64.b64decode(response.audios[0]) if response.audios else None
 
 
@@ -87,16 +102,50 @@ class SarvamExtractor:
         self.model = model
 
     def extract(self, system: str, text: str, tools: list[dict]) -> ExtractionResult | None:
-        response = self.client.chat.completions(
-            model=self.model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
-            tools=tools,
-            tool_choice="required",
-            reasoning_effort="low",
-            max_tokens=500,
-        )
+        with watched(self.model, "extract", said=text):
+            response = self.client.chat.completions(
+                model=self.model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+                tools=tools,
+                tool_choice="required",
+                reasoning_effort="low",
+                max_tokens=500,
+            )
         calls = response.choices[0].message.tool_calls or []
-        return parse_extraction(calls[0].function.name, calls[0].function.arguments) if calls else None
+        result = parse_extraction(calls[0].function.name, calls[0].function.arguments) if calls else None
+        if result is None:
+            record(self.model, "extract", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
+        return result
+
+
+class SarvamTranslator:
+    def __init__(self, api_key: str, model: str = TRANSLATE_MODEL, timeout: float = TIMEOUT_SECONDS):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+        self.cache: OrderedDict[tuple[str, str, str], str] = OrderedDict()
+
+    def translate(self, text: str, source: str, target: str) -> str | None:
+        key = (text, source, target)
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            return self.cache[key]
+        try:
+            with watched(self.model, "translate", said=text, source=source, target=target):
+                response = self.client.text.translate(
+                    input=text, source_language_code=source, target_language_code=target, model=self.model
+                )
+        except Exception:
+            return None
+        translated = (response.translated_text or "").strip()
+        if not translated:
+            record(self.model, "translate", "empty", said=text, source=source, target=target)
+            return None
+        self.cache[key] = translated
+        if len(self.cache) > TRANSLATE_CACHE:
+            self.cache.popitem(last=False)
+        return translated
 
 
 def configure() -> bool:
@@ -107,4 +156,5 @@ def configure() -> bool:
     set_transcriber(SarvamTranscriber(key) if enabled else NullTranscriber())
     set_speaker(SarvamSpeaker(key) if enabled else NullSpeaker())
     set_extractor(SarvamExtractor(key) if enabled else NullExtractor())
+    set_translator(SarvamTranslator(key) if enabled else NullTranslator())
     return enabled

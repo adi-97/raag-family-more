@@ -14,6 +14,36 @@ const ROWS = {
   "te-IN": ["ఈరోజు", "తల్లిదండ్రులకు కాల్స్", "రిమైండర్లు", "ఖర్చులు", "అవసరాలు & ఆర్డర్లు", "కుటుంబం", "రాగ్ · కుటుంబం", "లోడ్ అవుతోంది…", "డెమో కుటుంబం ప్రారంభించండి", "ఇల్లు", "డెమో గడియారం", "నిజ సమయం", "స్ವಾಗతం", "ప్రియ కుటుంబాన్ని చూడటానికి డెమో ప్రారంభించండి: చెన్నైలో అమ్మ, రాహుల్, పిల్లలు అర్జున్, కావ్య.", "భాష", "డెమో కుటుంబం సిద్ధం.", "వైద్య రికార్డులు", "ఇంటి బిల్లులు", "అవలోకనం", "కేర్ & కాల్స్", "ఆరోగ్యం", "ఇల్లు & ఖర్చులు"],
 };
 
-const STRINGS = Object.fromEntries(Object.entries(ROWS).map(([lang, row]) => [lang, Object.fromEntries(KEYS.map((k, i) => [k, row[i]]))]));
+const MORE = {
+  activity: ["Family activity", "குடும்ப நடவடிக்கை", "परिवार की गतिविधि", "കുടുംബ വിശേഷങ്ങൾ"],
+  sarvamAtWork: ["Sarvam at work", "சர்வம் செயலில்", "सर्वम काम पर", "സർവം പ്രവർത്തനത്തിൽ"],
+  updateHint: ["Bought Amma's tablets for ₹240, calling her now", "அம்மாவுக்கு மாத்திரைகள் ₹240-க்கு வாங்கினேன், இப்போது அழைக்கிறேன்", "अम्मा की दवाइयाँ ₹240 में ली गईं, अभी फ़ोन कर रहे हैं", "അമ്മയുടെ ഗുളികകൾ ₹240-ന് വാങ്ങി, ഇപ്പോൾ വിളിക്കുന്നു"],
+  send: ["Send", "அனுப்பு", "भेजें", "അയയ്ക്കുക"],
+  mic: ["Speak", "பேசு", "बोलें", "സംസാരിക്കുക"],
+  listening: ["Listening…", "கேட்கிறேன்…", "सुन रहा हूँ…", "കേൾക്കുന്നു…"],
+  speakAs: ["Speak as {name}", "{name} ஆக பேசு", "{name} बनकर बोलें", "{name} ആയി സംസാരിക്കുക"],
+  callLog: ["Call & Log", "அழை & பதிவு செய்", "कॉल करें और दर्ज करें", "വിളിച്ച് രേഖപ്പെടുത്തുക"],
+  nudgeDays: ["You haven't called {name} in {n} days", "{name}-ஐ அழைத்து {n} நாட்கள் ஆகிறது", "आपने {name} को {n} दिन से फ़ोन नहीं किया", "{name}-നെ വിളിച്ചിട്ട് {n} ദിവസമായി"],
+  nudgeNever: ["You haven't called {name} yet", "{name}-ஐ இன்னும் அழைக்கவில்லை", "आपने अभी तक {name} को फ़ोन नहीं किया", "{name}-നെ ഇതുവരെ വിളിച്ചിട്ടില്ല"],
+  starter: ["Start with", "இதிலிருந்து தொடங்கு", "यहाँ से शुरू करें", "ഇതിൽ നിന്ന് തുടങ്ങാം"],
+  notHeard: ["Couldn't hear that. Try again.", "கேட்கவில்லை. மீண்டும் முயலுங்கள்.", "सुनाई नहीं दिया। फिर कोशिश करें।", "കേട്ടില്ല. വീണ്ടും ശ്രമിക്കൂ."],
+  nothingYet: ["Nothing yet", "இன்னும் எதுவும் இல்லை", "अभी कुछ नहीं", "ഇതുവരെ ഒന്നുമില്ല"],
+  logged: ["Logged your call. Thank you for calling.", "அழைப்பு பதிவானது. நன்றி.", "कॉल दर्ज हो गई। धन्यवाद।", "കോൾ രേഖപ്പെടുത്തി. നന്ദി."],
+  badgeSaved: ["saved", "சேமித்தது", "सहेजा", "സേവ് ചെയ്തു"],
+  badgePrivate: ["private", "தனிப்பட்டது", "निजी", "സ്വകാര്യം"],
+  badgeEscalated: ["escalated", "அவசரம்", "बढ़ाया गया", "അറിയിച്ചു"],
+  badgeIgnored: ["ignored", "தவிர்த்தது", "अनदेखा", "ഒഴിവാക്കി"],
+};
+const MORE_LANGS = ["en-IN", "ta-IN", "hi-IN", "ml-IN"];
+
+const STRINGS = Object.fromEntries(
+  Object.entries(ROWS).map(([lang, row]) => {
+    const at = MORE_LANGS.indexOf(lang);
+    const extra = Object.fromEntries(Object.entries(MORE).map(([k, v]) => [k, v[Math.max(at, 0)]]));
+    return [lang, { ...Object.fromEntries(KEYS.map((k, i) => [k, row[i]])), ...extra }];
+  }),
+);
+
+export const fill = (text, values) => Object.entries(values).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v), text);
 
 export const familyStrings = (lang) => STRINGS[lang] ?? STRINGS["en-IN"];

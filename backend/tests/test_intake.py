@@ -175,9 +175,9 @@ def test_llm_proposals_validated_by_code_policy(env):
         FakeExtractor(
             intake.ExtractionResult(
                 proposals=[
-                    intake.Proposal("reading", {"kind": "bp", "systolic": 130, "diastolic": 82}),
-                    intake.Proposal("reading", {"kind": "sugar", "value": 9999, "unit": "mg/dL"}),
-                    intake.Proposal("expense", {"amount_paise": -500, "category": "other"}),
+                    intake.Proposal("reading", {"kind": "bp", "systolic": 130, "diastolic": 82, "her_words": "BP 130 by 82"}),
+                    intake.Proposal("reading", {"kind": "sugar", "value": 9999, "unit": "mg/dL", "her_words": "sugar 9999"}),
+                    intake.Proposal("expense", {"amount_paise": -500, "category": "other", "her_words": "paid -5"}),
                 ],
                 hold_back={"reading"},
             )
@@ -240,3 +240,24 @@ def test_numbers_she_never_said_are_not_saved(env):
     assert reasons == {("reading", "not_in_her_words"), ("expense", "not_in_her_words")}
     health = client.get(f"/v1/families/{family_id}/health", params={"member_id": elder_id}).json()
     assert not any(r["systolic"] == 120 and r["diastolic"] == 80 for r in health["readings"])
+
+
+def test_facts_must_quote_her_words(env):
+    client, _, _, _, token = env
+    intake.set_extractor(
+        FakeExtractor(
+            intake.ExtractionResult(
+                proposals=[
+                    intake.Proposal("mood", {"score": 3, "her_words": "feeling okay"}),
+                    intake.Proposal("medicine_taken", {"medicine": "BP tablet"}),
+                    intake.Proposal("story", {"kind": "memory", "text": "We played in the river", "her_words": "played in the river"}),
+                ],
+                hold_back=set(),
+            )
+        )
+    )
+    res = client.post(f"/v1/link/{token}/intake", json={"text": "As a child I played in the river every evening"})
+    reasons = {(d["kind"], d["reason"]) for d in res.json()["decisions"]}
+    assert ("mood", "not_in_her_words") in reasons
+    assert ("medicine_taken", "not_in_her_words") in reasons
+    assert not any(kind == "story" and reason == "not_in_her_words" for kind, reason in reasons)

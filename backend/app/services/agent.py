@@ -6,11 +6,19 @@ from typing import Protocol
 from sqlalchemy.orm import Session
 
 from app.languages import LANGUAGE_NAMES
+from app.model_log import record
 from app.models import Member, Role
 from app.services import closeness, joys
 
-ACTIVITIES = tuple(joys.FLOWS)
 REPLY_LIMIT = 300
+ACTIVITY_TOOLS = {
+    "riddle": "Tell her a riddle to guess (விடுகதை, पहेली, കടങ്കഥ).",
+    "memory": "Ask her to share an old memory (நினைவு, याद, ഓർമ്മ).",
+    "recipe": "Let her tell or teach how to cook a dish (சமையல், சமையல் குறிப்பு, रेसिपी, പാചകം).",
+    "news": "Read her today's news (செய்தி, खबर, വാർത്ത).",
+    "song": "Play her a song or music (பாட்டு, गाना, പാട്ട്).",
+    "game": "Open a board game like sudoku or tic-tac-toe (விளையாட்டு, खेल, കളി).",
+}
 
 
 @dataclass(frozen=True)
@@ -47,7 +55,10 @@ def parse_call(name: str | None, arguments: str | None) -> ToolCall | None:
         args = json.loads(arguments or "{}")
     except ValueError:
         return None
-    return ToolCall(name, args) if isinstance(args, dict) else None
+    if not isinstance(args, dict):
+        return None
+    kind = name.removeprefix("start_")
+    return ToolCall("start_activity", {"kind": kind}) if kind in ACTIVITY_TOOLS else ToolCall(name, args)
 
 
 def _tool(name: str, description: str, properties: dict) -> dict:
@@ -61,11 +72,10 @@ def _tool(name: str, description: str, properties: dict) -> dict:
     }
 
 
-def tools_for(contacts: list[Member]) -> list[dict]:
+def tools_for(contacts: list[Member], open_activity: dict | None = None) -> list[dict]:
     tools = [
         _tool("reply", "Talk with her: answer greetings, questions, feelings and small talk in one or two short, warm sentences in her language.", {"text": {"type": "string"}}),
-        _tool("start_activity", "Start something she asked for or would enjoy when bored: a riddle, sharing a memory, a recipe, the news, a song or a game.", {"kind": {"type": "string", "enum": list(ACTIVITIES)}}),
-    ]
+    ] + [_tool(f"start_{kind}", description, {}) for kind, description in ACTIVITY_TOOLS.items() if kind in joys.FLOWS]
     if contacts:
         people = {"type": "integer", "enum": [m.id for m in contacts]}
         quote = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
@@ -77,10 +87,17 @@ def tools_for(contacts: list[Member]) -> list[dict]:
             ),
             _tool("call_family", "Phone one family member, only when she asks to call, phone or talk to them now.", {"member_id": people, "her_words": quote}),
         ]
+    if open_activity:
+        tools.append(_tool("continue_activity", f"Her words are her answer to your last question in the {open_activity['activity']}: \"{open_activity['asked']}\". Not for greetings, questions to you, or requests.", {}))
     return tools
 
 
-def system_prompt(elder: Member, contacts: list[Member], language: str) -> str:
+def history_text(turns, name: str) -> str:
+    lines = "\n".join(f"{name if t.speaker == closeness.HER else 'Raag'}: {t.text}" for t in turns)
+    return f"Your conversation with her so far, oldest first:\n{lines}\nUse it to understand what she means now, and do not repeat yourself. " if lines else ""
+
+
+def system_prompt(elder: Member, contacts: list[Member], language: str, open_activity: dict | None = None, turns=()) -> str:
     people = "; ".join(f"{m.id} = {m.name} ({m.relation or m.form_of_address or 'family'})" for m in contacts) or "none"
     name = elder.form_of_address or elder.name
     tongue = LANGUAGE_NAMES.get(language, "English")
@@ -88,8 +105,15 @@ def system_prompt(elder: Member, contacts: list[Member], language: str) -> str:
         f"You are Raag, a warm, polite young woman who keeps {name} company. She is elderly and speaks {tongue}; she may mix in English words. "
         f"Always call her {name}, never anna, akka, sir or any other name, and use the respectful forms of her language, like a caring granddaughter. "
         f"Her family: {people}. When she names a relation that is not listed, choose the closest person (a son-in-law for a son, a daughter for a child). "
-        "Understand what she means, then use exactly one tool. "
-        "Most of what she says is conversation: answer it with reply. "
+        + (
+            f"She is in the middle of a {open_activity['activity']}; you last asked her: \"{open_activity['asked']}\". "
+            "If her words answer that, use continue_activity. If she has moved on to something else, such as a greeting, a question or a request, handle that instead. "
+            if open_activity
+            else ""
+        )
+        + history_text(turns, name)
+        + "Understand what she means, then use exactly one tool. "
+        "Most of what she says is conversation: answer it with reply, in your own words, never by repeating hers. "
         "If she wants someone to do something for her, use tell_family. "
         "Use call_family only when she asks to call or talk to someone. "
         f"Always write to her in {tongue}, in simple words. "
@@ -98,29 +122,31 @@ def system_prompt(elder: Member, contacts: list[Member], language: str) -> str:
     )
 
 
-def _said(quote, text: str) -> bool:
-    words = "".join(str(quote or "").split()).lower()
-    return len(words) >= 2 and words in "".join(text.split()).lower()
-
-
 def _member(call: ToolCall, contacts: list[Member], text: str) -> Member | None:
     member = next((m for m in contacts if m.id == call.args.get("member_id")), None)
-    return member if member is not None and _said(call.args.get("her_words"), text) else None
+    return member if member is not None and closeness.said_in(call.args.get("her_words"), text) else None
 
 
 def agent_reply(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
     if elder.role != Role.ELDER or not text.strip():
         return None
     contacts = closeness.contacts_of(session, elder)
-    system = system_prompt(elder, contacts, language)
+    open_ = joys.open_activity(session, elder, now, language)
+    system = system_prompt(elder, contacts, language, open_, closeness.recent_turns(session, elder, now))
     try:
-        call = get_planner().plan(system, text, tools_for(contacts))
+        call = get_planner().plan(system, text, tools_for(contacts, open_))
+        if call is not None and call.name == "continue_activity" and open_:
+            return joys.joy_reply(session, elder, text, now, language)
         result = act(session, elder, call, contacts, text, now, language) if call else None
+        if result is None and call is not None:
+            record("sarvam-105b", "plan", "rejected_by_code", said=text, tool=call.name, args=call.args)
         if result is None and call is not None and call.name in ("call_family", "tell_family"):
             retry = get_planner().plan(system, text, tools_for([]))
             result = act(session, elder, retry, contacts, text, now, language) if retry else None
     except Exception:
         return None
+    if result is not None and open_ and not result.get("joy"):
+        joys.end_activity(session, elder)
     return result
 
 

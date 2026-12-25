@@ -47,18 +47,105 @@ Built for the **Sarvam AI Hackathon ("Call Family More" track)**.
   - Items due within 30 minutes merge into a single call, capped at 4 calls per day.
   - Every call discloses upfront that it is an AI helper and stops whenever asked.
 - **It looks out for her safety.** Listens for emergency phrases (*"I fell"*, chest pain) and common scam patterns (OTP requests, *"digital arrest"*), while keeping a human in the loop for every payment and booking.
-- **It speaks 11 Indian languages.** Supports Tamil, Hindi, Malayalam, English, Bengali, Gujarati, Kannada, Marathi, Odia, Punjabi, and Telugu across native script and romanised replies.
+- **It speaks her language.** Tamil by default, with 11 Indian languages in all (see [Languages](#languages)).
+
+---
+
+## Languages
+
+Every family member picks their own language, and Raag translates between them. Amma hears and speaks hers; her children read theirs.
+
+| Language | Native name | Code | Screens |
+|---|---|---|---|
+| Tamil (default) | தமிழ் | `ta-IN` | Fully translated |
+| English | English | `en-IN` | Fully translated |
+| Hindi | हिन्दी | `hi-IN` | Fully translated |
+| Malayalam | മലയാളം | `ml-IN` | Fully translated |
+| Bengali | বাংলা | `bn-IN` | Voice and chat; screens partly in English |
+| Gujarati | ગુજરાતી | `gu-IN` | Voice and chat; screens partly in English |
+| Kannada | ಕನ್ನಡ | `kn-IN` | Voice and chat; screens partly in English |
+| Marathi | मराठी | `mr-IN` | Voice and chat; screens partly in English |
+| Odia | ଓଡ଼ିଆ | `od-IN` | Voice and chat; screens partly in English |
+| Punjabi | ਪੰਜਾਬੀ | `pa-IN` | Voice and chat; screens partly in English |
+| Telugu | తెలుగు | `te-IN` | Voice and chat; screens partly in English |
+
+- In all 11 languages, Saaras listens, Sarvam-105B understands and replies, Sarvam Translate translates and Bulbul speaks.
+- Saaras `codemix` handles mixed speech such as Tanglish and Hinglish.
+- In Tamil, Malayalam and other South Indian languages the app is called **Ragam** (ராகம், രാഗം).
 
 ---
 
 ## Sarvam products it uses
 
-| Sarvam product | Where Raag uses it |
-|---|---|
-| **Saaras v4** (speech-to-text, `codemix`) | Understanding Amma when she speaks to her page, and transcribing voice postcards and voice messages |
-| **Language ID** | Detecting the language of each turn, so anyone who picks up the phone is understood |
-| **sarvam-prism** | Working out what she wants (call, riddle, song, memory, recipe, news) when the keyword rules find no match |
-| **sarvam-105b** | Writing new riddles and memory questions, tidying recipes into steps, and summarising the news |
-| **Mayura** (translation) | Translating her memories, recipes and messages for the family, and family postcards for her |
-| **Bulbul v4** (text-to-speech) | Reading replies, postcards and the news aloud in her language |
-| **Raag's own agent on sarvam-105b** (tool calling) | Decides what Amma wants when the rules can't (call a family member, start an activity, or reply) and, on phone calls, logs doses and moods. Code checks every tool call before anything happens |
+Every product below is called live by the running app. Nothing on this list is planned or mocked.
+
+| Sarvam product | Model | Where Raag uses it |
+|---|---|---|
+| **Saaras v4** (speech-to-text) | `saaras:v4`, `codemix` mode | Hears Amma on her page and in the Android app (after "Hey Raag"), in Tamil, Hindi, Malayalam or English, including mixed Tanglish and Hinglish |
+| **Sarvam-105B** (tool calling) | `sarvam-105b` | Raag's own agent: understands what she means and picks exactly one tool (reply, call a family member, pass a message, start a riddle, memory, recipe, song, news or game, or continue the current one) |
+| **Sarvam-105B** (structured extraction) | `sarvam-105b` | Turns what she says into care records (BP and sugar readings, mood, medicines taken, expenses, needs, stories). Every item must quote her exact words, or code drops it |
+| **Sarvam Translate** | `sarvam-translate:v1` | Translates her memories, recipes and messages for family members who read another language, and their postcards back for her |
+| **Bulbul v4** (text-to-speech) | `bulbul:v4-flash`, voice `chaitra` | Speaks every reply, postcard, riddle and news item aloud in her language, in one warm voice across all languages |
+
+### Live Work Slip
+
+Every Sarvam call is timed. `/chat` and `/hear` return a `work_slip` (for example `sarvam-105b · plan · 420 ms`), `/speak` sends it in the `X-Work-Slip` header, and `GET /v1/sarvam/recent` lists the last 50 calls for the family activity view. Failures, empty answers and model suggestions that code rejected are written to `backend/data/sarvam.log`, one JSON line each.
+
+### Check it yourself
+
+```
+cd backend
+.venv/Scripts/python.exe sarvam_check.py
+```
+
+The script runs each product once (Bulbul speaks a Tamil sentence, Saaras hears it back, Sarvam-105B picks a tool, Sarvam Translate translates a memory) and prints a pass/fail and latency table:
+
+```
+OK  bulbul:v4-flash (Bulbul speaks)             400 ms
+OK  saaras:v4 (Saaras listens)                  256 ms
+OK  sarvam-105b (understands, picks a tool)     287 ms
+OK  sarvam-translate:v1 (Tamil to English)      725 ms
+```
+
+---
+
+## How a turn flows
+
+```
+Amma speaks ─▶ Saaras v4 ─▶ text ─▶ Sarvam-105B picks one tool ─▶ code checks it ─▶ act ─▶ Bulbul v4 speaks the reply
+                                      │                              │
+                                      │                              ├─ call / message: her words must be quoted, the person must be her family
+                                      │                              ├─ care record: numbers and facts must appear in what she said
+                                      │                              └─ money, bookings, doses: Python rules, never the model
+                                      └─ family reads it, translated by Sarvam Translate
+```
+
+## Three promises
+
+1. **Code checks money and doses.** Sarvam understands her words; Python decides what is saved, paid or called. A booking needs a matching family approval and a price under the limit.
+2. **Her privacy stays hers.** "Don't tell the children" keeps a record private, raw audio is never stored after transcription, and deleting the family removes every record.
+3. **The AI always says it is an AI.** Every call opens by saying so and stops if anyone objects. No calls between 20:00 and 09:00, except scheduled medicines.
+
+---
+
+## Run it
+
+Windows: double-click `start-windows.bat`. Anywhere else:
+
+```
+cd backend
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -e ".[dev]"
+cp .env.example .env        # add SARVAM_API_KEY
+.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --port 8765
+```
+
+Open `http://127.0.0.1:8765/` and press **Start demo family**. Without a key, Raag still runs on its offline rules and the device voice.
+
+Tests: `.venv/Scripts/python.exe -m pytest -q`
+
+## Limits
+
+- Calls run on the built-in simulator; telephony through a carrier is not connected yet.
+- The demo uses SQLite; production uses PostgreSQL ([docs/architecture-and-scale.md](docs/architecture-and-scale.md)).
+- Recordings are capped at 25 seconds per turn.

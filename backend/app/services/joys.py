@@ -218,6 +218,28 @@ FLOWS = {
 }
 
 
+def _asked(row: JoySession, language: str) -> str:
+    state = row.state or {}
+    if row.activity == "memory":
+        return state.get("question", "")
+    if row.activity == "riddle":
+        return say("another", language) if state.get("more") else _riddle(state["index"], language)[0]
+    if row.activity == "recipe":
+        return say("recipe_name", language) if state.get("dish") is None else say("recipe_steps", language, dish=state["dish"])
+    return ""
+
+
+def open_activity(session: Session, elder: Member, now: datetime, language: str) -> dict | None:
+    row = session.get(JoySession, elder.id)
+    if row is None or now - row.updated_at > SESSION_TTL:
+        return None
+    return {"activity": row.activity, "asked": _asked(row, language)}
+
+
+def end_activity(session: Session, elder: Member) -> None:
+    _end(session, elder)
+
+
 def joy_reply(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
     if elder.role != Role.ELDER or not text.strip():
         return None
@@ -258,6 +280,6 @@ def week_summary(session: Session, family_id: int, now: datetime) -> list[dict]:
 
 
 def register() -> None:
-    closeness.register_chat_handler(joy_reply)
+    closeness.register_chat_rule(joy_reply)
     closeness.register_chat_rule(joy_start)
     register_section("joys", week_summary)
