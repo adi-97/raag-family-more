@@ -79,7 +79,6 @@ function sectionStats(ctx) {
           tab: "today",
           icon: "☀️",
           title: ctx.t.today ?? "Today",
-          desc: "Daily wellbeing check, unhandled alerts, pending order approvals, and what's due across the week.",
           stat: openAlerts ? `${openAlerts} alert${openAlerts > 1 ? "s" : ""} open` : "All calm · 0 alerts",
           sub: openApprovals ? `${openApprovals} approval waiting` : `${dueToday} items scheduled today`,
           badge: openAlerts + openApprovals,
@@ -89,7 +88,6 @@ function sectionStats(ctx) {
           tab: "calls",
           icon: "📞",
           title: ctx.t.calls ?? "Calls to parents",
-          desc: "Answer live simulated calls in her language, inspect assistant call logs, and track real family conversations.",
           stat: liveCalls ? "📞 Phone ringing now!" : `${d.calls.length} recent call${d.calls.length === 1 ? "" : "s"}`,
           sub: `Last family chat: ${daysAgo(lastTalk)}`,
           badge: liveCalls,
@@ -99,7 +97,6 @@ function sectionStats(ctx) {
           tab: "reminders",
           icon: "⏰",
           title: ctx.t.reminders ?? "Reminders",
-          desc: "Health, bills, kids and family schedules. Parents receive phone calls; adults receive notifications.",
           stat: `${dueToday} today · ${totalUpcoming} upcoming`,
           sub: "Tracks done, later, said no, or missed",
           badge: 0,
@@ -113,7 +110,6 @@ function sectionStats(ctx) {
           tab: "medical",
           icon: "🩺",
           title: ctx.t.medical ?? "Medical records",
-          desc: "Emergency health profile, daily medicine call times, BP & sugar trend charts, and Practo/Apollo booking handoff.",
           stat: latestBp ? `Latest BP: ${latestBp.label}` : `${medItems.length} medicine dose${medItems.length === 1 ? "" : "s"} today`,
           sub: "Blood group, allergies, visits & prescriptions",
           badge: 0,
@@ -127,7 +123,6 @@ function sectionStats(ctx) {
           tab: "bills",
           icon: "🧾",
           title: ctx.t.bills ?? "House bills",
-          desc: "Electricity, water, gas, internet and insurance due dates with 1-click Paytm/PhonePe payment handoff.",
           stat: dueSoonBills ? `${dueSoonBills} due soon or overdue` : `${billsList.length} tracked bills`,
           sub: billsData.month_total_paise ? `~${rupees(billsData.month_total_paise)} / month avg` : "Auto-advances due dates when paid",
           badge: overdueBills,
@@ -137,7 +132,6 @@ function sectionStats(ctx) {
           tab: "expenses",
           icon: "💰",
           title: ctx.t.expenses ?? "Expenses",
-          desc: "Monthly spending across categories, combining bill payments and cash expenses Amma mentions on calls.",
           stat: `${rupees(monthSpent)} this month`,
           sub: `${expCount} logged entr${expCount === 1 ? "y" : "ies"}`,
           badge: 0,
@@ -146,7 +140,6 @@ function sectionStats(ctx) {
           tab: "orders",
           icon: "🛒",
           title: ctx.t.orders ?? "Needs & orders",
-          desc: "Requests from Amma turned into cash-on-delivery phone orders to trusted local shops with budget approvals.",
           stat: openNeeds ? `${openNeeds} new request${openNeeds > 1 ? "s" : ""} from parent` : `${activeOrders} active order${activeOrders === 1 ? "" : "s"}`,
           sub: openApprovals ? `${openApprovals} waiting for family approval` : "Address withheld until approved",
           badge: openNeeds + openApprovals,
@@ -160,7 +153,6 @@ function sectionStats(ctx) {
           tab: "family",
           icon: "👪",
           title: ctx.t.family ?? "Family",
-          desc: "Family members, call pause controls, translated voice postcards from grandchildren, and recorded bedtime stories.",
           stat: `${membersCount} family members`,
           sub: "Send voice postcards & listen to Paati's stories",
           badge: 0,
@@ -169,7 +161,6 @@ function sectionStats(ctx) {
           tab: "users",
           icon: "🔐",
           title: "Users & access",
-          desc: "Manage caregiver accounts, invite family members with roles (Admin, Caregiver, Viewer), and review active sessions.",
           stat: ctx.authUser ? `Signed in as ${ctx.authUser.name}` : "Sign in or claim family",
           sub: "Invites, roles & companion link rotation",
           badge: 0,
@@ -178,7 +169,6 @@ function sectionStats(ctx) {
           href: elder?.link_token ? `/link/${elder.link_token}` : "/elder",
           icon: "👵",
           title: `${elder ? elder.form_of_address || elder.name : "Elder"} · Companion Screen`,
-          desc: "Large-type, zero-clutter Tamil/multilingual screen for your parent to tap a face, speak to dial, or play postcards.",
           stat: "11 Indian languages",
           sub: "Open her dedicated companion screen →",
         },
@@ -196,7 +186,6 @@ function renderCard(item) {
     </div>
     <div class="hub-card-body">
       <h3>${item.title}</h3>
-      <p>${item.desc}</p>
     </div>
     <div class="hub-card-meta">
       <strong>${item.stat}</strong>

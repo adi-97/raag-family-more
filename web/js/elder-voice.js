@@ -3,10 +3,10 @@ import { localName } from "./i18n.js";
 import { canRecord, clock, record } from "./recorder.js";
 
 const WORDS = {
-  "en-IN": { title: "🎙️ Send a voice message", sub: "Tap a name, speak, then tap Send", send: "Send", cancel: "Cancel", recording: "Recording", sent: "Sent to {name}", noMic: "Please allow the microphone to record." },
-  "ta-IN": { title: "🎙️ குரல் செய்தி அனுப்ப", sub: "பெயரைத் தொட்டு, பேசி, அனுப்பு என்பதைத் தொடவும்", send: "அனுப்பு", cancel: "வேண்டாம்", recording: "பதிவாகிறது", sent: "{name}க்கு அனுப்பப்பட்டது", noMic: "பதிவு செய்ய மைக்கை அனுமதிக்கவும்." },
-  "hi-IN": { title: "🎙️ आवाज़ में संदेश भेजें", sub: "नाम छुएँ, बोलें, फिर भेजें दबाएँ", send: "भेजें", cancel: "रहने दें", recording: "रिकॉर्ड हो रहा है", sent: "{name} को भेज दिया", noMic: "रिकॉर्ड करने के लिए माइक की अनुमति दें।" },
-  "ml-IN": { title: "🎙️ ശബ്ദസന്ദേശം അയയ്ക്കാൻ", sub: "പേര് തൊട്ട്, സംസാരിച്ച്, അയയ്ക്കുക തൊടുക", send: "അയയ്ക്കുക", cancel: "വേണ്ട", recording: "റെക്കോർഡ് ചെയ്യുന്നു", sent: "{name}ന് അയച്ചു", noMic: "റെക്കോർഡ് ചെയ്യാൻ മൈക്ക് അനുവദിക്കുക." },
+  "en-IN": { title: "🎙️ Send a voice message", send: "Send", cancel: "Cancel", recording: "Recording", sent: "Sent to {name}", noMic: "Please allow the microphone to record." },
+  "ta-IN": { title: "🎙️ குரல் செய்தி அனுப்ப", send: "அனுப்பு", cancel: "வேண்டாம்", recording: "பதிவாகிறது", sent: "{name}க்கு அனுப்பப்பட்டது", noMic: "பதிவு செய்ய மைக்கை அனுமதிக்கவும்." },
+  "hi-IN": { title: "🎙️ आवाज़ में संदेश भेजें", send: "भेजें", cancel: "रहने दें", recording: "रिकॉर्ड हो रहा है", sent: "{name} को भेज दिया", noMic: "रिकॉर्ड करने के लिए माइक की अनुमति दें।" },
+  "ml-IN": { title: "🎙️ ശബ്ദസന്ദേശം അയയ്ക്കാൻ", send: "അയയ്ക്കുക", cancel: "വേണ്ട", recording: "റെക്കോർഡ് ചെയ്യുന്നു", sent: "{name}ന് അയച്ചു", noMic: "റെക്കോർഡ് ചെയ്യാൻ മൈക്ക് അനുവദിക്കുക." },
 };
 
 const REPLY_ROLES = ["me", "adult"];
@@ -39,7 +39,7 @@ function paint(seconds = 0) {
     return;
   }
   const ticket = view.sent ? html`<div class="ticket" role="status"><strong>✅ ${w.sent.replace("{name}", view.sent)}</strong></div>` : "";
-  el.innerHTML = html`<div class="elder-sec-head"><h2>${w.title}</h2><p class="elder-sec-sub">${w.sub}</p></div>
+  el.innerHTML = html`<div class="elder-sec-head"><h2>${w.title}</h2></div>
     ${ticket}<div class="vn-people">${join(view.contacts.map((c) => html`<button type="button" class="vn-person" data-vn="start" data-id="${c.id}">${c.photo_url ? html`<img src="${c.photo_url}" alt="">` : html`<span class="vn-initial" aria-hidden="true">${localName(view.lang, c.name).slice(0, 1)}</span>`}<span>${localName(view.lang, c.name)}</span><span aria-hidden="true">🎙️</span></button>`))}</div>`.__html;
 }
 

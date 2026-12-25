@@ -1,10 +1,10 @@
 import { $, api, html, join } from "./lib.js";
 
 const WORDS = {
-  "en-IN": { title: "Your favourites", sub: "Tap one to listen", playing: "Now playing", stop: "Stop", kinds: { song: "Song", bhajan: "Bhajan", story: "Story", series: "Series", radio: "Radio", other: "Other" } },
-  "ta-IN": { title: "உங்களுக்குப் பிடித்தவை", sub: "கேட்க ஒன்றைத் தொடுங்கள்", playing: "இப்போது ஒலிக்கிறது", stop: "நிறுத்து", kinds: { song: "பாடல்", bhajan: "பக்தி", story: "கதை", series: "தொடர்", radio: "வானொலி", other: "மற்றவை" } },
-  "hi-IN": { title: "आपके पसंदीदा", sub: "सुनने के लिए एक छुएँ", playing: "अभी चल रहा है", stop: "रोकें", kinds: { song: "गाना", bhajan: "भजन", story: "कहानी", series: "धारावाहिक", radio: "रेडियो", other: "अन्य" } },
-  "ml-IN": { title: "നിങ്ങളുടെ ഇഷ്ടങ്ങൾ", sub: "കേൾക്കാൻ ഒന്ന് തൊടുക", playing: "ഇപ്പോൾ കേൾക്കുന്നത്", stop: "നിർത്തുക", kinds: { song: "പാട്ട്", bhajan: "ഭജന", story: "കഥ", series: "പരമ്പര", radio: "റേഡിയോ", other: "മറ്റുള്ളവ" } },
+  "en-IN": { title: "Your favourites", playing: "Now playing", stop: "Stop", kinds: { song: "Song", bhajan: "Bhajan", story: "Story", series: "Series", radio: "Radio", other: "Other" } },
+  "ta-IN": { title: "உங்களுக்குப் பிடித்தவை", playing: "இப்போது ஒலிக்கிறது", stop: "நிறுத்து", kinds: { song: "பாடல்", bhajan: "பக்தி", story: "கதை", series: "தொடர்", radio: "வானொலி", other: "மற்றவை" } },
+  "hi-IN": { title: "आपके पसंदीदा", playing: "अभी चल रहा है", stop: "रोकें", kinds: { song: "गाना", bhajan: "भजन", story: "कहानी", series: "धारावाहिक", radio: "रेडियो", other: "अन्य" } },
+  "ml-IN": { title: "നിങ്ങളുടെ ഇഷ്ടങ്ങൾ", playing: "ഇപ്പോൾ കേൾക്കുന്നത്", stop: "നിർത്തുക", kinds: { song: "പാട്ട്", bhajan: "ഭജന", story: "കഥ", series: "പരമ്പര", radio: "റേഡിയോ", other: "മറ്റുള്ളവ" } },
 };
 const ICONS = { song: "🎵", bhajan: "🪔", story: "📖", series: "📺", radio: "📻", other: "⭐" };
 
@@ -37,7 +37,7 @@ function paint() {
   el.hidden = !state.items.length;
   if (!state.items.length) return;
   const w = words();
-  el.innerHTML = html`<div class="elder-sec-head"><h2>🎵 ${w.title}</h2><p class="elder-sec-sub">${w.sub}</p></div>${player(w)}<div class="fav-list">${join(state.items.map((i) => tile(i, w)))}</div>`.__html;
+  el.innerHTML = html`<div class="elder-sec-head"><h2>🎵 ${w.title}</h2></div>${player(w)}<div class="fav-list">${join(state.items.map((i) => tile(i, w)))}</div>`.__html;
 }
 
 function play(item) {

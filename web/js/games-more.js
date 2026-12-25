@@ -13,7 +13,6 @@ const LINKS = [
 ];
 
 const HEAD = { "en-IN": "More puzzles online", "ta-IN": "இணையத்தில் மேலும் புதிர்கள்", "hi-IN": "ऑनलाइन और पहेलियाँ", "ml-IN": "ഓൺലൈനിൽ കൂടുതൽ കളികൾ" };
-const AWAY = { "en-IN": "Opens outside Raag", "ta-IN": "ராகத்துக்கு வெளியே திறக்கும்", "hi-IN": "राग के बाहर खुलेगा", "ml-IN": "രാഗത്തിന് പുറത്ത് തുറക്കും" };
 const pick = (map, lang) => map[lang] ?? map["en-IN"];
 const lang = () => storedLanguage("elderLang");
 
@@ -28,7 +27,7 @@ function paint() {
     box.className = "more-games";
     $(".games-foot").before(box);
   }
-  box.innerHTML = html`<h2>${pick(HEAD, code)}</h2><p class="more-sub">${pick(AWAY, code)}</p><div class="more-list">${join(LINKS.map((l) => link(l, code)))}</div>`.__html;
+  box.innerHTML = html`<h2>${pick(HEAD, code)}</h2><div class="more-list">${join(LINKS.map((l) => link(l, code)))}</div>`.__html;
   $("#foot-raag").textContent = brandName(code);
   document.title = document.title.replace(/^[^·]+·/, `${brandName(code)} ·`);
   const bar = $(".games-top-bar");

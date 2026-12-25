@@ -9,9 +9,7 @@ const elderToken = () => new URLSearchParams(location.search).get("t") || localS
 const UI = {
   "ta-IN": {
     back: "← அம்மா பக்கம்",
-    kicker: "தினசரி புதிர் பக்கம் · நிதானமான பயிற்சி",
     title: "மூளைக்கு இனிய விளையாட்டுகள்",
-    sub: "அவசரம் இல்லை, நேரக் கணக்கு இல்லை — நிதானமாக விளையாடுங்கள்.",
     ttt: "கட்டம் (X · O)",
     sudoku: "சுடோகு (Sudoku)",
     cross: "குறுக்கெழுத்து",
@@ -56,9 +54,7 @@ const UI = {
   },
   "en-IN": {
     back: "← Back to Amma's screen",
-    kicker: "Daily Puzzle Corner · Calm & Unhurried",
     title: "Gentle Mind Games",
-    sub: "No timers, no rush, no scores to lose — just a pleasant workout for the mind.",
     ttt: "Tic-Tac-Toe",
     sudoku: "Sudoku",
     cross: "Crossword",
@@ -103,9 +99,7 @@ const UI = {
   },
   "hi-IN": {
     back: "← अम्मा की स्क्रीन",
-    kicker: "दैनिक पहेली कोना · शांत और सुकून भरा",
     title: "मन और दिमाग़ के सरल खेल",
-    sub: "न कोई घड़ी, न कोई जल्दबाज़ी — आराम से खेलिए।",
     ttt: "जीरो-कांटा (X · O)",
     sudoku: "सुडोकू (Sudoku)",
     cross: "वर्ग पहेली (Crossword)",
@@ -150,9 +144,7 @@ const UI = {
   },
   "ml-IN": {
     back: "← അമ്മയുടെ പേജ്",
-    kicker: "ദിവസേനയുള്ള പസിൽ കോർണർ",
     title: "മനസ്സിന് ഉണർവേകും കളികൾ",
-    sub: "സമയപരിധിയില്ല, തിരക്കില്ല — സാവധാനം കളിക്കാം.",
     ttt: "ടിക്-ടാക്-ടോ (X · O)",
     sudoku: "സുഡോകു (Sudoku)",
     cross: "പദപ്രശ്നം (Crossword)",
@@ -988,9 +980,7 @@ function renderChrome() {
   const t = tOf(state.lang);
   document.documentElement.lang = state.lang.slice(0, 2);
   $("#lang").innerHTML = pickerOptions(state.lang);
-  $("#kicker").textContent = t.kicker;
   $("#page-title").textContent = t.title;
-  $("#page-sub").textContent = t.sub;
   $("#tab-ttt").textContent = t.ttt;
   $("#tab-sudoku").textContent = t.sudoku;
   $("#tab-cross").textContent = t.cross;

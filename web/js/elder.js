@@ -206,7 +206,6 @@ function renderChrome() {
     month: "long",
   });
   $("#family-heading").textContent = `📞 ${t.familyHeading}`;
-  $("#family-sub").textContent = t.familySub;
   $("#voice-heading").textContent = `🎤 ${t.voiceHeading}`;
   $("#say").placeholder = t.placeholder;
   $("#say").setAttribute("aria-label", t.placeholder);
