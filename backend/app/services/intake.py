@@ -1,0 +1,818 @@
+import json
+import re
+import zlib
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from typing import Protocol
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.alerts import create_alert
+from app.calls.service import address_of, new_call
+from app.jobs import new_trace_id
+from app.languages import LANGUAGE_NAMES
+from app.models import (
+    AlertLevel,
+    CaptureDecision,
+    CaptureVerdict,
+    EventStatus,
+    Expense,
+    Medicine,
+    Member,
+    MemberStatus,
+    Mood,
+    Need,
+    NeedStatus,
+    Reading,
+    Reminder,
+    ReminderEvent,
+    ReminderKind,
+    Role,
+)
+from app.notifications import rupees
+from app.reminders import schedule as sched
+from app.reminders.acks import _normalise
+from app.services import check_in, closeness, dashboard, safety
+from app.services.needs import create_need
+from app.timeutil import ist_at, ist_date, ist_iso
+
+DEDUPE_WINDOW = timedelta(minutes=15)
+HOLDABLE = set(check_in.HOLDABLE)
+PROPOSAL_KINDS = ("reading", "mood", "expense", "need", "medicine_taken", "concern", "story")
+OPEN_EVENT_STATES = (EventStatus.PENDING, EventStatus.PLANNED, EventStatus.LATER, EventStatus.DELIVERED)
+STORY_ALLOWED = ("story", "memory", "recipe")
+
+PRIVACY_PHRASES = (
+    "don't tell",
+    "dont tell",
+    "do not tell",
+    "keep it private",
+    "keep this private",
+    "between us",
+    "don't share",
+    "dont share",
+    "mat batana",
+    "mat batao",
+    "kisi ko mat",
+    "मत बताना",
+    "मत बताओ",
+    "solladha",
+    "solladheenga",
+    "sollatheenga",
+    "சொல்லாத",
+    "சொல்லாதீங்க",
+    "parayalle",
+    "parayaruthu",
+    "പറയല്ലേ",
+    "പറയരുത്",
+)
+
+BP_RE = re.compile(r"(?i)\b(?:bp|blood\s*pressure)\b[^0-9]{0,20}(\d{2,3})\s*(?:/|over|by)\s*(\d{2,3})")
+SUGAR_RE = re.compile(r"(?i)\b(?:sugar|glucose|fasting\s*sugar|pp\s*sugar)\b[^0-9]{0,20}(\d{2,3}(?:\.\d+)?)")
+TEMP_RE = re.compile(r"(?i)\b(?:temp|temperature|fever)\b[^0-9]{0,20}(\d{2,3}(?:\.\d+)?)\s*(°?\s*[cf])?")
+WEIGHT_RE = re.compile(r"(?i)\bweight\b[^0-9]{0,20}(\d{2,3}(?:\.\d+)?)\s*(?:kg|kilos?)?")
+EXPENSE_RE = re.compile(
+    r"(?i)(?:\b(?:spent|paid|cost|kharch|selavu|chelavu)\b[^0-9₹]{0,16}(?:₹|rs\.?|rupees?)?\s*|(?:\b(?:rs\.?|rupees?)\s*|₹\s*))(\d+(?:\.\d{1,2})?)"
+)
+NEED_RE = re.compile(
+    r"(?i)\b(?:i\s+need|we\s+need|need\s+some|need|ran\s+out\s+of|out\s+of|get\s+me|bring\s+some|buy\s+some|venum|chahiye)\s+([a-zA-Z0-9\u0900-\u0D7F][a-zA-Z0-9\u0900-\u0D7F '\-]{1,60})"
+)
+NEED_STOP_RE = re.compile(r"(?i)\b(?:and\s+(?:i|my|spent|paid|bp|sugar|took|don'?t)|but\b|don'?t\s+tell|do\s+not\s+tell|please\b)")
+MED_VERB_RE = re.compile(r"(?i)\b(?:took|taken|had\s+my|finished\s+my|eduthutten|eduthen|kha\s+li|le\s+li|kazhichu)\b")
+MED_NOUN_RE = re.compile(r"(?i)\b(?:tablet|tablets|medicine|medicines|pill|pills|dose|maathirai|goli|dawa|marunnu)\b")
+
+EXPENSE_CATEGORIES = (
+    ("medicine", ("medicine", "tablet", "pill", "pharmacy", "medical", "maathirai", "dawa")),
+    ("groceries", ("vegetable", "vegetables", "grocery", "groceries", "milk", "dosa", "fruit", "fruits", "provision", "rice", "batter")),
+    ("transport", ("auto", "bus", "cab", "taxi", "rickshaw", "temple", "travel")),
+    ("bills", ("bill", "electricity", "water", "gas", "internet", "recharge")),
+)
+
+MOOD_PATTERNS = (
+    (1, ("feeling terrible", "feeling awful", "very sad", "feeling depressed", "crying")),
+    (2, ("feeling low", "feeling sad", "feeling lonely", "feeling down", "not feeling well", "feeling tired", "feeling anxious", "romba kastam", "udasi")),
+    (3, ("feeling okay", "feeling fine", "doing okay", "so so", "theek hai", "paravala")),
+    (4, ("feeling good", "feeling nice", "feeling better", "nalla irukken", "achha lag")),
+    (5, ("feeling great", "feeling wonderful", "very happy", "so happy", "romba santhosham")),
+)
+
+CONCERN_PATTERNS = (
+    "headache",
+    "dizzy",
+    "dizziness",
+    "knee pain",
+    "back pain",
+    "joint pain",
+    "leg pain",
+    "stomach ache",
+    "stomach pain",
+    "bad cough",
+    "couldn't sleep",
+    "could not sleep",
+    "did not sleep",
+    "feeling weak",
+    "weakness",
+)
+
+
+@dataclass(frozen=True)
+class Proposal:
+    kind: str
+    args: dict
+
+
+@dataclass(frozen=True)
+class ExtractionResult:
+    proposals: list[Proposal]
+    hold_back: set[str]
+
+
+class Extractor(Protocol):
+    def extract(self, system: str, text: str, tools: list[dict]) -> ExtractionResult | None: ...
+
+
+class NullExtractor:
+    def extract(self, system: str, text: str, tools: list[dict]) -> ExtractionResult | None:
+        return None
+
+
+_extractor: Extractor = NullExtractor()
+
+
+def get_extractor() -> Extractor:
+    return _extractor
+
+
+def set_extractor(extractor: Extractor) -> None:
+    global _extractor
+    _extractor = extractor
+
+
+def extractor_tools() -> list[dict]:
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "record_care_data",
+                "description": "Extract structured care data worth recording from what the elder said. Omit fields or pass empty arrays for small talk, greetings, or call/game requests.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "hold_back": {
+                            "type": "array",
+                            "items": {"type": "string", "enum": list(check_in.HOLDABLE)},
+                        },
+                        "readings": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": list(check_in.READING_KINDS)},
+                                    "systolic": {"type": "integer"},
+                                    "diastolic": {"type": "integer"},
+                                    "value": {"type": "number"},
+                                    "unit": {"type": "string"},
+                                },
+                                "required": ["kind"],
+                            },
+                        },
+                        "mood": {
+                            "type": "object",
+                            "properties": {
+                                "score": {"type": "integer"},
+                                "words": {"type": "string"},
+                            },
+                        },
+                        "expenses": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "amount_paise": {"type": "integer", "description": "Whole paise (rupees * 100)"},
+                                    "category": {"type": "string"},
+                                    "note": {"type": "string"},
+                                },
+                                "required": ["amount_paise"],
+                            },
+                        },
+                        "needs": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "text": {"type": "string"},
+                                    "category": {"type": "string"},
+                                },
+                                "required": ["text"],
+                            },
+                        },
+                        "medicine_taken": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "concerns": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "stories": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": list(STORY_ALLOWED)},
+                                    "text": {"type": "string"},
+                                    "question": {"type": "string"},
+                                },
+                                "required": ["kind", "text"],
+                            },
+                        },
+                    },
+                },
+            },
+        }
+    ]
+
+
+def parse_extraction(name: str | None, arguments: str | None) -> ExtractionResult | None:
+    if name != "record_care_data":
+        return None
+    try:
+        payload = json.loads(arguments or "{}")
+    except ValueError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    raw_holds = payload.get("hold_back") or []
+    holds = {item for item in raw_holds if isinstance(item, str) and item in HOLDABLE} if isinstance(raw_holds, list) else set()
+    proposals: list[Proposal] = []
+    for entry in payload.get("readings") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("reading", entry))
+    if isinstance(payload.get("mood"), dict) and payload["mood"].get("score") is not None:
+        proposals.append(Proposal("mood", payload["mood"]))
+    for entry in payload.get("expenses") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("expense", entry))
+    for entry in payload.get("needs") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("need", entry))
+    for entry in payload.get("medicine_taken") or []:
+        if isinstance(entry, str):
+            proposals.append(Proposal("medicine_taken", {"medicine": entry or None}))
+        elif isinstance(entry, dict):
+            proposals.append(Proposal("medicine_taken", entry))
+    for entry in payload.get("concerns") or []:
+        if isinstance(entry, str):
+            proposals.append(Proposal("concern", {"text": entry}))
+        elif isinstance(entry, dict):
+            proposals.append(Proposal("concern", entry))
+    for entry in payload.get("stories") or []:
+        if isinstance(entry, dict):
+            proposals.append(Proposal("story", entry))
+    raw_items = payload.get("items") or []
+    if isinstance(raw_items, list):
+        for entry in raw_items:
+            if not isinstance(entry, dict):
+                continue
+            kind, args = entry.get("kind"), entry.get("args")
+            if isinstance(kind, str) and kind in PROPOSAL_KINDS and isinstance(args, dict):
+                proposals.append(Proposal(kind, args))
+    return ExtractionResult(proposals, holds)
+
+
+def extractor_prompt(elder: Member, medicines: list[Medicine], language: str) -> str:
+    med_names = ", ".join(m.name for m in medicines) or "none"
+    lang_name = LANGUAGE_NAMES.get(language, "English")
+    return (
+        f"You extract structured care records from what {address_of(elder)} (speaks {lang_name}) says. "
+        f"Active medicines on file: {med_names}. "
+        "Call record_care_data using only the exact schema fields: "
+        "readings (bp with systolic+diastolic, or sugar/weight/temperature with value+unit), "
+        "mood (score 1-5, words), "
+        "expenses (only actual money spent, amount_paise = integer rupees*100, category, note — never 0), "
+        "needs (items she ran out of, needs, or wants bought, with text and category), "
+        "medicine_taken (list of medicine names taken), "
+        "concerns (list of non-emergency symptom strings), "
+        "stories (kind story/memory/recipe, text, question). "
+        "If she asks not to tell the family, include affected categories in hold_back. "
+        "For greetings, chitchat, or call/game requests, pass empty arrays."
+    )
+
+
+def detect_hold_back(text: str) -> set[str]:
+    low = _normalise(text.replace("’", "'"))
+    if any(_normalise(p) in low for p in PRIVACY_PHRASES):
+        return set(HOLDABLE)
+    return set()
+
+
+def _infer_expense_category(text: str) -> str | None:
+    low = text.lower()
+    for category, words in EXPENSE_CATEGORIES:
+        if any(w in low for w in words):
+            return category
+    return None
+
+
+def rule_extract(text: str, medicines: list[Medicine]) -> ExtractionResult:
+    proposals: list[Proposal] = []
+    holds = detect_hold_back(text)
+    low = text.lower()
+
+    for match in BP_RE.finditer(text):
+        proposals.append(Proposal("reading", {"kind": "bp", "systolic": int(match.group(1)), "diastolic": int(match.group(2))}))
+
+    for match in SUGAR_RE.finditer(text):
+        proposals.append(Proposal("reading", {"kind": "sugar", "value": float(match.group(1)), "unit": "mg/dL"}))
+
+    for match in TEMP_RE.finditer(text):
+        val = float(match.group(1))
+        unit_raw = (match.group(2) or "").strip().lower().replace("°", "")
+        unit = "C" if unit_raw == "c" else "F" if unit_raw == "f" else ("F" if val >= 86 else "C")
+        proposals.append(Proposal("reading", {"kind": "temperature", "value": val, "unit": unit}))
+
+    for match in WEIGHT_RE.finditer(text):
+        proposals.append(Proposal("reading", {"kind": "weight", "value": float(match.group(1)), "unit": "kg"}))
+
+    for match in EXPENSE_RE.finditer(text):
+        amount_paise = round(float(match.group(1)) * 100)
+        proposals.append(
+            Proposal(
+                "expense",
+                {"amount_paise": amount_paise, "category": _infer_expense_category(text), "note": text[:160]},
+            )
+        )
+
+    matched_med = next((m.name for m in medicines if m.name.lower() in low), None)
+    if MED_VERB_RE.search(text) and (MED_NOUN_RE.search(text) or matched_med):
+        proposals.append(Proposal("medicine_taken", {"medicine": matched_med}))
+
+    need_match = NEED_RE.search(text)
+    if need_match:
+        raw_need = NEED_STOP_RE.split(need_match.group(1))[0].strip(" .,!?;:")
+        if raw_need and not raw_need.lower().startswith(("to call", "to talk", "to speak", "help")):
+            proposals.append(Proposal("need", {"text": raw_need[:160], "category": _infer_expense_category(raw_need)}))
+
+    for score, phrases in MOOD_PATTERNS:
+        if any(p in low for p in phrases):
+            proposals.append(Proposal("mood", {"score": score, "words": text[:160]}))
+            break
+
+    for phrase in CONCERN_PATTERNS:
+        if phrase in low:
+            proposals.append(Proposal("concern", {"text": phrase}))
+            break
+
+    return ExtractionResult(proposals, holds)
+
+
+def _record_decision(
+    session: Session,
+    elder: Member,
+    source: str,
+    trace_id: str,
+    utterance: str,
+    kind: str,
+    verdict: CaptureVerdict,
+    reason: str,
+    now: datetime,
+    target_table: str | None = None,
+    target_id: int | None = None,
+    summary: str | None = None,
+) -> CaptureDecision:
+    row = CaptureDecision(
+        family_id=elder.family_id,
+        elder_id=elder.id,
+        source=source,
+        trace_id=trace_id,
+        utterance=utterance[:500],
+        kind=kind,
+        verdict=verdict,
+        reason=reason[:120],
+        target_table=target_table,
+        target_id=target_id,
+        summary=summary[:300] if summary else None,
+        created_at=now,
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def _apply_safety(session: Session, elder: Member, raw_text: str, source: str, trace_id: str, utterance: str, now: datetime) -> list[CaptureDecision]:
+    decisions: list[CaptureDecision] = []
+    for signal in safety.detect([raw_text]):
+        level = AlertLevel.URGENT if signal in ("emergency", "scam") else (AlertLevel.ACTION if signal == "stop" else AlertLevel.INFO)
+        info = safety.emergency_info(session, elder) if signal == "emergency" else ""
+        alert_text = safety.TEXT["alerts"][signal].format(address=address_of(elder), info=info)
+        alert = create_alert(session, elder.family_id, elder.id, level, signal, alert_text, f"intake:{signal}:{elder.id}:{trace_id}")
+        if signal == "stop":
+            elder.status = MemberStatus.OPTED_OUT
+        elif signal == "emergency":
+            new_call(session, elder, safety.EMERGENCY_CALLBACK, now + safety.CALLBACK_DELAY, context={"alert_key": alert.dedupe_key}, trace_id=trace_id)
+        decisions.append(
+            _record_decision(
+                session,
+                elder,
+                source,
+                trace_id,
+                utterance,
+                "safety",
+                CaptureVerdict.ESCALATED,
+                signal,
+                now,
+                target_table="alerts",
+                target_id=alert.id,
+                summary=alert_text,
+            )
+        )
+    return decisions
+
+
+def _is_duplicate_reading(session: Session, elder_id: int, kind: str, fields: dict, now: datetime) -> bool:
+    cutoff = now - DEDUPE_WINDOW
+    rows = session.scalars(select(Reading).where(Reading.member_id == elder_id, Reading.kind == kind, Reading.at >= cutoff)).all()
+    if kind == "bp":
+        return any(r.systolic == fields["systolic"] and r.diastolic == fields["diastolic"] for r in rows)
+    return any(r.value == fields["value"] and r.unit == fields["unit"] for r in rows)
+
+
+def _is_duplicate_expense(session: Session, elder_id: int, amount_paise: int, category: str | None, now: datetime) -> bool:
+    cutoff = now - DEDUPE_WINDOW
+    row = session.scalar(
+        select(Expense).where(
+            Expense.member_id == elder_id,
+            Expense.amount_paise == amount_paise,
+            Expense.category == category,
+            Expense.at >= cutoff,
+        ).limit(1)
+    )
+    return row is not None
+
+
+def _is_duplicate_need(session: Session, elder_id: int, text: str) -> bool:
+    target = text.strip().lower()
+    rows = session.scalars(select(Need).where(Need.member_id == elder_id, Need.status == NeedStatus.OPEN)).all()
+    return any(r.text.strip().lower() == target for r in rows)
+
+
+def _resolve_medicine_taken(
+    session: Session,
+    elder: Member,
+    medicine_name: str | None,
+    masked: str,
+    now: datetime,
+    trace_id: str,
+) -> tuple[ReminderEvent | None, str]:
+    reminders = session.scalars(
+        select(Reminder).where(
+            Reminder.family_id == elder.family_id,
+            Reminder.for_member_id == elder.id,
+            Reminder.kind == ReminderKind.MEDICINE,
+            Reminder.active.is_(True),
+        ).order_by(Reminder.id)
+    ).all()
+    if not reminders:
+        return None, "no_active_medicine_reminder"
+
+    matched = reminders
+    if medicine_name:
+        needle = medicine_name.strip().lower()
+        meds_by_id = {
+            m.id: m
+            for m in session.scalars(select(Medicine).where(Medicine.member_id == elder.id, Medicine.active.is_(True))).all()
+        }
+        filtered = [
+            r
+            for r in reminders
+            if needle in r.title.lower() or (r.medicine_id in meds_by_id and needle in meds_by_id[r.medicine_id].name.lower())
+        ]
+        if not filtered:
+            return None, "medicine_not_found"
+        matched = filtered
+
+    day = ist_date(now)
+    day_start = ist_at(day, time(0, 0))
+    day_end = day_start + timedelta(days=1)
+    reminder_ids = [r.id for r in matched]
+    open_events = session.scalars(
+        select(ReminderEvent).where(
+            ReminderEvent.reminder_id.in_(reminder_ids),
+            ReminderEvent.scheduled_for >= day_start,
+            ReminderEvent.scheduled_for < day_end,
+            ReminderEvent.status.in_(OPEN_EVENT_STATES),
+        )
+    ).all()
+
+    event = min(open_events, key=lambda e: abs((e.scheduled_for - now).total_seconds())) if open_events else None
+    if event is None:
+        candidates: list[tuple[datetime, Reminder]] = []
+        for reminder in matched:
+            for at in sched.occurrences(reminder.schedule, day_start, day_end):
+                candidates.append((at, reminder))
+        if not candidates:
+            return None, "no_dose_scheduled_today"
+        at, reminder = min(candidates, key=lambda pair: abs((pair[0] - now).total_seconds()))
+        existing = session.scalar(
+            select(ReminderEvent).where(ReminderEvent.reminder_id == reminder.id, ReminderEvent.scheduled_for == at)
+        )
+        if existing is not None:
+            if existing.status == EventStatus.DONE:
+                return None, "already_recorded"
+            event = existing
+        else:
+            event = ReminderEvent(reminder_id=reminder.id, scheduled_for=at, deliver_at=at, trace_id=trace_id)
+            session.add(event)
+            session.flush()
+
+    event.status = EventStatus.DONE
+    event.resolved_at = now
+    event.outcome_text = masked[:300]
+    med = session.get(Medicine, event.reminder.medicine_id) if event.reminder.medicine_id else None
+    if med is not None and med.tablets_left is not None and med.tablets_left > 0:
+        med.tablets_left -= 1
+    session.flush()
+    return event, med.name if med else event.reminder.title
+
+
+def _apply_proposal(
+    session: Session,
+    elder: Member,
+    proposal: Proposal,
+    held_back: set[str],
+    masked: str,
+    ledger_utterance: str,
+    source: str,
+    trace_id: str,
+    call_id: int | None,
+    now: datetime,
+) -> CaptureDecision:
+    kind = proposal.kind
+    args = proposal.args
+    shared = kind not in held_back
+    verdict = CaptureVerdict.SAVED_SHARED if shared else CaptureVerdict.SAVED_PRIVATE
+    reason = "recorded" if shared else "held_back_by_elder"
+    private_summary = f"{kind} held back at {address_of(elder)}'s request"
+
+    if kind == "reading":
+        reading_kind = args.get("kind")
+        if reading_kind not in check_in.READING_KINDS:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "unknown_reading_kind", now)
+        fields = check_in._reading_fields(reading_kind, args)
+        if fields is None:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "out_of_range_or_invalid", now)
+        if _is_duplicate_reading(session, elder.id, reading_kind, fields, now):
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "duplicate", now)
+        row = Reading(family_id=elder.family_id, member_id=elder.id, kind=reading_kind, call_id=call_id, shared=shared, at=now, **fields)
+        session.add(row)
+        session.flush()
+        summary = check_in.reading_label(row) if shared else private_summary
+        return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "readings", row.id, summary)
+
+    if kind == "mood":
+        if not elder.mood_consent:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "no_mood_consent", now)
+        score = check_in._whole(args.get("score"), 1, 5)
+        if score is None:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "invalid_mood_score", now)
+        words = check_in._text(args.get("words"), 300)
+        words = safety.mask_secrets(words) if words else None
+        row = Mood(family_id=elder.family_id, member_id=elder.id, score=score, words=words, call_id=call_id, shared=shared, at=now)
+        session.add(row)
+        session.flush()
+        if shared:
+            check_in.check_low_mood(session, elder)
+        summary = f"Mood {score}/5" if shared else private_summary
+        return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "moods", row.id, summary)
+
+    if kind == "expense":
+        amount = check_in._whole(args.get("amount_paise"), 1, check_in.MAX_PAISE)
+        if amount is None:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "invalid_amount", now)
+        category = (check_in._text(args.get("category"), 40) or "").lower() or None
+        note = check_in._text(args.get("note"), 300)
+        note = safety.mask_secrets(note) if note else None
+        if _is_duplicate_expense(session, elder.id, amount, category, now):
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "duplicate", now)
+        row = Expense(
+            family_id=elder.family_id,
+            member_id=elder.id,
+            amount_paise=amount,
+            category=category,
+            note=note,
+            call_id=call_id,
+            shared=shared,
+            at=now,
+        )
+        session.add(row)
+        session.flush()
+        label = f"Spent {rupees(amount)} ({category})" if category else f"Spent {rupees(amount)}"
+        summary = label if shared else private_summary
+        return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "expenses", row.id, summary)
+
+    if kind == "need":
+        text_val = check_in._text(args.get("text"), 500)
+        if text_val is None:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "empty_need", now)
+        text_val = safety.mask_secrets(text_val)
+        if _is_duplicate_need(session, elder.id, text_val):
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "duplicate_open_need", now)
+        category = check_in._text(args.get("category"), 40)
+        row = create_need(session, elder, text_val, now, category, call_id=call_id, shared=shared)
+        summary = f"Needs: {row.text}" if shared else private_summary
+        return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "needs", row.id, summary)
+
+    if kind == "medicine_taken":
+        med_name = check_in._text(args.get("medicine"), 120)
+        event, info = _resolve_medicine_taken(session, elder, med_name, masked, now, trace_id)
+        if event is None:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, info, now)
+        return _record_decision(
+            session,
+            elder,
+            source,
+            trace_id,
+            ledger_utterance,
+            kind,
+            CaptureVerdict.SAVED_SHARED,
+            "dose_confirmed",
+            now,
+            "reminder_events",
+            event.id,
+            f"Taken: {info}",
+        )
+
+    if kind == "concern":
+        concern_text = check_in._text(args.get("text"), 300)
+        if concern_text is None:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "empty_concern", now)
+        concern_text = safety.mask_secrets(concern_text)
+        key = f"intake_concern:{elder.id}:{trace_id}:{zlib.crc32(concern_text.encode()):08x}"
+        alert_text = check_in.TEXT["alerts"]["concern"].format(address=address_of(elder), text=concern_text)
+        alert = create_alert(session, elder.family_id, elder.id, AlertLevel.ACTION, "concern", alert_text, key)
+        return _record_decision(
+            session,
+            elder,
+            source,
+            trace_id,
+            ledger_utterance,
+            kind,
+            CaptureVerdict.ESCALATED,
+            "health_concern",
+            now,
+            "alerts",
+            alert.id,
+            alert_text,
+        )
+
+    if kind == "story":
+        story_text = check_in._text(args.get("text"), 2000)
+        story_kind = args.get("kind", "story")
+        if story_text is None or story_kind not in STORY_ALLOWED:
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "invalid_story", now)
+        story_text = safety.mask_secrets(story_text)
+        question = check_in._text(args.get("question"), 200)
+        row = closeness.save_story(session, elder, story_text, story_kind, now, question=question, call_id=call_id)
+        return _record_decision(
+            session,
+            elder,
+            source,
+            trace_id,
+            ledger_utterance,
+            kind,
+            CaptureVerdict.SAVED_SHARED,
+            "recorded",
+            now,
+            "stories",
+            row.id,
+            f"Saved {story_kind}",
+        )
+
+    return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "unsupported_kind", now)
+
+
+def decision_out(row: CaptureDecision, names: dict[int, str]) -> dict:
+    return {
+        "id": row.id,
+        "elder_id": row.elder_id,
+        "elder": names.get(row.elder_id),
+        "source": row.source,
+        "trace_id": row.trace_id,
+        "utterance": row.utterance,
+        "kind": row.kind,
+        "verdict": row.verdict,
+        "reason": row.reason,
+        "target_table": row.target_table,
+        "target_id": row.target_id,
+        "summary": row.summary,
+        "created_at_ist": ist_iso(row.created_at),
+    }
+
+
+def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine]) -> ExtractionResult:
+    try:
+        extracted = get_extractor().extract(extractor_prompt(elder, medicines, language), masked, extractor_tools())
+    except Exception:
+        extracted = None
+    if extracted is not None:
+        return ExtractionResult(extracted.proposals, extracted.hold_back | detect_hold_back(masked))
+    return rule_extract(masked, medicines)
+
+
+def _reply_for(decisions: list[CaptureDecision], elder: Member) -> str | None:
+    if any(d.kind == "safety" and d.reason == "emergency" for d in decisions):
+        return safety.TEXT["safety"]["emergency_line"]
+    if any(d.kind == "safety" and d.reason == "scam" for d in decisions):
+        return "This sounds like a scam pattern. Don't share any number. I have alerted your family."
+    if any(d.kind == "safety" and d.reason == "stop" for d in decisions):
+        return "Okay. I will not call again and I have let your family know."
+    if any(d.kind == "safety" and d.reason == "medical_advice" for d in decisions):
+        return "I can't advise on tablets. Please check with your doctor; I have let your family know."
+    saved = [d for d in decisions if d.verdict in (CaptureVerdict.SAVED_SHARED, CaptureVerdict.SAVED_PRIVATE, CaptureVerdict.ESCALATED)]
+    if not saved:
+        return None
+    parts = [d.summary for d in saved if d.verdict == CaptureVerdict.SAVED_SHARED and d.summary]
+    if any(d.verdict == CaptureVerdict.SAVED_PRIVATE for d in saved):
+        parts.append("kept private as you asked")
+    if any(d.verdict == CaptureVerdict.ESCALATED and d.kind == "concern" for d in saved):
+        parts.append("let your family know")
+    return f"Noted, {address_of(elder)}: {', '.join(parts)}." if parts else f"Noted, {address_of(elder)}."
+
+
+def orchestrate(
+    session: Session,
+    elder: Member,
+    text: str,
+    now: datetime,
+    language: str | None = None,
+    source: str = "elder_voice",
+    call_id: int | None = None,
+    trace_id: str | None = None,
+) -> dict:
+    if elder.role != Role.ELDER:
+        raise ValueError("intake orchestration applies to elders only")
+    trace = trace_id or new_trace_id()
+    lang = language or elder.language
+    masked = safety.mask_secrets(text or "").strip()
+    if not masked:
+        return {"trace_id": trace, "masked_text": "", "reply": None, "decisions": []}
+
+    medicines = list(session.scalars(select(Medicine).where(Medicine.member_id == elder.id, Medicine.active.is_(True)).order_by(Medicine.id)))
+    extraction = _extract(elder, masked, lang, medicines)
+    has_private = bool(extraction.hold_back) and any(p.kind in extraction.hold_back for p in extraction.proposals)
+    ledger_utterance = "[held back at elder's request]" if has_private else masked
+
+    decisions = _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
+    for proposal in extraction.proposals:
+        decisions.append(
+            _apply_proposal(session, elder, proposal, extraction.hold_back, masked, ledger_utterance, source, trace, call_id, now)
+        )
+
+    if not decisions:
+        decisions.append(
+            _record_decision(session, elder, source, trace, masked, "chitchat", CaptureVerdict.DROPPED, "ephemeral_conversation", now)
+        )
+
+    names = closeness.names_of(session, elder.family_id)
+    return {
+        "trace_id": trace,
+        "masked_text": masked,
+        "reply": _reply_for(decisions, elder),
+        "decisions": [decision_out(d, names) for d in decisions],
+    }
+
+
+def chat_intake(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
+    if elder.role != Role.ELDER or not text.strip():
+        return None
+    result = orchestrate(session, elder, text, now, language=language, source="elder_voice")
+    if result["reply"] is None:
+        return None
+    return {"reply": result["reply"], "trace_id": result["trace_id"], "captured": result["decisions"]}
+
+
+def family_ledger(
+    session: Session,
+    family_id: int,
+    limit: int = 30,
+    verdict: str | None = None,
+    elder_id: int | None = None,
+) -> list[dict]:
+    query = select(CaptureDecision).where(CaptureDecision.family_id == family_id)
+    if verdict:
+        query = query.where(CaptureDecision.verdict == verdict)
+    if elder_id is not None:
+        query = query.where(CaptureDecision.elder_id == elder_id)
+    rows = session.scalars(query.order_by(CaptureDecision.created_at.desc(), CaptureDecision.id.desc()).limit(limit)).all()
+    names = closeness.names_of(session, family_id)
+    return [decision_out(r, names) for r in rows]
+
+
+def intake_section(session: Session, family_id: int, now: datetime) -> list[dict]:
+    return family_ledger(session, family_id, limit=20)
+
+
+def register() -> None:
+    closeness.register_chat_fallback(chat_intake)
+    dashboard.register_section("intake", intake_section)

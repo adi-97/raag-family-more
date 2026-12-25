@@ -1,0 +1,173 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
+    with TestClient(app) as c:
+        yield c
+
+
+def auth_headers(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_register_login_profile_and_sessions(client):
+    reg = client.post(
+        "/v1/auth/register",
+        json={"name": "Priya", "email": "Priya@Example.com", "password": "password123", "language": "ta-IN", "device_label": "Laptop"},
+    )
+    assert reg.status_code == 201
+    data = reg.json()
+    token = data["token"]
+    assert data["user"]["email"] == "priya@example.com"
+    assert len(data["user"]["families"]) == 1
+    assert data["user"]["families"][0]["role"] == "owner"
+
+    dup = client.post(
+        "/v1/auth/register",
+        json={"name": "Priya", "email": "priya@example.com", "password": "password123"},
+    )
+    assert dup.status_code == 422
+
+    bad_login = client.post("/v1/auth/login", json={"email": "priya@example.com", "password": "wrong"})
+    assert bad_login.status_code == 401
+
+    login2 = client.post("/v1/auth/login", json={"email": "priya@example.com", "password": "password123", "device_label": "Phone"})
+    assert login2.status_code == 200
+    token2 = login2.json()["token"]
+    sess2_id = login2.json()["session_id"]
+
+    sessions = client.get("/v1/auth/sessions", headers=auth_headers(token)).json()
+    assert len(sessions) == 2
+
+    assert client.delete(f"/v1/auth/sessions/{sess2_id}", headers=auth_headers(token)).status_code == 204
+    assert client.get("/v1/auth/me", headers=auth_headers(token2)).status_code == 401
+
+    bad_pw = client.patch(
+        "/v1/auth/me",
+        headers=auth_headers(token),
+        json={"current_password": "wrong", "new_password": "newpassword123"},
+    )
+    assert bad_pw.status_code == 422
+
+    upd = client.patch(
+        "/v1/auth/me",
+        headers=auth_headers(token),
+        json={"name": "Priya S", "current_password": "password123", "new_password": "newpassword123"},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["user"]["name"] == "Priya S"
+
+    assert client.post("/v1/auth/logout", headers=auth_headers(token)).status_code == 204
+    assert client.get("/v1/auth/me", headers=auth_headers(token)).status_code == 401
+
+    relogin = client.post("/v1/auth/login", json={"email": "priya@example.com", "password": "newpassword123"})
+    assert relogin.status_code == 200
+
+
+def test_claim_demo_family_invite_roles_and_rotate_elder_link(client):
+    fam_id = client.post("/v1/demo/seed").json()["id"]
+
+    owner_reg = client.post(
+        "/v1/auth/register",
+        json={"name": "Priya", "email": "owner@example.com", "password": "password123", "claim_family_id": fam_id},
+    )
+    assert owner_reg.status_code == 201
+    owner_token = owner_reg.json()["token"]
+    owner_id = owner_reg.json()["user"]["id"]
+    assert owner_reg.json()["user"]["families"][0]["family_id"] == fam_id
+
+    inv = client.post(
+        f"/v1/families/{fam_id}/invites",
+        headers=auth_headers(owner_token),
+        json={"role": "caregiver", "email": "rahul@example.com"},
+    )
+    assert inv.status_code == 201
+    code = inv.json()["code"]
+
+    rahul_reg = client.post(
+        "/v1/auth/register",
+        json={"name": "Rahul", "email": "rahul@example.com", "password": "password123", "invite_code": code},
+    )
+    assert rahul_reg.status_code == 201
+    rahul_token = rahul_reg.json()["token"]
+    rahul_id = rahul_reg.json()["user"]["id"]
+
+    forbidden_inv = client.post(
+        f"/v1/families/{fam_id}/invites",
+        headers=auth_headers(rahul_token),
+        json={"role": "viewer"},
+    )
+    assert forbidden_inv.status_code == 403
+
+    promote = client.patch(
+        f"/v1/families/{fam_id}/users/{rahul_id}",
+        headers=auth_headers(owner_token),
+        json={"role": "admin"},
+    )
+    assert promote.status_code == 200
+    assert promote.json()["role"] == "admin"
+
+    downgrade_owner = client.patch(
+        f"/v1/families/{fam_id}/users/{owner_id}",
+        headers=auth_headers(rahul_token),
+        json={"role": "viewer"},
+    )
+    assert downgrade_owner.status_code == 422
+
+    listing = client.get(f"/v1/families/{fam_id}/users", headers=auth_headers(owner_token)).json()
+    assert listing["claimed"] is True
+    assert len(listing["users"]) == 2
+    elder_info = listing["elder_links"][0]
+    old_link = elder_info["link_token"]
+
+    rot = client.post(
+        f"/v1/families/{fam_id}/members/{elder_info['member_id']}/rotate_link",
+        headers=auth_headers(owner_token),
+    )
+    assert rot.status_code == 200
+    new_link = rot.json()["link_token"]
+    assert new_link != old_link
+    assert client.get(f"/v1/link/{old_link}").status_code == 404
+    assert client.get(f"/v1/link/{new_link}").status_code == 200
+
+    assert client.delete(f"/v1/families/{fam_id}/users/{rahul_id}", headers=auth_headers(owner_token)).status_code == 204
+    after = client.get(f"/v1/families/{fam_id}/users", headers=auth_headers(owner_token)).json()
+    assert len(after["users"]) == 1
+
+
+def _signup(client, name, email, **extra):
+    r = client.post("/v1/auth/register", json={"name": name, "email": email, "password": "password123", **extra})
+    assert r.status_code == 201
+    return r.json()
+
+
+def test_claimed_family_access_list_needs_a_signed_in_member(client):
+    fam = client.post("/v1/demo/seed").json()["id"]
+    owner = _signup(client, "Priya", "priya@example.com", claim_family_id=fam)
+    invite = client.post(f"/v1/families/{fam}/invites", json={"role": "admin"}, headers=auth_headers(owner["token"]))
+    assert invite.status_code == 201
+    assert client.get(f"/v1/families/{fam}/users").status_code == 401
+    stranger = _signup(client, "Ravi", "ravi@example.com")
+    assert client.get(f"/v1/families/{fam}/users", headers=auth_headers(stranger["token"])).status_code == 403
+    mine = client.get(f"/v1/families/{fam}/users", headers=auth_headers(owner["token"]))
+    assert mine.status_code == 200 and mine.json()["invites"][0]["code"] == invite.json()["code"]
+
+
+def test_only_family_admins_can_invite_even_before_a_claim(client):
+    fam = client.post("/v1/demo/seed").json()["id"]
+    stranger = _signup(client, "Ravi", "ravi@example.com")
+    r = client.post(f"/v1/families/{fam}/invites", json={"role": "admin"}, headers=auth_headers(stranger["token"]))
+    assert r.status_code == 403
+
+
+def test_signing_up_with_an_invite_joins_without_making_a_second_family(client):
+    fam = client.post("/v1/demo/seed").json()["id"]
+    owner = _signup(client, "Priya", "priya@example.com", claim_family_id=fam)
+    code = client.post(f"/v1/families/{fam}/invites", json={"role": "caregiver"}, headers=auth_headers(owner["token"])).json()["code"]
+    rahul = _signup(client, "Rahul", "rahul@example.com", invite_code=code)
+    assert [(f["family_id"], f["role"]) for f in rahul["user"]["families"]] == [(fam, "caregiver")]

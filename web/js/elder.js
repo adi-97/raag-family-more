@@ -108,6 +108,9 @@ async function ask(text) {
     } else if (res.joy) {
       pending.innerHTML = html`${res.reply}${res.link ? html`<a class="call-now joy-link" href="${res.link.url}" ${res.link.url.startsWith("/") ? "" : raw('target="_blank" rel="noopener"')}>▶ ${res.link.label}</a>` : ""}`.__html;
       speak(res.reply);
+    } else if (res.reply && !res.choices) {
+      pending.textContent = res.reply;
+      speak(res.reply);
     } else {
       pending.textContent = state.t.notSure;
       speak(state.t.notSure);
