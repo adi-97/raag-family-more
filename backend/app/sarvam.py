@@ -1,11 +1,13 @@
 import base64
 import os
+import re
 from collections import OrderedDict
 from pathlib import Path
 
 from app.model_log import record, watched
 from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
 from app.services.hearing import NullSpeaker, NullTranscriber, set_speaker, set_transcriber
+from app.services.kids_corner import NullRewriter, set_rewriter
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
 from app.services.translation import NullTranslator, set_translator
 
@@ -64,17 +66,20 @@ class SarvamTranscriber:
         self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
         self.model = model
 
-    def transcribe(self, audio: bytes, language: str) -> str | None:
+    def transcribe(self, audio: bytes, language: str, mode: str = "codemix") -> str | None:
         with watched(self.model, "transcribe", language=language, audio_bytes=len(audio)):
             response = self.client.speech_to_text.transcribe(
                 file=("speech.wav", audio, "audio/wav"),
                 model=self.model,
-                mode="codemix",
+                mode=mode,
                 language_code=language,
             )
         if not (response.transcript or "").strip():
             record(self.model, "transcribe", "empty", language=language, audio_bytes=len(audio))
         return response.transcript
+
+    def transcribe_native(self, audio: bytes, language: str) -> str | None:
+        return self.transcribe(audio, language, "transcribe")
 
 
 class SarvamSpeaker:
@@ -148,6 +153,32 @@ class SarvamTranslator:
         return translated
 
 
+class SarvamRewriter:
+    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def rewrite(self, text: str, language: str) -> str | None:
+        system = (
+            f"Rewrite a grandmother's memory as a short, warm card for a child, in the language with code {language}. "
+            "At most three short sentences, simple words, plain text only, keep every fact the same, add nothing new."
+        )
+        with watched(self.model, "kid_card", said=text, language=language):
+            response = self.client.chat.completions(
+                model=self.model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+                reasoning_effort="low",
+                max_tokens=700,
+            )
+        content = (response.choices[0].message.content or "").strip()
+        content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
+        if not content:
+            record(self.model, "kid_card", "empty", said=text, finish=response.choices[0].finish_reason)
+        return content or None
+
+
 def configure() -> bool:
     load_env()
     key = os.environ.get("SARVAM_API_KEY", "")
@@ -157,4 +188,5 @@ def configure() -> bool:
     set_speaker(SarvamSpeaker(key) if enabled else NullSpeaker())
     set_extractor(SarvamExtractor(key) if enabled else NullExtractor())
     set_translator(SarvamTranslator(key) if enabled else NullTranslator())
+    set_rewriter(SarvamRewriter(key) if enabled else NullRewriter())
     return enabled

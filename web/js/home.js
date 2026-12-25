@@ -1,6 +1,7 @@
-import { $, api, html, istDate, join, toast } from "./lib.js";
+import { $, AUTH_TOKEN_KEY, api, html, istDate, join, toast } from "./lib.js";
 import { helpButton, tour } from "./tour.js";
 import { HOME_TOUR } from "./tours.js";
+import { applyTheme, fillPicker } from "./themes.js";
 
 const FEATURES = [
   { icon: "✨", label: "Overview", href: "/family" },
@@ -71,6 +72,20 @@ function chooseRole(role) {
   tour("home", HOME_TOUR, { lang: "en-IN" });
 }
 
+async function showAccount() {
+  const user = localStorage.getItem(AUTH_TOKEN_KEY) ? (await api("/v1/auth/me").catch(() => null))?.user : null;
+  if (!user) localStorage.removeItem(AUTH_TOKEN_KEY);
+  $("#account").textContent = user ? `👤 ${user.name}` : "🔐 Sign in";
+  $("#signout").hidden = !user;
+}
+
+async function signOut() {
+  await api("/v1/auth/logout", { method: "POST" }).catch(() => null);
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  toast("Signed out.");
+  showAccount();
+}
+
 async function boot() {
   const dash = await current();
   const elder = dash?.members?.find((m) => m.role === "elder" && m.link_token);
@@ -84,6 +99,11 @@ async function boot() {
 }
 
 $("#start-demo").addEventListener("click", (ev) => startDemo(ev.currentTarget));
+$("#signout").addEventListener("click", signOut);
+applyTheme("family");
+fillPicker($("#theme"), "family", "en-IN");
+$("#theme").addEventListener("change", (ev) => applyTheme("family", ev.target.value));
+showAccount();
 $("#switch-role").addEventListener("click", () => showGate(true));
 $("#role-gate").addEventListener("click", (ev) => {
   const choice = ev.target.closest("[data-role]");

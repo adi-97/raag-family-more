@@ -47,7 +47,7 @@ a { color: var(--brand); }
 .field input, .field select, .field textarea { min-height: 46px; background: #ffffff; border-color: var(--line-strong); }
 .toast { background: var(--navy); color: #fff; font-size: 17px; padding: 14px 24px; }
 
-.page-logo { display: block; width: 150px; height: auto; margin: 0 auto; }
+.page-logo { display: block; width: 210px; height: auto; margin: 0 auto; }
 
 body.elder { font-size: 21px; }
 body.elder .elder-app { max-width: 560px; gap: 28px; padding: 14px 18px 40px; }

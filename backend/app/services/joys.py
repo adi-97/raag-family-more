@@ -15,9 +15,6 @@ SESSION_TTL = timedelta(minutes=10)
 CALL_LENGTH = 6
 SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक"}
 SONG_STEMS = ("hear", "listen", "play", "kelk", "kelu", "podu", "suna", "suno", "baja", "கேட்க", "கேள", "போடு", "பாடு", "सुन", "बजा", "गा", "കേൾ", "ഇട", "പാട")
-ACTIVITIES = tuple(ASKS)
-
-
 def _has(text: str, words) -> bool:
     return any(w in text for w in words)
 

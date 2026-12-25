@@ -11,17 +11,9 @@ body.elder h1, body.elder h2, body.games-page h1, body.games-page h2, body.games
 
 body.family .card {
   border-radius: var(--r);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  background: var(--surface);
 }
 body.family .card h2 {
   font-family: var(--sans);
-  color: var(--ink);
-}
-body.family .stat {
-  background: var(--tint-blue);
-  border: 1px solid #dce5fb;
 }
 body.family .stat .v {
   color: var(--navy);
@@ -31,12 +23,7 @@ body.family .row {
   border: 1px solid var(--line);
 }
 body.family .row:hover {
-  background: #fff;
   border-color: #c8d5ef;
-}
-body.family .book {
-  background: var(--tint-amber);
-  border: 1px solid #f5dfb5;
 }
 body.family .facts div {
   background: var(--surface-2);
@@ -51,33 +38,32 @@ body.family .phone {
 
 .games-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px;
-  font-size: 15px; font-weight: 600; color: var(--brand); text-decoration: none;
+  font-size: 15px; font-weight: 600; text-decoration: none;
   background: var(--tint-blue); border: 1px solid #d4e0fb; border-radius: 999px;
 }
 .games-chip:hover, .games-chip:focus-visible { background: #e1ebff; outline: none; }
 .elder-top-bar { gap: 10px; }
 .elder-top-bar .games-chip { margin-left: auto; }
 
-.more-games { margin: 18px 0 6px; padding: 18px 20px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); }
+.more-games { margin: 18px 0 6px; border-radius: var(--r); }
 .more-games h2 { margin: 0; font-size: 20px; color: var(--ink); }
 .more-sub { margin: 2px 0 12px; color: var(--ink-3); font-size: 14.5px; }
 .more-list { display: grid; gap: 8px; }
-.more-game { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 14px; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; transition: border-color var(--fast), background var(--fast); }
-.more-game:hover, .more-game:focus-visible { border-color: #c5d3f2; background: var(--tint-blue); outline: none; }
+.more-game { display: flex; align-items: center; gap: 14px; padding: 10px 14px; text-decoration: none; color: var(--ink); transition: border-color var(--fast), background var(--fast); }
+.more-game:hover, .more-game:focus-visible { border-color: #c5d3f2; outline: none; }
 .more-ico { display: grid; place-items: center; flex: none; width: 42px; height: 42px; font-size: 22px; border-radius: 10px; background: var(--tint-amber); }
 .more-text { display: grid; flex: 1; min-width: 0; }
-.more-text strong { font-size: 16.5px; color: var(--ink); }
+.more-text strong { color: var(--ink); }
 .more-text small { font-size: 14px; color: var(--ink-3); }
 .more-away { font-size: 18px; color: var(--brand); }
 
 .vn-people { display: flex; flex-wrap: wrap; gap: 10px; }
-.vn-person { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 16px 6px 6px; font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer; }
-.vn-person:hover, .vn-person:focus-visible { background: var(--tint-blue); border-color: #c4d3f6; outline: none; }
-.vn-person img, .vn-initial { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.vn-person { display: inline-flex; align-items: center; gap: 10px; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+.vn-person:hover, .vn-person:focus-visible { outline: none; }
+.vn-person img, .vn-initial { border-radius: 50%; object-fit: cover; flex: none; }
 .vn-initial { display: grid; place-items: center; color: var(--brand); background: var(--tint-blue); font-size: 18px; font-weight: 700; }
 .vn-live { display: flex; align-items: center; gap: 12px; font-size: 18px; margin-bottom: 12px; }
 .vn-dot { width: 12px; height: 12px; border-radius: 50%; background: #dc2626; animation: vn-pulse 1s infinite alternate; }
 .vn-time { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
 .vn-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.vn-actions .btn { min-height: 52px; font-size: 17px; }
 @keyframes vn-pulse { to { opacity: .35; } }

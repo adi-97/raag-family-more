@@ -261,3 +261,10 @@ def test_facts_must_quote_her_words(env):
     assert ("mood", "not_in_her_words") in reasons
     assert ("medicine_taken", "not_in_her_words") in reasons
     assert not any(kind == "story" and reason == "not_in_her_words" for kind, reason in reasons)
+
+
+def test_a_question_is_never_saved_as_her_story(env):
+    client, _, _, _, token = env
+    intake.set_extractor(FakeExtractor(intake.ExtractionResult([intake.Proposal("story", {"kind": "memory", "text": "If it rains today", "her_words": "மழை வருமா"})], set())))
+    res = client.post(f"/v1/link/{token}/intake", json={"text": "இன்னைக்கு மழை வருமா?"})
+    assert {(d["kind"], d["reason"]) for d in res.json()["decisions"]} == {("story", "a_question")}

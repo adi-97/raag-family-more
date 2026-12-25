@@ -37,6 +37,7 @@ Built for the **Sarvam AI Hackathon ("Call Family More" track)**.
 | **House Bills & Expenses** | Electricity, water, gas, internet, and insurance due dates with payment app handoffs (Paytm, PhonePe, provider portals) and automatic monthly expense tracking—including cash expenses mentioned on evening calls. |
 | **Needs & Orders** | Requests from a parent (such as groceries or dosa batter) turned into cash-on-delivery phone orders to trusted local shops, with automatic budget limits and family approval guardrails. |
 | **Family, Postcards & Stories** | Family member profiles, voice postcards from grandchildren, and recorded stories preserved in the elder's own words. |
+| **For kids** (`/family/kids`) | A Kids corner for ages 6–17 inside the family app, with a simple mode and a teen mode, and a listen-only mode for little ones. Kids write or speak to Paati, get her stories as short kid cards, swap riddles, tick off daily tasks for stars and streaks, and learn a Tamil, Hindi or Malayalam word a day by saying it aloud. Kids never place calls: "I want to call Paati" just asks a parent. It needs a parent's consent and stores no audio. |
 
 ### How it differs from a reminder app
 
@@ -82,7 +83,7 @@ Every product below is called live by the running app. Nothing on this list is p
 | Sarvam product | Model | Where Raag uses it |
 |---|---|---|
 | **Saaras v4** (speech-to-text) | `saaras:v4`, `codemix` mode | Hears Amma on her page and in the Android app (after "Hey Raag"), in Tamil, Hindi, Malayalam or English, including mixed Tanglish and Hinglish |
-| **Sarvam-105B** (tool calling) | `sarvam-105b` | Raag's own agent: understands what she means and picks exactly one tool (reply, call a family member, pass a message, start a riddle, memory, recipe, song, news or game, or continue the current one) |
+| **Sarvam-105B** (tool calling) | `sarvam-105b` | **Sneham**, Raag's assistant on every screen: in Amma's chat it understands what she means and picks exactly one tool (reply, call a family member, pass a message, start a riddle, memory, recipe, song, news or game, or continue the current one); for the family it saves updates, answers how-to questions and opens screens |
 | **Sarvam-105B** (structured extraction) | `sarvam-105b` | Turns what she says into care records (BP and sugar readings, mood, medicines taken, expenses, needs, stories). Every item must quote her exact words, or code drops it |
 | **Sarvam Translate** | `sarvam-translate:v1` | Translates her memories, recipes and messages for family members who read another language, and their postcards back for her |
 | **Bulbul v4** (text-to-speech) | `bulbul:v4-flash`, voice `chaitra` | Speaks every reply, postcard, riddle and news item aloud in her language, in one warm voice across all languages |

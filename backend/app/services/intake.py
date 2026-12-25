@@ -306,7 +306,7 @@ def extractor_prompt(elder: Member, medicines: list[Medicine], language: str, by
         "needs (items she ran out of, needs, or wants bought, with text and category), "
         "medicine_taken (medicine names taken), "
         "concerns (non-emergency symptoms), "
-        "stories (kind story/memory/recipe, text, question). "
+        "stories (kind story/memory/recipe, text, question): only when she actually tells a story, memory or recipe, never for a question she asks. "
         "Every item must carry her_words: the exact words she said that show it. Record only what she actually said; never guess. "
         "If she asks not to tell the family, include affected categories in hold_back. "
         "For greetings, chitchat, or call/game requests, pass empty arrays."
@@ -830,6 +830,9 @@ def orchestrate(
     decisions = [] if by else _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
     said = set(NUMBER_RE.findall(masked))
     for proposal in extraction.proposals:
+        if proposal.kind == "story" and masked.rstrip().endswith("?"):
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "a_question", now))
+            continue
         if by is not None and proposal.kind in ONLY_SHE_CONFIRMS:
             decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "only_she_confirms", now))
             continue

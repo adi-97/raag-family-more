@@ -1,8 +1,5 @@
 body.elder {
-  background: var(--bg);
-  font-size: 20px;
   line-height: 1.55;
-  color: var(--ink);
 }
 
 .sr-only {
@@ -34,7 +31,6 @@ body.elder {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);

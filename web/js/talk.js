@@ -36,10 +36,11 @@ function deviceSpeak(text, lang) {
   });
 }
 
-async function clip(text, lang) {
-  const key = `${lang}|${text}`;
+async function clip(text, lang, endpoint) {
+  const target = endpoint ?? `/v1/link/${token}/speak`;
+  const key = `${target}|${lang}|${text}`;
   if (clips.has(key)) return clips.get(key);
-  const res = await fetch(`/v1/link/${token}/speak`, {
+  const res = await fetch(target, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, language: lang }),
@@ -55,11 +56,11 @@ async function clip(text, lang) {
   return url;
 }
 
-export async function speak(text, lang) {
+export async function speak(text, lang, endpoint) {
   stopSpeaking();
   const mine = turn;
   if (!text) return;
-  const url = token ? await clip(text, lang).catch(() => null) : null;
+  const url = token || endpoint ? await clip(text, lang, endpoint).catch(() => null) : null;
   if (mine !== turn) return;
   if (!url) return deviceSpeak(text, lang);
   const audio = new Audio(url);

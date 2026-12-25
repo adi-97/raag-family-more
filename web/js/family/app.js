@@ -14,9 +14,13 @@ import orders from "./orders.js";
 import people from "./people.js";
 import applinks from "./applinks.js";
 import users from "./users.js";
+import kids from "./kids.js";
+import { mountAssist } from "./assist.js";
+import { applyTheme, fillPicker } from "../themes.js";
 
-const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users];
+const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users, kids];
 const POLL_MS = 3000;
+const ENTER_MS = 1400;
 const TAB_ICONS = {
   activity: "💬",
   home: "🏡",
@@ -30,6 +34,7 @@ const TAB_ICONS = {
   family: "👪",
   applinks: "🔗",
   users: "🔐",
+  kids: "🧒",
 };
 const TAB_DESC = {
   today: "Wellbeing status, unhandled alerts, approvals & upcoming calendar",
@@ -47,7 +52,7 @@ const PILLARS = [
   { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders] },
   { id: "health", key: "groupHealth", tabs: [medical] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
-  { id: "family", key: "family", tabs: [people, users] },
+  { id: "family", key: "family", tabs: [people, kids, users] },
 ];
 const LANG_KEY = "familyLang";
 const CLOCK_OPEN_KEY = "demoClockOpen";
@@ -99,12 +104,17 @@ const ctx = {
 };
 ctx.t = familyStrings(ctx.lang);
 window.__raagCtx = ctx;
+applyTheme("family");
+fillPicker($("#theme"), "family", ctx.lang);
+$("#theme").addEventListener("change", (ev) => applyTheme("family", ev.target.value));
+const syncAssist = mountAssist(ctx, (id) => navigateTo(TABS.find((t) => t.id === id)));
 
 if (location.hash) {
   history.replaceState(null, "", routeUrl(ctx.tab));
 }
 
 const painted = new Map();
+let settleTimer = 0;
 
 function paint(el, markup) {
   if (!el) return;
@@ -190,12 +200,15 @@ function renderPage(force = false, enter = false) {
     : ctx.tab.load && !(ctx.tab.id in ctx.extra)
       ? html`<div class="grid"><div class="card skeleton" style="height:140px"></div><div class="card skeleton" style="height:220px"></div></div>`
       : ctx.tab.render(ctx);
-  if (enter) {
+  if (enter || !painted.has(page)) {
     page.classList.remove("enter");
     void page.offsetWidth;
     page.classList.add("enter");
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => page.classList.remove("enter"), ENTER_MS);
   }
   paint(page, markup);
+  syncAssist();
 }
 
 function syncClockDrawer() {
@@ -224,6 +237,7 @@ function renderHeader() {
   if (accBtn) {
     accBtn.textContent = ctx.authUser ? `👤 ${ctx.authUser.name}` : "🔐 Sign in";
   }
+  $("#signout").hidden = !ctx.authUser;
   const d = ctx.data;
   const seedBtn = $("#seed");
   if (!d) {
@@ -391,6 +405,7 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button, a[data-action]");
   if (!b) return;
   if (b.dataset.action === "seed-now") return seedDemo(b);
+  if (b.id === "signout") return users.actions["auth-logout"](ctx, b.dataset, b);
   if (b.dataset.jump) return run(() => jumpTo(b.dataset.jump), null, b);
   if (b.dataset.add) return run(() => moveClock(new Date(new Date(ctx.nowIst).getTime() + Number(b.dataset.add) * 60000)), null, b);
   const action = b.dataset.action && ctx.tab.actions?.[b.dataset.action];
@@ -418,6 +433,7 @@ document.addEventListener("submit", (ev) => {
 
 $("#lang").addEventListener("change", (ev) => {
   ctx.lang = ev.target.value;
+  fillPicker($("#theme"), "family", ctx.lang);
   ctx.t = familyStrings(ctx.lang);
 window.__raagCtx = ctx;
   localStorage.setItem(LANG_KEY, ctx.lang);

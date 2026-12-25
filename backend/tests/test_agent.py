@@ -166,3 +166,26 @@ def test_the_agent_sees_the_conversation_so_far(home):
     first, second = planner.seen[0][0], planner.seen[1][0]
     assert "conversation with her so far" not in first
     assert "என் மகள் பத்தி யோசிக்கிறேன்" in second and "உங்க மகள் பிரியா நலமா?" in second
+
+
+def test_she_is_never_put_through_to_someone_she_did_not_name(home):
+    say, _ = home
+    planner = SequencePlanner(
+        ToolCall("call_family", {"member_id": 1, "her_words": "Arjun கிட்ட பேசணும்"}),
+        ToolCall("reply", {"text": "Arjun-க்கு போன் இல்லை அம்மா. Priya-வை கூப்பிடட்டுமா?"}),
+    )
+    agent.set_planner(planner)
+    r = say("Arjun கிட்ட பேசணும்")
+    assert "action" not in r and "Priya" in r["reply"]
+
+
+def test_a_call_needs_her_to_ask_for_one(home):
+    say, _ = home
+    agent.set_planner(SequencePlanner(
+        ToolCall("call_family", {"member_id": 1, "her_words": "இன்னைக்கு மழை வருமா?"}),
+        ToolCall("reply", {"text": "மழை பற்றி எனக்குத் தெரியாது அம்மா."}),
+    ))
+    r = say("இன்னைக்கு மழை வருமா?")
+    assert "action" not in r and r["reply"].startswith("மழை")
+    agent.set_planner(SequencePlanner(ToolCall("call_family", {"member_id": 1, "her_words": "சரி, கூப்பிடு"})))
+    assert "action" in say("சரி, கூப்பிடு")

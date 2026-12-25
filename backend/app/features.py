@@ -15,6 +15,7 @@ FEATURE_MODULES = [
     "app.services.agent",
     "app.services.app_links",
     "app.services.kids",
+    "app.services.kids_corner",
     "app.services.medical",
     "app.services.bills",
 ]
@@ -35,6 +36,7 @@ ROUTER_MODULES = [
     "app.api.users",
     "app.api.intake",
     "app.api.activity",
+    "app.api.kids",
 ]
 
 _loaded: list = []

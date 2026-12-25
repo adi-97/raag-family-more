@@ -4,6 +4,7 @@ from app.models.intake import CaptureDecision, CaptureVerdict
 from app.models.app_links import AppLink
 from app.models.favourites import Favourite
 from app.models.joys import JoyLog, JoySession
+from app.models.kids import KidCard, KidStar
 from app.models.photos import MemberPhoto
 from app.models.voice import VoiceClip
 from app.models.closeness import ChatTurn, Conversation, Postcard, Story, TranslationStatus
@@ -45,6 +46,8 @@ __all__ = [
     "AppLink",
     "VoiceClip",
     "JoyLog",
+    "KidCard",
+    "KidStar",
     "JoySession",
     "MemberPhoto",
     "Bill", "BillCategory", "BillFrequency",

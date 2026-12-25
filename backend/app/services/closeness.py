@@ -49,8 +49,8 @@ HISTORY_KEEP = timedelta(days=1)
 
 CALL_WORDS = {
     Language.ENGLISH: ("call", "phone", "ring", "talk", "speak"),
-    Language.HINDI: ("baat", "phone", "call", "bulao", "फोन", "बात", "कॉल"),
-    Language.TAMIL: ("koopidu", "pesanum", "pesu", "phone", "call", "போன்", "அழை", "பேச"),
+    Language.HINDI: ("baat", "phone", "call", "bulao", "फोन", "फ़ोन", "बात", "कॉल", "बुला"),
+    Language.TAMIL: ("koopidu", "kooptu", "pesanum", "pesu", "phone", "call", "போன்", "அழை", "பேச", "கூப்பிட", "கூப்டு", "கால்"),
     Language.MALAYALAM: ("vilikk", "samsaric", "phone", "call", "വിളി", "ഫോൺ", "സംസാര"),
     Language.BENGALI: ("kotha", "phone", "call", "ফোন", "কথা", "কল"),
     Language.GUJARATI: ("vaat", "phone", "call", "ફોન", "વાત", "કોલ"),

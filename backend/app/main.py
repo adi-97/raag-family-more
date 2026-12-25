@@ -25,6 +25,10 @@ class RevalidatedStatic(StaticFiles):
         return response
 
 
+def _page(name: str) -> FileResponse:
+    return FileResponse(WEB_DIR / name, headers={"Cache-Control": "no-cache"})
+
+
 def _mount_web(app: FastAPI) -> None:
     if not WEB_DIR.exists():
         return
@@ -32,24 +36,24 @@ def _mount_web(app: FastAPI) -> None:
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(WEB_DIR / "index.html")
+        return _page("index.html")
 
     @app.get("/elder", include_in_schema=False)
     def elder_page():
-        return FileResponse(WEB_DIR / "elder.html")
+        return _page("elder.html")
 
     @app.get("/link/{token}", include_in_schema=False)
     def link_page(token: str):
-        return FileResponse(WEB_DIR / "elder.html")
+        return _page("elder.html")
 
     @app.get("/games", include_in_schema=False)
     def games_page():
-        return FileResponse(WEB_DIR / "games.html")
+        return _page("games.html")
 
     @app.get("/family", include_in_schema=False)
     @app.get("/family/{section}", include_in_schema=False)
     def family_app(section: str | None = None):
-        return FileResponse(WEB_DIR / "family.html")
+        return _page("family.html")
 
 
 def create_app(database_url: str | None = None, run_worker: bool | None = None) -> FastAPI:

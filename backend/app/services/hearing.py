@@ -41,10 +41,6 @@ def set_transcriber(transcriber: Transcriber) -> None:
     _transcriber = transcriber
 
 
-def get_speaker() -> Speaker:
-    return _speaker
-
-
 def set_speaker(speaker: Speaker) -> None:
     global _speaker
     _speaker = speaker

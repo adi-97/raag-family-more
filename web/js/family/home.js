@@ -193,9 +193,9 @@ function renderCard(item) {
     </div>`;
 
   if (item.href) {
-    return html`<a class="hub-card elder-tile" href="${item.href}">${inner}</a>`;
+    return html`<a class="hub-card door elder-tile" href="${item.href}">${inner}</a>`;
   }
-  return html`<a class="hub-card ${item.urgent ? "attention" : ""}" href="/family/${item.tab}" data-tab="${item.tab}">${inner}</a>`;
+  return html`<a class="hub-card door ${item.urgent ? "attention" : ""}" href="/family/${item.tab}" data-tab="${item.tab}">${inner}</a>`;
 }
 
 export default {
@@ -213,7 +213,9 @@ export default {
   render(ctx) {
     const groups = sectionStats(ctx);
     return html`
-      <div class="hub">
+      <div class="hub castle">
+        <div class="castle-gate" aria-hidden="true"><span class="leaf left"></span><span class="leaf right"></span></div>
+        <div class="castle-towers" aria-hidden="true"><span class="tower left"></span><span class="tower right"></span></div>
         ${elderBanner(ctx)}
         ${join(
           groups.map(
