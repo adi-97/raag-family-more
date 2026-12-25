@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.services import hearing
-from app.services.hearing import NullTranscriber
+from app.services.hearing import NullSpeaker, NullTranscriber
 
 
 def wav(seconds: float) -> bytes:
@@ -25,12 +25,24 @@ class FakeTranscriber:
         return self.text
 
 
+class FakeSpeaker:
+    def __init__(self, error=False):
+        self.error, self.seen = error, []
+
+    def speak(self, text, language):
+        self.seen.append((text, language))
+        if self.error:
+            raise TimeoutError
+        return wav(1)
+
+
 @pytest.fixture
 def client(tmp_path):
     app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
     with TestClient(app) as c:
         yield c
     hearing.set_transcriber(NullTranscriber())
+    hearing.set_speaker(NullSpeaker())
 
 
 @pytest.fixture
@@ -71,3 +83,29 @@ def test_hear_reports_silence_and_provider_errors(client, token):
     hearing.set_transcriber(FakeTranscriber(error=True))
     r = hear(client, token, wav(1))
     assert r.status_code == 503 and r.json()["detail"] == "provider_unavailable"
+
+
+def speak(client, token, text, language=None):
+    return client.post(f"/v1/link/{token}/speak", json={"text": text, "language": language})
+
+
+def test_speak_reads_aloud_in_her_language_and_reuses_repeated_lines(client, token):
+    fake = FakeSpeaker()
+    hearing.set_speaker(fake)
+    r = speak(client, token, " வணக்கம் அம்மா ")
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav" and r.content == wav(1)
+    speak(client, token, "வணக்கம் அம்மா")
+    speak(client, token, "Namaste", "hi-IN")
+    assert fake.seen == [("வணக்கம் அம்மா", "ta-IN"), ("Namaste", "hi-IN")]
+
+
+def test_speak_refuses_bad_input_and_reports_provider_errors(client, token):
+    hearing.set_speaker(FakeSpeaker())
+    assert speak(client, token, "   ").status_code == 422
+    assert speak(client, token, "x" * 501).status_code == 422
+    assert speak(client, token, "hi", "xx-IN").status_code == 422
+    assert speak(client, "nope", "hi").status_code == 404
+    hearing.set_speaker(FakeSpeaker(error=True))
+    assert speak(client, token, "hi").json()["detail"] == "provider_unavailable"
+    hearing.set_speaker(NullSpeaker())
+    assert speak(client, token, "hi").status_code == 503

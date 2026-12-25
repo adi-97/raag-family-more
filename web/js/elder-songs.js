@@ -1,4 +1,5 @@
 import { $, api, html, join } from "./lib.js";
+import { stopSpeaking } from "./talk.js";
 
 const WORDS = {
   "en-IN": { title: "Your favourites", playing: "Now playing", stop: "Stop", kinds: { song: "Song", bhajan: "Bhajan", story: "Story", series: "Series", radio: "Radio", other: "Other" } },
@@ -42,7 +43,7 @@ function paint() {
 
 function play(item) {
   api(`/v1/link/${state.token}/favourites/${item.id}/played`, { method: "POST" }).catch(() => {});
-  window.speechSynthesis?.cancel();
+  stopSpeaking();
   if (!item.video_id) {
     window.open(item.url, "_blank", "noopener");
     return;

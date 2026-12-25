@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -159,8 +158,7 @@ class MainActivity : Activity() {
 
     private fun answerWake() {
         if (web == null || listening) return
-        val language = Prefs.language(this)
-        say(PROMPTS[language] ?: PROMPTS.getValue("en-IN"), language) { listen(language) }
+        script("window.raagWake && window.raagWake()")
     }
 
     private fun listen(language: String) {
@@ -177,30 +175,16 @@ class MainActivity : Activity() {
                 script("document.querySelector('#mic')?.classList.remove('on')")
                 WakeService.send(this, WakeService.ACTION_RESUME)
                 if (text != null) script("window.raagHeard && window.raagHeard(${JSONObject.quote(text)})")
-                else say(NOT_HEARD[language] ?: NOT_HEARD.getValue("en-IN"), language) {}
+                else script("window.raagNotHeard && window.raagNotHeard()")
             }
         }
     }
 
-    private fun say(text: String, language: String, then: () -> Unit) {
+    private fun say(text: String, language: String) {
         val engine = tts
-        if (engine == null || !ttsReady) {
-            then()
-            return
-        }
+        if (engine == null || !ttsReady) return
         engine.language = Locale.forLanguageTag(language)
-        val id = "raag-${System.nanoTime()}"
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) {
-                if (utteranceId == id) runOnUiThread(then)
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                if (utteranceId == id) runOnUiThread(then)
-            }
-        })
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "raag-${System.nanoTime()}")
     }
 
     private fun script(code: String) {
@@ -228,7 +212,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun speak(text: String, language: String) {
-            runOnUiThread { say(text, language) {} }
+            runOnUiThread { say(text, language) }
         }
 
         @JavascriptInterface
@@ -262,7 +246,5 @@ class MainActivity : Activity() {
         const val ACTION_WAKE = "app.raag.WAKE"
         private const val PERMISSIONS = 7
         private const val WAKE_DELAY_MS = 1_500L
-        private val PROMPTS = mapOf("ta-IN" to "சொல்லுங்கள்", "en-IN" to "Yes, tell me", "hi-IN" to "जी, बोलिए", "ml-IN" to "പറയൂ")
-        private val NOT_HEARD = mapOf("ta-IN" to "கேட்கவில்லை, மீண்டும் சொல்லுங்கள்", "en-IN" to "I didn't hear that. Please say it again", "hi-IN" to "सुनाई नहीं दिया, फिर से कहिए", "ml-IN" to "കേട്ടില്ല, ഒന്നുകൂടി പറയൂ")
     }
 }
