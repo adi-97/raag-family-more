@@ -212,5 +212,11 @@ def test_parse_extraction_handles_valid_and_malformed_json():
     assert parsed.hold_back == {"expense"}
     assert len(parsed.proposals) == 1
     assert parsed.proposals[0].kind == "expense"
+    typed = intake.parse_extraction(
+        "record_care_data",
+        '{"readings":[{"kind":"bp","systolic":136,"diastolic":84}],"expenses":[{"amount_paise":18000,"category":"groceries"}],"needs":[{"text":"coffee powder"}]}',
+    )
+    assert typed is not None
+    assert [p.kind for p in typed.proposals] == ["reading", "expense", "need"]
     assert intake.parse_extraction("other_tool", "{}") is None
     assert intake.parse_extraction("record_care_data", "not json") is None
