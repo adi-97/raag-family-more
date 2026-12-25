@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Raag" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#1B3366</item>
+        <item name="android:colorAccent">#F0AB2A</item>
+        <item name="android:statusBarColor">#1B3366</item>
+        <item name="android:windowBackground">#F6F2E7</item>
+    </style>
+</resources>

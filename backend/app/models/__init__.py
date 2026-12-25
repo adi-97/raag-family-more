@@ -1,6 +1,7 @@
 from app.models.bills import Bill, BillCategory, BillFrequency
 from app.models.care import ElderPrefs, Expense, Mood, Need, NeedStatus, Reading
 from app.models.app_links import AppLink
+from app.models.favourites import Favourite
 from app.models.joys import JoyLog, JoySession
 from app.models.photos import MemberPhoto
 from app.models.voice import VoiceClip
@@ -34,8 +35,11 @@ from app.models.core import (
 )
 from app.models.medical import MedicalProfile, MedicalRecord, RecordKind
 from app.models.orders import Approval, ApprovalStatus, Order, OrderState, Shop
+from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
 
 __all__ = [
+    "Favourite",
+    "AccountRole", "FamilyInvite", "FamilyMembership", "UserAccount", "UserSession",
     "AppLink",
     "VoiceClip",
     "JoyLog",

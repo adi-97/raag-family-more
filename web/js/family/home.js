@@ -166,6 +166,15 @@ function sectionStats(ctx) {
           badge: 0,
         },
         {
+          tab: "users",
+          icon: "🔐",
+          title: "Users & access",
+          desc: "Manage caregiver accounts, invite family members with roles (Admin, Caregiver, Viewer), and review active sessions.",
+          stat: ctx.authUser ? `Signed in as ${ctx.authUser.name}` : "Sign in or claim family",
+          sub: "Invites, roles & companion link rotation",
+          badge: 0,
+        },
+        {
           href: elder?.link_token ? `/link/${elder.link_token}` : "/elder",
           icon: "👵",
           title: `${elder ? elder.form_of_address || elder.name : "Elder"} · Companion Screen`,

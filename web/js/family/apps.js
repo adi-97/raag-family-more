@@ -2,7 +2,7 @@ export const CUSTOM = "custom";
 
 const view = (ctx) => ctx.data?.apps ?? { catalog: [], purposes: [] };
 export const catalog = (ctx) => view(ctx).catalog;
-export const appsFor = (ctx, purpose) => view(ctx).purposes.find((p) => p.key === purpose)?.apps ?? [];
+const appsFor = (ctx, purpose) => view(ctx).purposes.find((p) => p.key === purpose)?.apps ?? [];
 
 function choose(ctx, key, purpose, fallback) {
   const picked = key && catalog(ctx).find((a) => a.key === key);

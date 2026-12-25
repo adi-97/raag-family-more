@@ -4,7 +4,7 @@ const DONE = { "en-IN": "Done", "ta-IN": "முடிந்தது", "hi-IN":
 const NEXT = { "en-IN": "Next", "ta-IN": "அடுத்து", "hi-IN": "आगे", "ml-IN": "അടുത്തത്" };
 const BACK = { "en-IN": "Back", "ta-IN": "பின்", "hi-IN": "पीछे", "ml-IN": "പിന്നോട്ട്" };
 const SKIP = { "en-IN": "Skip", "ta-IN": "தவிர்", "hi-IN": "छोड़ें", "ml-IN": "ഒഴിവാക്കുക" };
-export const HELP = { "en-IN": "How to use", "ta-IN": "எப்படி பயன்படுத்துவது", "hi-IN": "कैसे इस्तेमाल करें", "ml-IN": "എങ്ങനെ ഉപയോഗിക്കാം" };
+const HELP = { "en-IN": "How to use", "ta-IN": "எப்படி பயன்படுத்துவது", "hi-IN": "कैसे इस्तेमाल करें", "ml-IN": "എങ്ങനെ ഉപയോഗിക്കാം" };
 
 const pick = (map, lang) => map[lang] ?? map["en-IN"];
 const seenKey = (key) => `raagTour:${key}`;
@@ -28,7 +28,7 @@ function el(tag, cls, text) {
   return node;
 }
 
-export function seen(key) {
+function seen(key) {
   return localStorage.getItem(seenKey(key)) === "1";
 }
 
@@ -112,6 +112,7 @@ export function tour(key, steps, { lang = storedLanguage("elderLang"), force = f
 }
 
 export function helpButton(lang, onClick) {
+  ensureStyles();
   const button = el("button", "tour-help");
   button.type = "button";
   button.innerHTML = '<span aria-hidden="true">?</span>';

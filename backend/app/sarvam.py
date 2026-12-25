@@ -2,9 +2,11 @@ import os
 from pathlib import Path
 
 from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
+from app.services.hearing import NullTranscriber, set_transcriber
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 PLANNER_MODEL = "sarvam-105b"
+STT_MODEL = "saaras:v4"
 TIMEOUT_SECONDS = 8.0
 
 
@@ -37,9 +39,27 @@ class SarvamPlanner:
         return parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
 
 
+class SarvamTranscriber:
+    def __init__(self, api_key: str, model: str = STT_MODEL, timeout: float = TIMEOUT_SECONDS * 2):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def transcribe(self, audio: bytes, language: str) -> str | None:
+        response = self.client.speech_to_text.transcribe(
+            file=("speech.wav", audio, "audio/wav"),
+            model=self.model,
+            mode="codemix",
+            language_code=language,
+        )
+        return response.transcript
+
+
 def configure() -> bool:
     load_env()
     key = os.environ.get("SARVAM_API_KEY", "")
     enabled = bool(key) and os.environ.get("SARVAM_AGENT", "1") == "1"
     set_planner(SarvamPlanner(key) if enabled else NullPlanner())
+    set_transcriber(SarvamTranscriber(key) if enabled else NullTranscriber())
     return enabled

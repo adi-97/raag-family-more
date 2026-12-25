@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1b3366">
+  <meta name="theme-color" content="#ece6d8">
   <title>Raag · Family</title>
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/family.css">
   <link rel="stylesheet" href="/static/css/hub.css">
   <link rel="stylesheet" href="/static/css/calendar.css">
   <link rel="stylesheet" href="/static/css/members.css">
+  <link rel="stylesheet" href="/static/css/users.css">
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/vintage.css">
+  <link rel="stylesheet" href="/static/css/calm.css">
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="modulepreload" href="/static/js/lib.js">
   <link rel="modulepreload" href="/static/js/languages.js">
@@ -38,6 +40,7 @@
           <span>🕒</span> <span id="clock-pill">--</span>
         </button>
         <select class="lang-select" id="lang" aria-label="Language"></select>
+        <a class="btn sm" id="account-btn" href="/family/users" data-tab="users">🔐 Sign in</a>
         <a class="btn sm" id="elder-home" href="/elder" hidden></a>
         <button class="btn primary sm" id="seed" data-t="startDemo">Start demo family</button>
       </div>

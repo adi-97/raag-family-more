@@ -12,6 +12,7 @@ const FEATURES = [
   { icon: "💰", label: "Expenses", href: "/family/expenses" },
   { icon: "🛒", label: "Orders", href: "/family/orders" },
   { icon: "👪", label: "Family", href: "/family/family" },
+  { icon: "🔐", label: "Users & access", href: "/family/users" },
   { icon: "🔗", label: "Apps", href: "/family/applinks" },
   { icon: "🎙️", label: "Voice messages", href: "/family/family" },
 ];

@@ -24,7 +24,7 @@ const COLORS = ["linear-gradient(135deg,#f3c95b,#c9891a)", "linear-gradient(135d
 const memberKey = (m) => `member:${m.id}`;
 const HOUSEHOLD = ["me", "adult", "elder", "child"];
 
-export function avatar(m, size = "") {
+function avatar(m, size = "") {
   const color = COLORS[m.id % COLORS.length];
   return m.photo_url
     ? html`<img class="avatar photo ${size}" src="${m.photo_url}" alt="${m.name}">`

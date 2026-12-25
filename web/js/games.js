@@ -4,6 +4,8 @@ import { gardenStrings, initGarden, mountGarden, renderGarden, steerGarden, stop
 
 const LANG_KEY = "elderLang";
 
+const elderToken = () => new URLSearchParams(location.search).get("t") || localStorage.getItem("elderToken");
+
 const UI = {
   "ta-IN": {
     back: "← அம்மா பக்கம்",
@@ -487,7 +489,7 @@ function logGameWin(kind) {
   const prev = JSON.parse(localStorage.getItem(key) || "{}");
   prev[kind] = (prev[kind] || 0) + 1;
   localStorage.setItem(key, JSON.stringify(prev));
-  const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("elderToken");
+  const token = elderToken();
   if (token) api(`/v1/link/${token}/games/won`, { method: "POST", body: { game: kind } }).catch(() => {});
 }
 
@@ -994,7 +996,7 @@ function renderChrome() {
   $("#tab-cross").textContent = t.cross;
   $("#tab-garden").textContent = gardenStrings(state.lang).tab;
 
-  const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("elderToken");
+  const token = elderToken();
   const elderUrl = token ? `/link/${token}` : "/elder";
   const fromFamily = new URLSearchParams(location.search).get("from") === "family";
   $("#back-link").href = fromFamily ? "/family" : elderUrl;
