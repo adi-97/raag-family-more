@@ -1,0 +1,442 @@
+import re
+from datetime import datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.alerts import create_alert
+from app.timeutil import ist_iso
+from app.calls.registry import register_script_hook, register_tool
+from app.calls.service import address_of, caregiver
+from app.languages import Language
+from app.models import (
+    AlertLevel,
+    Call,
+    Conversation,
+    Member,
+    MemberStatus,
+    Postcard,
+    Role,
+    Story,
+    TranslationStatus,
+)
+from app.notifications import notify
+from app.scheduler import register_periodic
+from app.services.dashboard import register_section
+from app.services.demo import DemoFamily, register_seeder
+from app.services.kids import announce_bedtime_story
+from app.services.translation import translate
+from app.timeutil import ist_date
+
+NUDGE_AFTER = timedelta(days=7)
+PARENT_ROLES = (Role.ME, Role.ADULT)
+CONVERSATION_KINDS = ("call", "video")
+STORY_KINDS = ("story", "bedtime", "memory", "recipe")
+STORY_WORDS = {"story": "a new story", "memory": "a memory", "recipe": "a recipe"}
+CHAT_HANDLERS: list = []
+CHAT_FALLBACKS: list = []
+RECENT_POSTCARDS = 5
+SNIPPET = 80
+UNCLEAR_REPLY = "Who would you like to call?"
+
+CALL_WORDS = {
+    Language.ENGLISH: ("call", "phone", "ring", "talk", "speak"),
+    Language.HINDI: ("baat", "phone", "call", "bulao", "फोन", "बात", "कॉल"),
+    Language.TAMIL: ("koopidu", "pesanum", "pesu", "phone", "call", "போன்", "அழை", "பேச"),
+    Language.MALAYALAM: ("vilikk", "samsaric", "phone", "call", "വിളി", "ഫോൺ", "സംസാര"),
+    Language.BENGALI: ("kotha", "phone", "call", "ফোন", "কথা", "কল"),
+    Language.GUJARATI: ("vaat", "phone", "call", "ફોન", "વાત", "કોલ"),
+    Language.KANNADA: ("maatad", "kare", "phone", "call", "ಫೋನ್", "ಕರೆ", "ಮಾತಾಡ", "ಕಾಲ್"),
+    Language.MARATHI: ("bolaych", "phone", "call", "फोन", "कॉल", "बोलाय"),
+    Language.ODIA: ("katha", "phone", "call", "ଫୋନ", "କଥା", "କଲ"),
+    Language.PUNJABI: ("gall", "phone", "call", "ਫੋਨ", "ਫ਼ੋਨ", "ਗੱਲ", "ਕਾਲ"),
+    Language.TELUGU: ("matlad", "phone", "call", "ఫోన్", "కాల్", "మాట్లాడ"),
+}
+RELATION_WORDS = {
+    Language.ENGLISH: ("daughter", "son"),
+    Language.HINDI: ("beta", "beti"),
+    Language.TAMIL: ("kanna", "ponnu", "paiyan", "magale", "magane"),
+    Language.MALAYALAM: ("mol", "molu", "monu", "mon"),
+    Language.BENGALI: ("chele", "meye"),
+    Language.GUJARATI: ("dikro", "dikri"),
+    Language.KANNADA: ("maga", "magalu"),
+    Language.MARATHI: ("mulga", "mulgi"),
+    Language.ODIA: ("pua", "jhia"),
+    Language.PUNJABI: ("puttar", "dhee"),
+    Language.TELUGU: ("abbai", "ammayi"),
+}
+
+
+class ClosenessError(ValueError):
+    pass
+
+
+def _elders(session: Session) -> list[Member]:
+    return list(session.scalars(select(Member).where(Member.role == Role.ELDER, Member.status == MemberStatus.ACTIVE)))
+
+
+def names_of(session: Session, family_id: int) -> dict[int, str]:
+    return {m.id: m.name for m in session.scalars(select(Member).where(Member.family_id == family_id))}
+
+
+def contacts_of(session: Session, elder: Member) -> list[Member]:
+    return list(
+        session.scalars(
+            select(Member)
+            .where(Member.family_id == elder.family_id, Member.role.in_(PARENT_ROLES), Member.phone.is_not(None))
+            .order_by(Member.id)
+        )
+    )
+
+
+def contact_out(member: Member) -> dict:
+    return {"id": member.id, "name": member.name, "relation": member.form_of_address}
+
+
+def log_conversation(session: Session, elder: Member, with_member: Member, kind: str, now: datetime) -> Conversation:
+    if elder.role != Role.ELDER:
+        raise ClosenessError("conversations are logged for an elder")
+    if with_member.family_id != elder.family_id or with_member.role not in PARENT_ROLES:
+        raise ClosenessError("a conversation is with an adult in the family")
+    if kind not in CONVERSATION_KINDS:
+        raise ClosenessError("kind is call or video")
+    conversation = Conversation(family_id=elder.family_id, elder_id=elder.id, with_member_id=with_member.id, kind=kind, at=now)
+    session.add(conversation)
+    session.flush()
+    return conversation
+
+
+def last_conversation(session: Session, elder_id: int) -> Conversation | None:
+    return session.scalar(select(Conversation).where(Conversation.elder_id == elder_id).order_by(Conversation.at.desc()).limit(1))
+
+
+def days_since(at: datetime, now: datetime) -> int:
+    return (ist_date(now) - ist_date(at)).days
+
+
+def _body(card: Postcard) -> str:
+    return card.translated_text or card.original_text
+
+
+def _snippet(text: str) -> str:
+    return text if len(text) <= SNIPPET else text[: SNIPPET - 1] + "…"
+
+
+def _latest_topic(session: Session, elder: Member) -> str | None:
+    story = session.scalar(
+        select(Story).where(Story.elder_id == elder.id, Story.question.is_not(None)).order_by(Story.created_at.desc()).limit(1)
+    )
+    card = session.scalar(select(Postcard).where(Postcard.from_member_id == elder.id).order_by(Postcard.created_at.desc()).limit(1))
+    candidates = [(story.created_at, f"Maybe ask: {story.question}")] if story else []
+    if card:
+        candidates.append((card.created_at, f"Her latest message: {_snippet(_body(card))}"))
+    return max(candidates)[1] if candidates else None
+
+
+def nudge_text(session: Session, elder: Member) -> str:
+    topic = _latest_topic(session, elder)
+    return " ".join(filter(None, [f"{address_of(elder)} would love to hear from you.", topic]))
+
+
+def _nudge_due(session: Session, elder: Member, now: datetime) -> bool:
+    last = last_conversation(session, elder.id)
+    return now - (last.at if last else elder.created_at) >= NUDGE_AFTER
+
+
+def weekly_nudge(session: Session, now: datetime) -> None:
+    year, week, _ = ist_date(now).isocalendar()
+    for elder in _elders(session):
+        if _nudge_due(session, elder, now):
+            create_alert(
+                session, elder.family_id, elder.id, AlertLevel.INFO, "call_nudge", nudge_text(session, elder), f"nudge:{elder.id}:{year}-W{week:02d}"
+            )
+
+
+def postcard_out(card: Postcard, names: dict[int, str]) -> dict:
+    return {
+        "id": card.id,
+        "from_member_id": card.from_member_id,
+        "from": names.get(card.from_member_id),
+        "to_member_id": card.to_member_id,
+        "to": names.get(card.to_member_id),
+        "text": _body(card),
+        "original_text": card.original_text,
+        "original_language": card.original_language,
+        "target_language": card.target_language,
+        "translation_status": card.translation_status,
+        "audio_seconds": card.audio_seconds,
+        "created_at_ist": ist_iso(card.created_at),
+        "delivered_at_ist": ist_iso(card.delivered_at),
+        "heard_at_ist": ist_iso(card.heard_at),
+    }
+
+
+def _elder_summary(session: Session, elder: Member, names: dict[int, str], now: datetime) -> dict:
+    last = last_conversation(session, elder.id)
+    cards = session.scalars(
+        select(Postcard)
+        .where((Postcard.to_member_id == elder.id) | (Postcard.from_member_id == elder.id))
+        .order_by(Postcard.created_at.desc(), Postcard.id.desc())
+        .limit(RECENT_POSTCARDS)
+    )
+    return {
+        "elder_id": elder.id,
+        "name": address_of(elder),
+        "last_real_conversation_days": days_since(last.at, now) if last else None,
+        "last_with": names.get(last.with_member_id) if last else None,
+        "postcards": [postcard_out(c, names) for c in cards],
+    }
+
+
+def closeness_section(session: Session, family_id: int, now: datetime) -> list[dict]:
+    names = names_of(session, family_id)
+    return [_elder_summary(session, e, names, now) for e in _elders(session) if e.family_id == family_id]
+
+
+def _check_postcard_parties(sender: Member, recipient: Member, recorded_by: Member | None) -> None:
+    if recipient.family_id != sender.family_id:
+        raise ClosenessError("members must be in the same family")
+    if recipient.role == Role.CHILD:
+        raise ClosenessError("children are never sent messages; send it to a parent")
+    if recipient.id == sender.id:
+        raise ClosenessError("a postcard goes to someone else")
+    if sender.role == Role.CHILD and (recorded_by is None or recorded_by.family_id != sender.family_id or recorded_by.role not in PARENT_ROLES):
+        raise ClosenessError("a child's message must be recorded by a parent")
+
+
+def send_postcard(
+    session: Session, sender: Member, recipient: Member, text: str, now: datetime, recorded_by: Member | None = None, call_id: int | None = None
+) -> Postcard:
+    _check_postcard_parties(sender, recipient, recorded_by)
+    translation = translate(text, sender.language, recipient.language)
+    card = Postcard(
+        family_id=sender.family_id,
+        from_member_id=sender.id,
+        to_member_id=recipient.id,
+        original_text=text,
+        original_language=sender.language,
+        target_language=recipient.language,
+        translated_text=translation.text,
+        translation_status=translation.status,
+        call_id=call_id,
+        created_at=now,
+    )
+    session.add(card)
+    session.flush()
+    if recipient.role != Role.ELDER:
+        card.delivered_at = now
+        notify(session, card.family_id, recipient.id, f"{address_of(sender)} sent you a message: {_body(card)}", now)
+    return card
+
+
+def postcards_for(session: Session, member_id: int) -> list[Postcard]:
+    return list(session.scalars(select(Postcard).where(Postcard.to_member_id == member_id).order_by(Postcard.created_at.desc(), Postcard.id.desc())))
+
+
+def mark_heard(card: Postcard, now: datetime) -> None:
+    card.heard_at = card.heard_at or now
+    card.delivered_at = card.delivered_at or now
+
+
+def announce_postcards(session: Session, call: Call, script: dict) -> None:
+    member = session.get(Member, call.member_id)
+    if member.role != Role.ELDER:
+        return
+    waiting = [c for c in postcards_for(session, member.id) if c.delivered_at is None]
+    if not waiting:
+        return
+    names = names_of(session, call.family_id)
+    script["postcards"] = [
+        {"id": c.id, "from": names[c.from_member_id], "text": f"You have a message from {names[c.from_member_id]}. {_body(c)}"}
+        for c in reversed(waiting)
+    ]
+    for card in waiting:
+        card.delivered_at = call.scheduled_for
+
+
+def _story_child(session: Session, elder: Member, kind: str, child_id: int | None) -> Member | None:
+    if kind not in STORY_KINDS:
+        raise ClosenessError("kind is story or bedtime")
+    child = session.get(Member, child_id) if child_id else None
+    if child is not None and (child.family_id != elder.family_id or child.role != Role.CHILD):
+        raise ClosenessError("a story is for a child in the family")
+    if kind == "bedtime" and child is None:
+        raise ClosenessError("a bedtime story needs a child")
+    return child
+
+
+def save_story(
+    session: Session, elder: Member, text: str, kind: str, now: datetime, child_id: int | None = None, question: str | None = None, call_id: int | None = None
+) -> Story:
+    child = _story_child(session, elder, kind, child_id)
+    owner = caregiver(session, elder.family_id)
+    translation = translate(text, elder.language, owner.language if owner else Language.ENGLISH)
+    story = Story(
+        family_id=elder.family_id,
+        elder_id=elder.id,
+        for_child_id=child.id if child else None,
+        kind=kind,
+        question=question,
+        text=text,
+        language=elder.language,
+        translated_text=translation.text,
+        translation_status=translation.status,
+        call_id=call_id,
+        created_at=now,
+    )
+    session.add(story)
+    session.flush()
+    if kind == "bedtime":
+        announce_bedtime_story(session, story, elder, child, now)
+    else:
+        create_alert(
+            session, elder.family_id, elder.id, AlertLevel.INFO, "story", f"{address_of(elder)} shared {STORY_WORDS.get(kind, 'a new story')}: {_snippet(story.translated_text or text)}", f"story:{story.id}"
+        )
+    return story
+
+
+def story_out(story: Story, names: dict[int, str]) -> dict:
+    return {
+        "id": story.id,
+        "elder": names.get(story.elder_id),
+        "kind": story.kind,
+        "for_child": names.get(story.for_child_id),
+        "question": story.question,
+        "text": story.text,
+        "language": story.language,
+        "translated_text": story.translated_text,
+        "translation_status": story.translation_status,
+        "created_at_ist": ist_iso(story.created_at),
+        "played_at_ist": ist_iso(story.played_at),
+    }
+
+
+def _text_arg(args: dict) -> str | None:
+    text = args.get("text")
+    return text.strip() if isinstance(text, str) and text.strip() else None
+
+
+def _tool_send_postcard(session: Session, call: Call, event, args: dict, now: datetime) -> None:
+    text, recipient = _text_arg(args), session.get(Member, args.get("to_member_id") or 0)
+    if text is None or recipient is None:
+        return
+    try:
+        send_postcard(session, session.get(Member, call.member_id), recipient, text, now, call_id=call.id)
+    except ClosenessError:
+        return
+
+
+def _tool_save_story(session: Session, call: Call, event, args: dict, now: datetime) -> None:
+    text = _text_arg(args)
+    if text is None:
+        return
+    try:
+        save_story(session, session.get(Member, call.member_id), text, args.get("kind", "story"), now, args.get("for_child_id"), args.get("question"), call.id)
+    except ClosenessError:
+        return
+
+
+def _tokens(text: str) -> list[str]:
+    return [t for t in re.split(r"[\s,.!?;:]+", text.lower()) if t]
+
+
+def _wants_call(tokens: list[str], language: str) -> bool:
+    stems = CALL_WORDS.get(language, ()) + CALL_WORDS[Language.ENGLISH]
+    return any(t.startswith(stem) for t in tokens for stem in stems)
+
+
+def wants_call(text: str, language: str) -> bool:
+    return _wants_call(_tokens(text), language)
+
+
+def register_chat_handler(handler) -> None:
+    if handler not in CHAT_HANDLERS:
+        CHAT_HANDLERS.append(handler)
+
+
+def register_chat_fallback(handler) -> None:
+    if handler not in CHAT_FALLBACKS:
+        CHAT_FALLBACKS.append(handler)
+
+
+def _mentions_relation(tokens: list[str]) -> bool:
+    return any(t in words for t in tokens for words in RELATION_WORDS.values())
+
+
+def _is_named(member: Member, text: str) -> bool:
+    keys = {member.name.split()[0].lower(), (member.form_of_address or "").lower()} - {""}
+    return any(len(key) >= 2 and key in text for key in keys)
+
+
+def candidates_for(contacts: list[Member], text: str, language: str) -> list[Member]:
+    tokens = _tokens(text)
+    named = [m for m in contacts if _is_named(m, text.lower())]
+    if named:
+        return named
+    return contacts if _wants_call(tokens, language) or _mentions_relation(tokens) else []
+
+
+def start_call(session: Session, elder: Member, member: Member, now: datetime) -> dict:
+    if member.role not in PARENT_ROLES or member.family_id != elder.family_id or not member.phone:
+        raise ClosenessError("that person cannot be called from here")
+    log_conversation(session, elder, member, "call", now)
+    return {"tel": f"tel:{member.phone}"}
+
+
+def _first(handlers, session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
+    return next((r for h in handlers if (r := h(session, elder, text, now, language)) is not None), None)
+
+
+def chat_reply(session: Session, elder: Member, text: str, now: datetime, language: str | None = None) -> dict:
+    language = language or elder.language
+    handled = _first(CHAT_HANDLERS, session, elder, text, now, language)
+    if handled is not None:
+        return handled
+    contacts = contacts_of(session, elder)
+    matches = candidates_for(contacts, text, language)
+    if len(matches) != 1 and (handled := _first(CHAT_FALLBACKS, session, elder, text, now, language)) is not None:
+        return handled
+    if len(matches) == 1:
+        member = matches[0]
+        return {"reply": f"Calling {member.name}…", "action": {"call": member.id, **start_call(session, elder, member, now)}}
+    return {"reply": UNCLEAR_REPLY, "choices": [contact_out(m) for m in (matches or contacts)]}
+
+
+def seed_demo(session: Session, demo: DemoFamily, now: datetime) -> None:
+    amma, priya, arjun, kavya = (demo.members[k] for k in ("amma", "priya", "arjun", "kavya"))
+    session.add(Conversation(family_id=demo.family.id, elder_id=amma.id, with_member_id=priya.id, kind="call", at=now - timedelta(days=5)))
+    session.add(
+        Postcard(
+            family_id=demo.family.id,
+            from_member_id=arjun.id,
+            to_member_id=amma.id,
+            original_text="Paati, I won the school quiz! Come and visit soon.",
+            original_language=arjun.language,
+            target_language=amma.language,
+            translated_text="അമ്മമ്മേ, ഞാൻ സ്കൂൾ ക്വിസിൽ ജയിച്ചു! വേഗം വരണേ.",
+            translation_status=TranslationStatus.DONE,
+            created_at=now,
+        )
+    )
+    session.add(
+        Story(
+            family_id=demo.family.id,
+            elder_id=amma.id,
+            for_child_id=kavya.id,
+            kind="bedtime",
+            text="ഒരിക്കൽ ഒരു കൊച്ചാനക്കുട്ടി ഉണ്ടായിരുന്നു.",
+            language=amma.language,
+            translated_text="Once upon a time there was a little baby elephant.",
+            translation_status=TranslationStatus.DONE,
+            created_at=now,
+        )
+    )
+
+
+def register() -> None:
+    register_tool("send_postcard", _tool_send_postcard)
+    register_tool("save_story", _tool_save_story)
+    register_script_hook(announce_postcards)
+    register_periodic(weekly_nudge)
+    register_section("closeness", closeness_section)
+    register_seeder(seed_demo)

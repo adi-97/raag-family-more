@@ -1,0 +1,13 @@
+{
+  "name": "Raag",
+  "short_name": "Raag",
+  "description": "Where care sounds like family.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f2e7",
+  "theme_color": "#1b3366",
+  "icons": [
+    { "src": "/static/img/raag-mark.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

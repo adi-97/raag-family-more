@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b3366">
+  <title>Raag · Where care sounds like family</title>
+  <link rel="icon" href="/static/img/favicon.png">
+  <link rel="apple-touch-icon" href="/static/img/raag-mark.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/vintage.css">
+  <link rel="stylesheet" href="/static/css/home.css">
+  <script type="module" src="/static/js/home.js"></script>
+</head>
+<body class="home">
+  <div class="home-bar">
+    <button class="btn sm ghost" id="switch-role" type="button">Switch user</button>
+    <a class="btn sm elder-corner" id="elder-link" href="/elder"><span aria-hidden="true">👵</span> Amma's screen</a>
+  </div>
+
+  <main class="home-shell">
+    <header class="home-logo">
+      <img src="/static/img/raag-logo.webp" alt="Raag" width="720" height="885">
+      <p class="tagline">Where care sounds like family.</p>
+      <div class="home-actions">
+        <button class="btn primary" id="start-demo" type="button">Start demo family</button>
+        <span class="family-pill" id="family-pill" hidden></span>
+      </div>
+    </header>
+
+    <div class="airmail" aria-hidden="true"></div>
+
+    <nav class="tiles" id="features" aria-label="Raag"></nav>
+  </main>
+
+  <div class="role-gate" id="role-gate" hidden role="dialog" aria-modal="true" aria-labelledby="role-title">
+    <div class="role-box">
+      <img src="/static/img/raag-mark.png" alt="" width="120" height="120">
+      <h1 id="role-title">Who is using this phone?</h1>
+      <button class="role-choice" type="button" data-role="admin"><span aria-hidden="true">🧑‍💼</span><span>Family admin</span></button>
+      <button class="role-choice" type="button" data-role="user"><span aria-hidden="true">👵</span><span>Amma · அம்மா</span></button>
+    </div>
+  </div>
+</body>
+</html>

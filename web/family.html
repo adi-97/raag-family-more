@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b3366">
+  <title>Raag · Family</title>
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/family.css">
+  <link rel="stylesheet" href="/static/css/hub.css">
+  <link rel="stylesheet" href="/static/css/calendar.css">
+  <link rel="stylesheet" href="/static/css/members.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/vintage.css">
+  <link rel="icon" href="/static/img/favicon.png">
+  <link rel="modulepreload" href="/static/js/lib.js">
+  <link rel="modulepreload" href="/static/js/languages.js">
+  <link rel="modulepreload" href="/static/js/family/i18n.js">
+  <link rel="modulepreload" href="/static/js/family/ui.js">
+  <link rel="modulepreload" href="/static/js/family/phone.js">
+  <link rel="modulepreload" href="/static/js/family/home.js">
+  <script type="module" src="/static/js/family/app.js"></script>
+  <script type="module" src="/static/js/family/onboard.js"></script>
+</head>
+<body class="family">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand-head">
+        <a class="brand-badge brand-logo" href="/" title="Raag home"><img src="/static/img/raag-mark.png" alt="Raag"></a>
+        <div>
+          <h1 id="app-heading"><a class="title-home" href="/family" data-nav="home" data-t="title">Raag · Family Hub</a></h1>
+          <small id="family-label" data-t="loading">Loading…</small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="btn sm" id="back-hub" type="button" data-tab="home" hidden>← Family Home</button>
+        <button class="btn sm clock-toggle" id="clock-toggle" type="button" aria-expanded="false">
+          <span>🕒</span> <span id="clock-pill">--</span>
+        </button>
+        <select class="lang-select" id="lang" aria-label="Language"></select>
+        <a class="btn sm" id="elder-home" href="/elder" hidden></a>
+        <button class="btn primary sm" id="seed" data-t="startDemo">Start demo family</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="clockbar" id="clockbar" aria-label="Demo clock" hidden>
+    <div class="clockbar-inner">
+      <span class="label" data-t="clock">Demo clock</span>
+      <span class="now" id="clock">--</span>
+      <button class="btn" data-jump="07:00">7 am</button>
+      <button class="btn" data-jump="09:00">9 am (Medicine)</button>
+      <button class="btn" data-jump="18:30">6:30 pm (Check-in)</button>
+      <button class="btn" data-jump="20:00">8 pm</button>
+      <button class="btn" data-jump="21:00">9 pm</button>
+      <button class="btn" data-add="10">+10 min</button>
+      <button class="btn" data-add="60">+1 h</button>
+      <button class="btn" data-add="1440">+1 day</button>
+      <button class="btn" id="real-time" data-t="realTime">Real time</button>
+    </div>
+  </div>
+
+  <div class="section-banner" id="subbar" hidden>
+    <div class="section-banner-inner" id="subnav"></div>
+  </div>
+
+  <main class="page" id="page">
+    <div class="grid"><div class="card skeleton" style="height:120px"></div><div class="card skeleton" style="height:220px"></div></div>
+  </main>
+</body>
+</html>

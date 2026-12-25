@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b3366">
+  <title>ராகம் · அம்மா முகப்பு</title>
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/elder.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/vintage.css">
+  <link rel="icon" href="/static/img/favicon.png">
+  <link rel="modulepreload" href="/static/js/lib.js">
+  <link rel="modulepreload" href="/static/js/i18n.js">
+  <link rel="modulepreload" href="/static/js/languages.js">
+  <script type="module" src="/static/js/elder.js"></script>
+</head>
+<body class="elder">
+  <main class="elder-app">
+    <header class="elder-top">
+      <div class="elder-top-bar">
+        <a class="home-crumb" href="/" id="back-raag">← ராகம்</a>
+        <a class="games-chip" id="games-link" href="/games"><span aria-hidden="true">🎲</span> <span id="games-label">விளையாட்டு</span></a>
+        <label class="lang-pick">
+          <span class="sr-only" id="lang-label">மொழி</span>
+          <span class="lang-globe" aria-hidden="true">🌐</span>
+          <select id="lang"></select>
+        </label>
+      </div>
+      <div class="elder-greeting">
+        <h1 id="hello">வணக்கம்</h1>
+        <p class="when" id="when"></p>
+      </div>
+    </header>
+
+    <section class="elder-card" id="contacts-card" aria-labelledby="family-heading">
+      <div class="elder-sec-head">
+        <h2 id="family-heading">📞 குடும்பத்தை அழைக்க</h2>
+        <p class="elder-sec-sub" id="family-sub">பெயரைத் தொடவும், உடனே அழைப்பு போகும்</p>
+      </div>
+      <div class="contacts" id="contacts">
+        <div class="contact skeleton"></div>
+        <div class="contact skeleton"></div>
+      </div>
+    </section>
+
+    <section class="elder-card" id="messages" hidden aria-labelledby="messages-heading">
+      <div class="elder-sec-head">
+        <h2 id="messages-heading">💌 உங்களுக்கான செய்திகள்</h2>
+      </div>
+      <div class="messages-list" id="messages-list"></div>
+    </section>
+
+    <section class="elder-card voice-card" id="assistant-card" aria-labelledby="voice-heading">
+      <div class="elder-sec-head">
+        <h2 id="voice-heading">🎤 குரல் உதவி</h2>
+      </div>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <div class="quick-asks" id="quick-asks"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <button type="button" class="round mic" id="mic" aria-label="Speak">🎤</button>
+        <input id="say" aria-label="Type a name">
+        <button type="submit" class="round send" id="send" aria-label="Send">➤</button>
+      </form>
+    </section>
+
+    <section class="elder-card empty-link" id="no-link-card" hidden>
+      <div class="empty-ico" aria-hidden="true">👵</div>
+      <p id="no-link-text"></p>
+      <div class="empty-actions">
+        <button type="button" class="btn primary" id="elder-seed">✨ டெமோ குடும்பத்தைத் தொடங்கு</button>
+        <a class="btn" href="/family" id="go-family-btn">குடும்ப பக்கம் →</a>
+      </div>
+    </section>
+
+    <footer class="family-link">
+      <a href="/" id="foot-raag">ராகம்</a> · <a href="/family" id="foot-family">Family Hub</a>
+    </footer>
+  </main>
+</body>
+</html>

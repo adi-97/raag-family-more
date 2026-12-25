@@ -1,0 +1,91 @@
+.game-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 740px) {
+  .game-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .game-tabs { grid-template-columns: 1fr; }
+}
+
+.garden-wrap {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+
+.garden-hud {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.garden-frame {
+  position: relative;
+  padding: 10px;
+  border-radius: 8px;
+  background: #6b4a24;
+  border: 3px solid var(--line-strong);
+  box-shadow: 0 6px 0 var(--line-strong), 0 14px 28px rgba(19, 38, 77, .22);
+  width: min(440px, 100%);
+  touch-action: none;
+}
+
+.garden-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 15 / 15;
+  border-radius: 4px;
+  background: #efe2bf;
+}
+
+.garden-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 68px);
+  grid-template-rows: repeat(2, 62px);
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  user-select: none;
+}
+@media (max-width: 420px) {
+  .garden-dpad {
+    grid-template-columns: repeat(3, 62px);
+    grid-template-rows: repeat(2, 58px);
+  }
+}
+
+.dpad-btn {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 26px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 0 var(--line-strong);
+  transition: transform var(--fast), background var(--fast), border-color var(--fast);
+  touch-action: manipulation;
+}
+.dpad-btn:hover {
+  border-color: var(--navy);
+  background: #fffaf0;
+}
+.dpad-btn:active,
+.dpad-btn.pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--line-strong);
+  background: var(--gold);
+  color: var(--on-gold);
+}
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }

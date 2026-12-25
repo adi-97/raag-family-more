@@ -1,0 +1,33 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_session, photo_url
+from app.models import Clip, Member, MemberStatus, Role
+
+router = APIRouter(prefix="/v1/link", tags=["elder link"])
+
+
+def elder_for_token(session: Session, token: str) -> Member:
+    elder = session.scalar(select(Member).where(Member.link_token == token, Member.role == Role.ELDER))
+    if elder is None or elder.status == MemberStatus.DECEASED:
+        raise HTTPException(404, "link not found")
+    return elder
+
+
+@router.get("/{token}")
+def link_data(token: str, session: Session = Depends(get_session)):
+    elder = elder_for_token(session, token)
+    family = session.scalars(select(Member).where(Member.family_id == elder.family_id)).all()
+    names = {m.id: m.name for m in family}
+    clips = session.scalars(select(Clip).where(Clip.family_id == elder.family_id).order_by(Clip.created_at.desc()))
+    return {
+        "name": elder.form_of_address or elder.name,
+        "language": elder.language,
+        "contacts": [
+            {"id": m.id, "name": m.name, "phone": m.phone, "role": m.role, "relation": m.relation, "photo_url": photo_url(m)}
+            for m in family
+            if m.id != elder.id and m.role != Role.CHILD and m.phone
+        ],
+        "messages": [{"id": c.id, "from": names.get(c.recorded_by_id), "text": c.text, "has_audio": bool(c.audio_path)} for c in clips],
+    }

@@ -1,0 +1,79 @@
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app import features, sarvam
+from app.api import families, link, sim, system
+from app.db import init_db, make_engine, make_session_factory
+from app.providers import SimulatorProvider
+from app.worker import Clock, start_background
+
+WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+ROUTERS = [system.router, families.router, link.router]
+DEMO_ROUTERS = [system.demo_router, sim.router]
+
+
+class RevalidatedStatic(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+def _mount_web(app: FastAPI) -> None:
+    if not WEB_DIR.exists():
+        return
+    app.mount("/static", RevalidatedStatic(directory=WEB_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(WEB_DIR / "index.html")
+
+    @app.get("/elder", include_in_schema=False)
+    def elder_page():
+        return FileResponse(WEB_DIR / "elder.html")
+
+    @app.get("/link/{token}", include_in_schema=False)
+    def link_page(token: str):
+        return FileResponse(WEB_DIR / "elder.html")
+
+    @app.get("/games", include_in_schema=False)
+    def games_page():
+        return FileResponse(WEB_DIR / "games.html")
+
+    @app.get("/family", include_in_schema=False)
+    @app.get("/family/{section}", include_in_schema=False)
+    def family_app(section: str | None = None):
+        return FileResponse(WEB_DIR / "family.html")
+
+
+def create_app(database_url: str | None = None, run_worker: bool | None = None) -> FastAPI:
+    features.load()
+    sarvam.configure()
+    db_engine = make_engine(database_url)
+    init_db(db_engine)
+    factory = make_session_factory(db_engine)
+    clock, provider = Clock(), SimulatorProvider()
+    if run_worker is None:
+        run_worker = os.environ.get("RUN_WORKER", "1") == "1"
+    demo_mode = os.environ.get("DEMO_MODE", "1") == "1"
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        stop = start_background(factory, clock, provider) if run_worker else None
+        yield
+        if stop:
+            stop.set()
+
+    app = FastAPI(title="Family care backend", lifespan=lifespan)
+    app.state.factory, app.state.clock, app.state.provider = factory, clock, provider
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
+    for router in [*ROUTERS, *(DEMO_ROUTERS if demo_mode else []), *features.routers()]:
+        app.include_router(router)
+    _mount_web(app)
+    return app

@@ -1,0 +1,258 @@
+import re
+from datetime import datetime, timedelta
+from urllib.parse import quote_plus
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import JoyLog, JoySession, Member, Role, Story
+from app.services import closeness
+from app.services.dashboard import register_section
+from app.services.joys_content import ASKS, EN, GAMES, MEMORY_QUESTIONS, NEWS_LANG, RIDDLES, SAY, STOP, YES
+from app.services.translation import get_translator
+
+SESSION_TTL = timedelta(minutes=10)
+CALL_LENGTH = 6
+SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक"}
+SONG_STEMS = ("hear", "listen", "play", "kelk", "kelu", "podu", "suna", "suno", "baja", "கேட்க", "கேள", "போடு", "பாடு", "सुन", "बजा", "गा", "കേൾ", "ഇട", "പാട")
+ACTIVITIES = tuple(ASKS)
+
+
+def _has(text: str, words) -> bool:
+    return any(w in text for w in words)
+
+
+def _local(table: dict, language: str) -> str:
+    if language in table:
+        return table[language]
+    return get_translator().translate(table[EN], EN, language) or table[EN]
+
+
+def say(key: str, language: str, **values) -> str:
+    return _local(SAY[key], language).format(**values)
+
+
+def game_of(text: str) -> str | None:
+    low = text.lower()
+    return next((name for name, words in GAMES.items() if _has(low, words)), None)
+
+
+def intent_of(text: str) -> str | None:
+    if game_of(text):
+        return "game"
+    low = text.lower()
+    return next((name for name, words in ASKS.items() if _has(low, words)), None)
+
+
+def _riddle(index: int, language: str) -> tuple[str, tuple[str, ...]]:
+    entry = RIDDLES[index % len(RIDDLES)]
+    if language in entry:
+        return entry[language]
+    question, answers = entry[EN]
+    return _local({EN: question}, language), answers
+
+
+def _count(session: Session, elder: Member, activity: str) -> int:
+    return session.scalar(select(func.count()).select_from(JoyLog).where(JoyLog.elder_id == elder.id, JoyLog.activity == activity)) or 0
+
+
+def _matches(text: str, answers) -> bool:
+    low = text.lower()
+    for answer in answers:
+        word = answer.lower()
+        if word.isascii() and re.search(rf"\b{re.escape(word)}\b", low):
+            return True
+        if not word.isascii() and word in low:
+            return True
+    return False
+
+
+def _log(session: Session, elder: Member, activity: str, now: datetime, finished: bool = False) -> None:
+    session.add(JoyLog(family_id=elder.family_id, elder_id=elder.id, activity=activity, finished=finished, at=now))
+
+
+def _turn(text: str, activity: str, open_: bool, link: dict | None = None) -> dict:
+    out = {"reply": text, "joy": {"activity": activity, "open": open_}}
+    if link:
+        out["link"] = link
+    return out
+
+
+def _keep(session: Session, elder: Member, activity: str, state: dict, now: datetime) -> None:
+    row = session.get(JoySession, elder.id) or JoySession(elder_id=elder.id)
+    row.activity, row.state, row.updated_at = activity, state, now
+    session.add(row)
+
+
+def _end(session: Session, elder: Member) -> None:
+    row = session.get(JoySession, elder.id)
+    if row is not None:
+        session.delete(row)
+
+
+def _start_riddle(session, elder, text, language, now):
+    start = _count(session, elder, "riddle")
+    _log(session, elder, "riddle", now)
+    _keep(session, elder, "riddle", {"index": start, "asked": 1, "tries": 0, "more": False}, now)
+    return _turn(_riddle(start, language)[0], "riddle", True)
+
+
+def _answer_riddle(session, elder, state, text, language, now):
+    if state["more"]:
+        if not _matches(text, YES):
+            _end(session, elder)
+            return _turn(say("bye", language), "riddle", False)
+        if state["asked"] >= len(RIDDLES):
+            _end(session, elder)
+            return _turn(say("riddles_done", language), "riddle", False)
+        index = state["index"] + 1
+        _log(session, elder, "riddle", now)
+        _keep(session, elder, "riddle", {"index": index, "asked": state["asked"] + 1, "tries": 0, "more": False}, now)
+        return _turn(_riddle(index, language)[0], "riddle", True)
+    question, answers = _riddle(state["index"], language)
+    if _matches(text, answers):
+        _keep(session, elder, "riddle", {**state, "more": True}, now)
+        _finish(session, elder)
+        return _turn(f"{say('right', language)} {say('another', language)}", "riddle", True)
+    if state["tries"] == 0:
+        _keep(session, elder, "riddle", {**state, "tries": 1}, now)
+        return _turn(f"{say('try_again', language)} {question}", "riddle", True)
+    _keep(session, elder, "riddle", {**state, "more": True}, now)
+    return _turn(f"{say('answer_was', language, answer=answers[0])} {say('another', language)}", "riddle", True)
+
+
+def _finish(session: Session, elder: Member) -> None:
+    row = session.scalars(select(JoyLog).where(JoyLog.elder_id == elder.id).order_by(JoyLog.id.desc()).limit(1)).first()
+    if row is not None:
+        row.finished = True
+
+
+def _start_memory(session, elder, text, language, now):
+    index = session.scalar(select(func.count()).select_from(Story).where(Story.elder_id == elder.id, Story.kind == "memory")) or 0
+    question = _local(MEMORY_QUESTIONS[index % len(MEMORY_QUESTIONS)], language)
+    _log(session, elder, "memory", now)
+    _keep(session, elder, "memory", {"question": question}, now)
+    return _turn(question, "memory", True)
+
+
+def _answer_memory(session, elder, state, text, language, now):
+    closeness.save_story(session, elder, text.strip(), "memory", now, question=state["question"])
+    _finish(session, elder)
+    _end(session, elder)
+    return _turn(say("memory_thanks", language), "memory", False)
+
+
+def _start_recipe(session, elder, text, language, now):
+    _log(session, elder, "recipe", now)
+    _keep(session, elder, "recipe", {"dish": None}, now)
+    return _turn(say("recipe_name", language), "recipe", True)
+
+
+def _answer_recipe(session, elder, state, text, language, now):
+    if state["dish"] is None:
+        dish = text.strip()[:80]
+        _keep(session, elder, "recipe", {"dish": dish}, now)
+        return _turn(say("recipe_steps", language, dish=dish), "recipe", True)
+    closeness.save_story(session, elder, text.strip(), "recipe", now, question=state["dish"])
+    _finish(session, elder)
+    _end(session, elder)
+    return _turn(say("recipe_thanks", language, dish=state["dish"]), "recipe", False)
+
+
+def _news_link(language: str) -> dict:
+    hl = NEWS_LANG.get(language, "en")
+    return {"url": f"https://news.google.com/?hl={hl}-IN&gl=IN&ceid=IN:{hl}", "label": say("open", language)}
+
+
+def _start_news(session, elder, text, language, now):
+    _log(session, elder, "news", now, finished=True)
+    return _turn(say("news", language), "news", False, _news_link(language))
+
+
+def _song_query(text: str) -> str:
+    words = [w for w in re.split(r"[\s,.!?]+", text) if w]
+    return " ".join(w for w in words if not _filler(w.lower()))
+
+
+def _filler(word: str) -> bool:
+    return word in SONG_FILLER or word.startswith(SONG_STEMS) or _has(word, ASKS["song"])
+
+
+def _play(session, elder, song: str, language: str, now: datetime) -> dict:
+    _log(session, elder, "song", now, finished=True)
+    url = f"https://www.youtube.com/results?search_query={quote_plus(song + ' song')}"
+    return _turn(say("song_play", language, song=song), "song", False, {"url": url, "label": say("open", language)})
+
+
+def _start_song(session, elder, text, language, now):
+    song = _song_query(text)
+    if song:
+        return _play(session, elder, song, language, now)
+    _keep(session, elder, "song", {}, now)
+    return _turn(say("song_which", language), "song", True)
+
+
+def _answer_song(session, elder, state, text, language, now):
+    _end(session, elder)
+    return _play(session, elder, text.strip()[:80], language, now)
+
+
+def _start_game(session, elder, text, language, now):
+    kind = game_of(text) or "tictactoe"
+    _log(session, elder, "game", now)
+    url = f"/games?g={kind}&t={elder.link_token}" if elder.link_token else f"/games?g={kind}"
+    return _turn(say("game", language), "game", False, {"url": url, "label": say("open", language)})
+
+
+def log_game(session: Session, elder: Member, kind: str, now: datetime) -> None:
+    _log(session, elder, kind, now, finished=True)
+
+
+FLOWS = {
+    "game": (_start_game, None),
+    "riddle": (_start_riddle, _answer_riddle),
+    "memory": (_start_memory, _answer_memory),
+    "recipe": (_start_recipe, _answer_recipe),
+    "news": (_start_news, None),
+    "song": (_start_song, _answer_song),
+}
+
+
+def joy_reply(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
+    if elder.role != Role.ELDER or not text.strip():
+        return None
+    row = session.get(JoySession, elder.id)
+    if closeness.wants_call(text, language) and (row is None or len(text.split()) <= CALL_LENGTH):
+        _end(session, elder)
+        return None
+    if row is not None and now - row.updated_at > SESSION_TTL:
+        session.delete(row)
+        row = None
+    if row is not None:
+        if _matches(text, STOP):
+            activity = row.activity
+            session.delete(row)
+            return _turn(say("bye", language), activity, False)
+        return FLOWS[row.activity][1](session, elder, row.state, text, language, now)
+    activity = intent_of(text)
+    if activity is None:
+        return None
+    return FLOWS[activity][0](session, elder, text, language, now)
+
+
+def week_summary(session: Session, family_id: int, now: datetime) -> list[dict]:
+    since = now - timedelta(days=7)
+    rows = session.execute(
+        select(JoyLog.elder_id, JoyLog.activity, func.count())
+        .where(JoyLog.family_id == family_id, JoyLog.at >= since)
+        .group_by(JoyLog.elder_id, JoyLog.activity)
+    ).all()
+    found: dict[int, dict] = {}
+    for elder_id, activity, count in rows:
+        found.setdefault(elder_id, {"elder_id": elder_id, "activities": {}})["activities"][activity] = count
+    return list(found.values())
+
+
+def register() -> None:
+    closeness.register_chat_handler(joy_reply)
+    register_section("joys", week_summary)

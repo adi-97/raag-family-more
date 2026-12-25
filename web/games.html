@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b3366">
+  <title>ராகம் · மூளை விளையாட்டுகள் · Mind Games</title>
+  <link rel="icon" href="/static/img/favicon.png">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/games.css">
+  <link rel="stylesheet" href="/static/css/garden.css">
+  <link rel="stylesheet" href="/static/css/vintage.css">
+  <script type="module" src="/static/js/games.js"></script>
+  <script type="module" src="/static/js/games-more.js"></script>
+</head>
+<body class="games-page">
+  <main class="games-shell">
+    <header class="games-top">
+      <div class="games-top-bar">
+        <a class="back-pill" id="back-link" href="/elder">← முகப்பு</a>
+        <label class="lang-pick">
+          <span class="sr-only" id="lang-label">மொழி</span>
+          <span aria-hidden="true">🌐</span>
+          <select id="lang"></select>
+        </label>
+      </div>
+      <div class="games-masthead">
+        <span class="masthead-kicker" id="kicker">தினசரி புதிர் பக்கம் · Daily Puzzle Corner</span>
+        <h1 id="page-title">மூளைக்கு இனிய விளையாட்டுகள்</h1>
+        <p id="page-sub">அவசரம் இல்லை, நேரக் கணக்கு இல்லை — நிதானமாக விளையாடுங்கள்.</p>
+      </div>
+      <nav class="game-tabs" role="tablist" aria-label="Games">
+        <button type="button" class="game-tab" role="tab" data-game="tictactoe" aria-selected="true">
+          <span class="g-ico" aria-hidden="true">⭕</span>
+          <span id="tab-ttt">கட்டம் (Tic-Tac-Toe)</span>
+        </button>
+        <button type="button" class="game-tab" role="tab" data-game="sudoku" aria-selected="false">
+          <span class="g-ico" aria-hidden="true">🔢</span>
+          <span id="tab-sudoku">சுடோகு (Sudoku)</span>
+        </button>
+        <button type="button" class="game-tab" role="tab" data-game="crossword" aria-selected="false">
+          <span class="g-ico" aria-hidden="true">📰</span>
+          <span id="tab-cross">குறுக்கெழுத்து (Crossword)</span>
+        </button>
+        <button type="button" class="game-tab" role="tab" data-game="garden" aria-selected="false">
+          <span class="g-ico" aria-hidden="true">🌼</span>
+          <span id="tab-garden">மல்லிகைத் தோட்டம்</span>
+        </button>
+      </nav>
+    </header>
+
+    <div class="airmail-strip" aria-hidden="true"></div>
+
+    <section class="game-stage" id="stage" aria-live="polite"></section>
+
+    <footer class="games-foot">
+      <a href="/elder" id="foot-elder">👵 அம்மா பக்கம்</a> ·
+      <a href="/family" id="foot-family">🏡 குடும்ப பக்கம்</a> ·
+      <a href="/" id="foot-raag">ராகம்</a>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,34 @@
+.tour-shade { position: fixed; inset: 0; z-index: 900; background: rgba(19, 38, 77, .55); }
+.tour-ring {
+  position: fixed; z-index: 901; pointer-events: none; border-radius: 14px;
+  border: 3px solid var(--saffron, #f0ab2a);
+  box-shadow: 0 0 0 9999px rgba(19, 38, 77, .55);
+  transition: top .2s, left .2s, width .2s, height .2s;
+}
+.tour-card {
+  position: fixed; z-index: 902; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: min(460px, calc(100vw - 24px));
+  padding: 18px 20px 16px; border-radius: 6px;
+  background: #fffaf0; color: var(--ink, #2a2112);
+  border: 1.5px solid var(--navy, #1b3366);
+  box-shadow: 0 0 0 4px #fffaf0, 0 0 0 5.5px var(--saffron, #f0ab2a), 0 18px 40px rgba(0, 0, 0, .3);
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Malayalam", sans-serif;
+}
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-count { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: var(--saffron-deep, #d98a1c); }
+.tour-skip { background: none; border: 0; padding: 6px 4px; font: inherit; font-size: 15px; color: var(--ink-2, #4a3d22); text-decoration: underline; cursor: pointer; }
+.tour-title { margin: 6px 0 4px; font-family: var(--serif, Georgia, serif); font-size: 23px; line-height: 1.2; color: var(--navy, #1b3366); }
+.tour-text { margin: 0 0 12px; font-size: 18px; line-height: 1.45; }
+.tour-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+.tour-dots span { width: 9px; height: 9px; border-radius: 50%; background: #d9c9a3; }
+.tour-dots span.on { background: var(--navy, #1b3366); }
+.tour-nav { display: flex; justify-content: flex-end; gap: 10px; }
+.tour-nav .btn { min-height: 48px; min-width: 104px; font-size: 17px; }
+.tour-help {
+  display: inline-grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0;
+  border-radius: 50%; border: 1.5px solid var(--navy, #1b3366); background: #fffaf0;
+  color: var(--navy, #1b3366); font: 800 20px/1 var(--serif, Georgia, serif); cursor: pointer;
+}
+.tour-help:hover, .tour-help:focus-visible { background: #fbefd2; outline: none; }
+body.family .top .tour-help { width: 36px; height: 36px; font-size: 17px; }
+body.family .top .top-actions .tour-help { border-radius: 50%; padding: 0; min-height: 0; }

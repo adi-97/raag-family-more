@@ -1,0 +1,47 @@
+import importlib
+
+from fastapi import APIRouter
+
+FEATURE_MODULES = [
+    "app.calls.reminder_calls",
+    "app.services.safety",
+    "app.services.check_in",
+    "app.services.consent",
+    "app.services.orders",
+    "app.services.closeness",
+    "app.services.joys",
+    "app.services.agent",
+    "app.services.app_links",
+    "app.services.kids",
+    "app.services.medical",
+    "app.services.bills",
+]
+
+ROUTER_MODULES = [
+    "app.api.care",
+    "app.api.orders",
+    "app.api.closeness",
+    "app.api.medical",
+    "app.api.bills",
+    "app.api.calendar",
+    "app.api.photos",
+    "app.api.voice",
+    "app.api.app_links",
+    "app.api.joys",
+]
+
+_loaded: list = []
+
+
+def load() -> None:
+    if _loaded:
+        return
+    for name in FEATURE_MODULES:
+        module = importlib.import_module(name)
+        module.register()
+        _loaded.append(module)
+
+
+def routers() -> list[APIRouter]:
+    load()
+    return [importlib.import_module(name).router for name in ROUTER_MODULES]
