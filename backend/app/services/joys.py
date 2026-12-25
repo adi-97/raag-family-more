@@ -6,15 +6,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import JoyLog, JoySession, Member, Role, Story
-from app.services import closeness
+from app.services import closeness, news
 from app.services.dashboard import register_section
 from app.services.joys_content import ASKS, EN, GAMES, MEMORY_QUESTIONS, NEWS_LANG, RIDDLES, SAY, STOP, YES
 from app.services.translation import get_translator
 
 SESSION_TTL = timedelta(minutes=10)
 CALL_LENGTH = 6
-SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक"}
-SONG_STEMS = ("hear", "listen", "play", "kelk", "kelu", "podu", "suna", "suno", "baja", "கேட்க", "கேள", "போடு", "பாடு", "सुन", "बजा", "गा", "കേൾ", "ഇട", "പാട")
+SPOKEN_NEWS = 3
+SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक", "একটি", "একটা", "আমাকে", "એક", "મને", "ಒಂದು", "ನನಗೆ", "मला", "ଗୋଟିଏ", "ମୋତେ", "ਇੱਕ", "ਮੈਨੂੰ", "ఒక", "నాకు"}
+SONG_STEMS = ("hear", "listen", "play", "kelk", "kelu", "podu", "suna", "suno", "baja", "கேட்க", "கேள", "போடு", "பாடு", "सुन", "बजा", "गा", "കേൾ", "ഇട", "പാട", "কেল", "শুন", "শোন", "বাজা", "গাও", "સાંભળ", "વગાડ", "ಕೇಳ", "ಹಾಕ", "ಹಾಡ", "ऐक", "लाव", "वाजव", "ଶୁଣ", "ବଜା", "ଲଗା", "ଗାଅ", "ਸੁਣ", "ਲਾ", "ਵਜਾ", "వినా", "వేయ", "పెట్ట", "పాడ")
 def _has(text: str, words) -> bool:
     return any(w in text for w in words)
 
@@ -51,6 +52,10 @@ def _riddle(index: int, language: str) -> tuple[str, tuple[str, ...]]:
 
 def _count(session: Session, elder: Member, activity: str) -> int:
     return session.scalar(select(func.count()).select_from(JoyLog).where(JoyLog.elder_id == elder.id, JoyLog.activity == activity)) or 0
+
+
+def agrees(text: str) -> bool:
+    return _matches(text, YES)
 
 
 def _matches(text: str, answers) -> bool:
@@ -96,7 +101,7 @@ def _start_riddle(session, elder, text, language, now):
 
 def _answer_riddle(session, elder, state, text, language, now):
     if state["more"]:
-        if not _matches(text, YES):
+        if not agrees(text):
             _end(session, elder)
             return _turn(say("bye", language), "riddle", False)
         if state["asked"] >= len(RIDDLES):
@@ -163,7 +168,8 @@ def _news_link(language: str) -> dict:
 
 def _start_news(session, elder, text, language, now):
     _log(session, elder, "news", now, finished=True)
-    return _turn(say("news", language), "news", False, _news_link(language))
+    told = " ".join(f"{i}. {h.title}." for i, h in enumerate(news.headlines(language)[:SPOKEN_NEWS], 1))
+    return _turn(f"{say('news', language)} {told}".strip(), "news", False, _news_link(language))
 
 
 def _song_query(text: str) -> str:

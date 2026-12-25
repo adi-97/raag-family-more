@@ -11,6 +11,7 @@ from app.main import create_app
 from app.models import Alert, Member, Notification, Postcard, Role, Story, TranslationStatus
 from app.providers import SimulatorProvider
 from app.services import closeness
+from app.services.lines import line
 from app.services.translation import NullTranslator, set_translator
 from app.worker import run_jobs
 from tests.conftest import ist
@@ -142,7 +143,7 @@ def other_family(client):
 def test_chat_calls_the_named_member(client, text, name):
     fam, token, members = seeded(client)
     reply = client.post(f"/v1/link/{token}/chat", json={"text": text}).json()
-    assert reply["reply"] == f"Calling {name}…"
+    assert reply["reply"] == line("calling", "ta-IN", name=name)
     assert reply["action"]["call"] == members[name]["id"] and reply["action"]["tel"] == f"tel:{members[name]['phone']}"
     assert client.get(f"/v1/families/{fam}/dashboard").json()["closeness"][0]["last_with"] == name
 
@@ -151,7 +152,7 @@ def test_chat_unclear_falls_back_to_choices(client):
     _, token, _ = seeded(client)
     for text in ("hello", "phone karo", "mol ne vilikku", "beta"):
         reply = client.post(f"/v1/link/{token}/chat", json={"text": text}).json()
-        assert reply["reply"] == "Who would you like to call?" and "action" not in reply
+        assert reply["reply"] == line("who_to_call", "ta-IN") and "action" not in reply
         assert [c["name"] for c in reply["choices"]] == ["Priya", "Rahul"]
 
 
@@ -160,7 +161,7 @@ def test_chat_relation_word_with_a_single_contact(session, circle):
     session.commit()
     for text, language in (("beta ko phone karo", "hi-IN"), ("monu vilikku", "ml-IN"), ("ponnu koopidu", "ta-IN")):
         reply = closeness.chat_reply(session, _elder(circle, language), text, ist(2026, 12, 25))
-        assert reply["reply"] == "Calling Priya…"
+        assert reply["reply"] == line("calling", language, name="Priya")
 
 
 def _elder(circle, language):

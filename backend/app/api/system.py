@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_now, get_session, ist_iso
+from app.api.deps import get_now, get_session
+from app.timeutil import ist_iso
 from app.services import demo
 from app.timeutil import IST
 from app.worker import run_once

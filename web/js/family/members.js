@@ -8,7 +8,7 @@ const CHOICES = [
   { role: "elder", icon: "👵", title: "A parent Raag looks after", hint: "Raag calls them for medicines and check-ins" },
   { role: "adult", icon: "🧑", title: "An adult in the family", hint: "Can pay bills and approve orders" },
   { role: "child", icon: "🧒", title: "A child", hint: "Never contacted. Reminders go to a parent" },
-  { role: "relative", icon: "🤝", title: "A close relative or friend", hint: "Shows up on Amma's page so she can call them" },
+  { role: "relative", icon: "🤝", title: "A close relative or friend", hint: "Shows up on {elder}'s page so she can call them" },
 ];
 
 const RELATIONS = {
@@ -38,44 +38,45 @@ function photoPicker(ctx, key, m) {
     ? html`<img src="${src}" alt="">`
     : html`<span aria-hidden="true">📷</span>`;
   return html`<div class="photo-pick full">
-    <label class="photo-drop" title="Choose a photo">${preview}<input type="file" accept="image/*" data-photo="${key}"></label>
-    <div class="photo-copy"><strong>${src ? "Looks good" : "Add a photo"}</strong><small>Amma sees this face when she calls. A clear, close photo works best.</small>
-      <button type="button" class="btn sm" data-action="photo-clear" data-key="${key}" ${src ? "" : "hidden"}>Remove photo</button>
+    <label class="photo-drop" title="${ctx.tr("Choose a photo")}">${preview}<input type="file" accept="image/*" data-photo="${key}"></label>
+    <div class="photo-copy"><strong>${ctx.tr(src ? "Looks good" : "Add a photo")}</strong><small>${ctx.tr("{elder} sees this face when she calls. A clear, close photo works best.")}</small>
+      <button type="button" class="btn sm" data-action="photo-clear" data-key="${key}" ${src ? "" : "hidden"}>${ctx.tr("Remove photo")}</button>
     </div>
   </div>`;
 }
 
-function relationField(role, value) {
+function relationField(ctx, role, value) {
   const id = `rel-${role}`;
-  return html`<label class="field">How they are related<input name="relation" list="${id}" value="${value ?? ""}" placeholder="${RELATIONS[role][0]}" maxlength="40"><datalist id="${id}">${join(RELATIONS[role].map((r) => html`<option value="${r}">`))}</datalist></label>`;
+  return html`<label class="field">${ctx.tr("How they are related")}<input name="relation" list="${id}" value="${value ?? ""}" placeholder="${ctx.tr(RELATIONS[role][0])}" maxlength="40"><datalist id="${id}">${join(RELATIONS[role].map((r) => html`<option value="${ctx.tr(r)}">`))}</datalist></label>`;
 }
 
 function fields(ctx, role, key, m = {}) {
   const isNew = !m.id;
   const phone = role === "child"
     ? ""
-    : html`<label class="field">Phone<input name="phone" type="tel" inputmode="tel" value="${m.phone ?? ""}" placeholder="+91 98400 12345" pattern="\\+?[0-9][0-9 \\-]{6,18}" ${role === "elder" || role === "relative" ? "required" : ""}></label>`;
+    : html`<label class="field">${ctx.tr("Phone")}<input name="phone" type="tel" inputmode="tel" value="${m.phone ?? ""}" placeholder="+91 98400 12345" pattern="\\+?[0-9][0-9 \\-]{6,18}" ${role === "elder" || role === "relative" ? "required" : ""}></label>`;
   const elder = role === "elder"
     ? html`
-      <label class="field">Phone type<select name="device_type">
-        <option value="basic_phone" ${m.device_type !== "smartphone" ? "selected" : ""}>Basic phone: Raag calls her</option>
-        <option value="smartphone" ${m.device_type === "smartphone" ? "selected" : ""}>Smartphone: calls and her own page</option>
+      <label class="field">${ctx.tr("Phone type")}<select name="device_type">
+        <option value="basic_phone" ${m.device_type !== "smartphone" ? "selected" : ""}>${ctx.tr("Basic phone: Raag calls her")}</option>
+        <option value="smartphone" ${m.device_type === "smartphone" ? "selected" : ""}>${ctx.tr("Smartphone: calls and her own page")}</option>
       </select></label>
-      <label class="field">Calls between<span class="pair"><input name="from" type="time" value="${m.call_window?.[0] ?? "09:00"}" required><input name="to" type="time" value="${m.call_window?.[1] ?? "20:00"}" required></span></label>
-      <label class="field full">Home address <small class="muted">Shared only when you approve an order or visit</small><textarea name="address" rows="2" maxlength="400">${m.address ?? ""}</textarea></label>`
+      <label class="field">${ctx.tr("Calls between")}<span class="pair"><input name="from" type="time" value="${m.call_window?.[0] ?? "09:00"}" required><input name="to" type="time" value="${m.call_window?.[1] ?? "20:00"}" required></span></label>
+      <label class="field full">${ctx.tr("Home address")} <small class="muted">${ctx.tr("Shared only when you approve an order or visit")}</small><textarea name="address" rows="2" maxlength="400">${m.address ?? ""}</textarea></label>`
     : "";
   const child = role === "child"
     ? html`
-      <label class="field">Birth date<input name="birth_date" type="date" value="${m.birth_date ?? ""}" required></label>
-      ${isNew ? html`<label class="field">Parent giving consent<select name="parent_id">${memberOptions(ctx.members("me", "adult"), ctx.owner()?.id)}</select></label>
-      <label class="check full"><input type="checkbox" name="parent_consent" required> I am this child's parent or guardian and agree to keep their name and birthday in Raag. They are never called or messaged.</label>` : ""}`
+      <label class="field">${ctx.tr("Birth date")}<input name="birth_date" type="date" value="${m.birth_date ?? ""}" required></label>
+      ${isNew ? html`<label class="field">${ctx.tr("Parent giving consent")}<select name="parent_id">${memberOptions(ctx.members("me", "adult"), ctx.owner()?.id)}</select></label>
+      <label class="check full"><input type="checkbox" name="parent_consent" required> ${ctx.tr("I am this child's parent or guardian and agree to keep their name and birthday in Raag. They are never called or messaged.")}</label>` : ""}`
     : "";
   return html`
     ${photoPicker(ctx, key, m)}
-    <label class="field">Name<input name="name" value="${m.name ?? ""}" required maxlength="120" placeholder="Kamala"></label>
-    <label class="field">What the family calls them<input name="form_of_address" value="${m.form_of_address ?? ""}" maxlength="40" placeholder="${role === "elder" ? "Amma" : role === "relative" ? "Chitti" : ""}"></label>
-    ${relationField(role, m.relation)}
-    <label class="field">Language they speak<select name="language">${raw(pickerOptions(m.language ?? ctx.owner()?.language))}</select></label>
+    <label class="field">${ctx.tr("Name")}<input name="name" value="${m.name ?? ""}" required maxlength="120" placeholder="Kamala"></label>
+    <label class="field">${ctx.tr("What the family calls them")}<input name="form_of_address" value="${m.form_of_address ?? ""}" maxlength="40" placeholder="${role === "elder" ? ctx.prefs().elder_nickname ?? "" : role === "relative" ? "Chitti" : ""}" list="nickname-ideas"></label>
+    <datalist id="nickname-ideas">${join((ctx.prefs().nickname_suggestions ?? []).map((n) => html`<option value="${n}"></option>`))}</datalist>
+    ${relationField(ctx, role, m.relation)}
+    <label class="field">${ctx.tr("Language they speak")}<select name="language">${raw(pickerOptions(m.language ?? ctx.owner()?.language))}</select></label>
     ${phone}${elder}${child}`;
 }
 
@@ -92,19 +93,19 @@ function body(role, f, isNew) {
 
 function wizard(ctx) {
   const step = ctx.onboard;
-  if (!step) return html`<button class="btn primary add-member" data-action="onboard-start">＋ Add a family member or relative</button>`;
+  if (!step) return html`<button class="btn primary add-member" data-action="onboard-start">＋ ${ctx.tr("Add a family member or relative")}</button>`;
   if (!step.role) {
     return html`<div class="onboard">
-      <h3>Who are you adding?</h3>
-      <div class="role-picks">${join(CHOICES.map((c) => html`<button class="role-pick" data-action="onboard-role" data-role="${c.role}"><span class="ico" aria-hidden="true">${c.icon}</span><strong>${c.title}</strong><small>${c.hint}</small></button>`))}</div>
-      <div class="actions"><button class="btn sm" data-action="onboard-cancel">Cancel</button></div>
+      <h3>${ctx.tr("Who are you adding?")}</h3>
+      <div class="role-picks">${join(CHOICES.map((c) => html`<button class="role-pick" data-action="onboard-role" data-role="${c.role}"><span class="ico" aria-hidden="true">${c.icon}</span><strong>${ctx.tr(c.title)}</strong><small>${ctx.tr(c.hint)}</small></button>`))}</div>
+      <div class="actions"><button class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button></div>
     </div>`;
   }
   const choice = CHOICES.find((c) => c.role === step.role);
   return html`<div class="onboard">
-    <h3>${choice.icon} ${choice.title}</h3>
+    <h3>${choice.icon} ${ctx.tr(choice.title)}</h3>
     <form class="form" data-form="member-add">${fields(ctx, step.role, "new", {})}
-      <div class="actions full"><button class="btn primary">Save and add</button><button type="button" class="btn sm" data-action="onboard-start">Back</button><button type="button" class="btn sm" data-action="onboard-cancel">Cancel</button></div>
+      <div class="actions full"><button class="btn primary">${ctx.tr("Save and add")}</button><button type="button" class="btn sm" data-action="onboard-start">${ctx.tr("Back")}</button><button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button></div>
     </form>
   </div>`;
 }
@@ -112,25 +113,25 @@ function wizard(ctx) {
 function memberRow(ctx, m) {
   const key = memberKey(m);
   if (isEditing(ctx, key)) {
-    return html`<li class="row editing"><form class="form" data-form="member-edit" data-id="${m.id}" data-role="${m.role}">${fields(ctx, m.role, key, m)}<div class="full">${editActions("Save changes")}</div></form></li>`;
+    return html`<li class="row editing"><form class="form" data-form="member-edit" data-id="${m.id}" data-role="${m.role}">${fields(ctx, m.role, key, m)}<div class="full">${editActions(ctx.tr("Save changes"))}</div></form></li>`;
   }
-  const bits = [m.relation, ROLE[m.role], languageName(m.language)].filter(Boolean);
+  const bits = [m.relation, ctx.tr(ROLE[m.role]), languageName(m.language)].filter(Boolean);
   if (m.age_band) bits.push(m.age_band);
   if (m.phone) bits.push(m.phone);
-  if (m.role === "elder") bits.push(m.device_type === "basic_phone" ? "basic phone" : "smartphone", `calls ${m.call_window.join("–")}`);
+  if (m.role === "elder") bits.push(ctx.tr(m.device_type === "basic_phone" ? "basic phone" : "smartphone"), ctx.tr("calls {window}", { window: m.call_window.join("–") }));
   const pause = m.role !== "elder"
     ? ""
     : m.status === "paused"
-      ? html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="active">Resume calls</button>`
-      : html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="paused">Pause calls</button>`;
-  const remove = m.role === "me" ? "" : deleteButton(ctx, key, "Remove");
-  return html`<li class="row"><div class="member">${avatar(m)}<div class="main"><strong>${m.name}${m.form_of_address ? ` (${m.form_of_address})` : ""}</strong><small>${bits.join(" · ")}</small></div></div><div class="side">${pause}<button class="btn sm" data-action="edit" data-key="${key}">Edit</button>${remove}</div></li>`;
+      ? html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="active">${ctx.tr("Resume calls")}</button>`
+      : html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="paused">${ctx.tr("Pause calls")}</button>`;
+  const remove = m.role === "me" ? "" : deleteButton(ctx, key, ctx.tr("Remove"));
+  return html`<li class="row"><div class="member">${avatar(m)}<div class="main"><strong>${m.name}${m.form_of_address ? ` (${m.form_of_address})` : ""}</strong><small>${bits.join(" · ")}</small></div></div><div class="side">${pause}<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${remove}</div></li>`;
 }
 
 function nudge(ctx) {
   const missing = ctx.members().filter((m) => !m.photo_url);
   if (!missing.length) return "";
-  return html`<div class="photo-banner"><span aria-hidden="true">📷</span><div><strong>Add a photo for ${missing.length === 1 ? nameOf(missing[0]) : `${missing.length} people`}</strong><small>A face next to each name makes Amma's page easier to use.</small></div><div class="side">${join(missing.slice(0, 4).map((m) => html`<button class="btn sm" data-action="edit" data-key="${memberKey(m)}">${nameOf(m)}</button>`))}</div></div>`;
+  return html`<div class="photo-banner"><span aria-hidden="true">📷</span><div><strong>${ctx.tr("Add a photo for {who}", { who: missing.length === 1 ? nameOf(missing[0]) : ctx.tr("{n} people", { n: missing.length }) })}</strong><small>${ctx.tr("A face next to each name makes {elder}'s page easier to use.")}</small></div><div class="side">${join(missing.slice(0, 4).map((m) => html`<button class="btn sm" data-action="edit" data-key="${memberKey(m)}">${nameOf(m)}</button>`))}</div></div>`;
 }
 
 export function membersCard(ctx) {
@@ -139,17 +140,17 @@ export function membersCard(ctx) {
   const household = all.filter((m) => HOUSEHOLD.includes(m.role));
   const relatives = all.filter((m) => m.role === "relative");
   return html`<div class="card members-card">
-    <h2>👪 Family &amp; close relatives <small>${all.length} people</small></h2>
+    <h2>👪 ${ctx.tr("Family & close relatives")} <small>${ctx.tr("{n} people", { n: all.length })}</small></h2>
     ${nudge(ctx)}
-    <h3 class="group-title">Household</h3>
+    <h3 class="group-title">${ctx.tr("Household")}</h3>
     <ul class="rows">${join(household.map((m) => memberRow(ctx, m)))}</ul>
-    <h3 class="group-title">Close relatives &amp; friends</h3>
-    ${relatives.length ? html`<ul class="rows">${join(relatives.map((m) => memberRow(ctx, m)))}</ul>` : html`<p class="empty">Add aunts, uncles, cousins or a trusted neighbour. Amma can call them from her page.</p>`}
+    <h3 class="group-title">${ctx.tr("Close relatives & friends")}</h3>
+    ${relatives.length ? html`<ul class="rows">${join(relatives.map((m) => memberRow(ctx, m)))}</ul>` : html`<p class="empty">${ctx.tr("Add aunts, uncles, cousins or a trusted neighbour. {elder} can call them from her page.")}</p>`}
     ${wizard(ctx)}
   </div>`;
 }
 
-function resize(file) {
+function resize(ctx, file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -162,18 +163,18 @@ function resize(file) {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("That file is not a photo we can read."));
+      reject(new Error(ctx.tr("That file is not a photo we can read.")));
     };
     img.src = url;
   });
 }
 
-function showPreview(pick, src) {
+function showPreview(ctx, pick, src) {
   const drop = pick.querySelector(".photo-drop");
   drop.querySelector("img, span")?.remove();
   const shown = src ? Object.assign(document.createElement("img"), { src, alt: "" }) : Object.assign(document.createElement("span"), { textContent: "📷" });
   drop.prepend(shown);
-  pick.querySelector(".photo-copy strong").textContent = src ? "Looks good" : "Add a photo";
+  pick.querySelector(".photo-copy strong").textContent = ctx.tr(src ? "Looks good" : "Add a photo");
   pick.querySelector("[data-action=photo-clear]").hidden = !src;
 }
 
@@ -187,8 +188,8 @@ function watchPhotos(ctx) {
     const file = input?.files?.[0];
     if (!file) return;
     try {
-      ctx.photoDraft = { key: input.dataset.photo, data: await resize(file) };
-      showPreview(input.closest(".photo-pick"), ctx.photoDraft.data);
+      ctx.photoDraft = { key: input.dataset.photo, data: await resize(ctx, file) };
+      showPreview(ctx, input.closest(".photo-pick"), ctx.photoDraft.data);
     } catch (err) {
       input.value = "";
       toast(err.message);
@@ -234,12 +235,12 @@ export const memberActions = {
     ctx.photoDraft = { key: d.key, data: null };
     const pick = button.closest(".photo-pick");
     pick.querySelector("input[data-photo]").value = "";
-    showPreview(pick, null);
+    showPreview(ctx, pick, null);
   },
   delete(ctx, d) {
     const id = Number(d.key.split(":")[1]);
     ctx.confirming = null;
-    ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${id}`, { method: "DELETE" }), "Removed from the family.");
+    ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${id}`, { method: "DELETE" }), ctx.tr("Removed from the family."));
   },
 };
 
@@ -251,7 +252,7 @@ export const memberForms = {
       await savePhoto(ctx, "new", added.id);
       ctx.onboard = null;
       form.reset();
-    }, `${f.get("name")} is now part of the family.`, form.querySelector(".btn.primary"));
+    }, ctx.tr("{name} is now part of the family.", { name: f.get("name") }), form.querySelector(".btn.primary"));
   },
   "member-edit"(ctx, f, form) {
     const id = Number(form.dataset.id);
@@ -259,6 +260,6 @@ export const memberForms = {
       await ctx.api(`/v1/families/${ctx.familyId}/members/${id}`, { method: "PATCH", body: body(form.dataset.role, f, false) });
       await savePhoto(ctx, `member:${id}`, id);
       ctx.editing = null;
-    }, "Saved.", form.querySelector(".btn.primary"));
+    }, ctx.tr("Saved."), form.querySelector(".btn.primary"));
   },
 };

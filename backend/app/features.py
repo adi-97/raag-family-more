@@ -18,6 +18,9 @@ FEATURE_MODULES = [
     "app.services.kids_corner",
     "app.services.medical",
     "app.services.bills",
+    "app.services.prefs",
+    "app.services.refills",
+    "app.services.todos",
 ]
 
 ROUTER_MODULES = [
@@ -33,6 +36,7 @@ ROUTER_MODULES = [
     "app.api.joys",
     "app.api.hear",
     "app.api.favourites",
+    "app.api.today",
     "app.api.users",
     "app.api.intake",
     "app.api.activity",

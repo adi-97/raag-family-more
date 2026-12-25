@@ -10,6 +10,9 @@ from app.api.deps import family_or_404, get_now, get_session, member_in_family
 from app.api.link import elder_for_token
 from app.models import Postcard, Role, VoiceClip
 from app.services import closeness as service
+from app.services.hearing import MAX_SECONDS as MAX_SECONDS_HEARD
+from app.services.hearing import audio_kind, get_transcriber
+from app.services.translation import translate
 
 router = APIRouter(tags=["voice messages"])
 
@@ -31,20 +34,6 @@ class ElderMessageIn(BaseModel):
     seconds: int | None = Field(None, ge=1, le=MAX_SECONDS)
 
 
-def _kind(data: bytes) -> str | None:
-    if data.startswith(b"\x1a\x45\xdf\xa3"):
-        return "audio/webm"
-    if data.startswith(b"OggS"):
-        return "audio/ogg"
-    if data[4:8] == b"ftyp":
-        return "audio/mp4"
-    if data.startswith(b"RIFF") and data[8:12] == b"WAVE":
-        return "audio/wav"
-    if data.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3")):
-        return "audio/mpeg"
-    return None
-
-
 def decode_audio(audio: str) -> tuple[bytes, str]:
     try:
         data = base64.b64decode(audio.partition("base64,")[2] or audio, validate=True)
@@ -52,10 +41,10 @@ def decode_audio(audio: str) -> tuple[bytes, str]:
         raise HTTPException(422, "the recording could not be read") from exc
     if len(data) > MAX_BYTES:
         raise HTTPException(422, "the recording is too long")
-    kind = _kind(data)
+    kind = audio_kind(data)
     if kind is None:
         raise HTTPException(422, "use a WebM, Ogg, MP4, MP3 or WAV recording")
-    return data, kind
+    return data, kind[0]
 
 
 def _attach(session: Session, card: Postcard, audio: str, seconds: int) -> None:
@@ -64,6 +53,20 @@ def _attach(session: Session, card: Postcard, audio: str, seconds: int) -> None:
     clip.data, clip.content_type, clip.seconds = data, kind, seconds
     card.audio_seconds = seconds
     session.add(clip)
+    if card.original_text == VOICE_ONLY and seconds <= MAX_SECONDS_HEARD:
+        _transcribe(card, data)
+
+
+def _transcribe(card: Postcard, data: bytes) -> None:
+    try:
+        said = (get_transcriber().transcribe(data, card.original_language) or "").strip()
+    except Exception:
+        return
+    if not said:
+        return
+    translation = translate(said, card.original_language, card.target_language)
+    card.original_text = said[:2000]
+    card.translated_text, card.translation_status = translation.text, translation.status
 
 
 def _play(session: Session, card: Postcard) -> Response:

@@ -1,6 +1,5 @@
-import { html, join } from "../lib.js";
+import { fill, html, join } from "../lib.js";
 import { canHear, hear, speak } from "../talk.js";
-import { fill } from "./i18n.js";
 import { empty, nameOf } from "./ui.js";
 
 const BURST = 6;
@@ -12,9 +11,15 @@ const kidsOf = (ctx) => ctx.members("child");
 const current = (ctx) => kidsOf(ctx).find((k) => k.id === state.kidId) ?? kidsOf(ctx)[0];
 const screenOf = (ctx) => ctx.extra.kids?.screen;
 const voice = (ctx, id) => `/v1/families/${ctx.familyId}/members/${id}/speak`;
-const THEMES = { space: { icon: "🚀", star: "⭐", streak: "🪐" }, sports: { icon: "⚽", star: "🏆", streak: "🔥" } };
+const THEMES = {
+  space: { icon: "🚀", star: "⭐", streak: "🪐", label: "kidSpace" },
+  sports: { icon: "⚽", star: "🏆", streak: "🔥", label: "kidSports" },
+  chalk: { icon: "🖍️", star: "✏️", streak: "📚", label: "kidChalk" },
+  ocean: { icon: "🐠", star: "🐚", streak: "🌊", label: "kidOcean" },
+};
 const themeKey = (id) => `raag.kidTheme.${id}`;
-const themeOf = (id) => (THEMES[localStorage.getItem(themeKey(id))] ? localStorage.getItem(themeKey(id)) : "space");
+let familyTheme = "space";
+const themeOf = (id) => [localStorage.getItem(themeKey(id)), familyTheme].find((t) => THEMES[t]) ?? "space";
 
 function burst(el) {
   if (!el) return;
@@ -63,7 +68,7 @@ function skeleton(n = 2) {
 function switcher(ctx, kid) {
   const theme = themeOf(kid.id);
   return html`<div class="kids-switch" role="tablist">${join(kidsOf(ctx).map((k) => html`<button class="kid-pick ${k.id === kid.id ? "on" : ""}" role="tab" data-action="pick" data-id="${k.id}">${k.name}</button>`))}
-    <span class="kid-themes">${join(Object.entries(THEMES).map(([name, t]) => html`<button class="kid-theme ${name === theme ? "on" : ""}" data-action="theme" data-theme="${name}" aria-pressed="${name === theme}">${t.icon} ${name === "space" ? ctx.t.kidSpace : ctx.t.kidSports}</button>`))}</span></div>`;
+    <span class="kid-themes">${join(Object.entries(THEMES).map(([name, t]) => html`<button class="kid-theme ${name === theme ? "on" : ""}" data-action="theme" data-theme="${name}" aria-pressed="${name === theme}">${t.icon} ${ctx.t[t.label]}</button>`))}</span></div>`;
 }
 
 function stats(screen) {
@@ -183,6 +188,7 @@ export default {
     return { screen };
   },
   render(ctx) {
+    familyTheme = ctx.prefs().themes?.kids ?? familyTheme;
     const kid = current(ctx);
     const screen = screenOf(ctx);
     if (!kid) return html`<div class="card">${empty(ctx.t.nothingYet)}</div>`;

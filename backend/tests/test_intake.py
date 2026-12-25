@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.models import CaptureVerdict, EventStatus, Member, MemberStatus, ReminderEvent
 from app.services import intake
+from app.services.lines import line
 
 
 class FakeExtractor:
@@ -42,7 +43,7 @@ def test_extracts_and_saves_reading_expense_and_need(env):
     assert ("reading", CaptureVerdict.SAVED_SHARED) in verdicts
     assert ("expense", CaptureVerdict.SAVED_SHARED) in verdicts
     assert ("need", CaptureVerdict.SAVED_SHARED) in verdicts
-    assert body["reply"].startswith("Noted,")
+    assert body["reply"].startswith(line("noted", "ta-IN", name="Amma")[:-1])
 
     health = client.get(f"/v1/families/{family_id}/health", params={"member_id": elder_id}).json()
     assert any(r["systolic"] == 134 and r["diastolic"] == 86 for r in health["readings"])

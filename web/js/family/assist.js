@@ -1,3 +1,4 @@
+import { FRAMES, HELLO, snehamHello } from "../sneham.js";
 import { canHear, hear } from "../talk.js";
 
 const HIDDEN_ON = new Set(["kids"]);
@@ -10,20 +11,21 @@ export function mountAssist(ctx, open) {
       <p class="assist-reply" aria-live="polite"></p>
       <form class="assist-form">
         <input name="q" autocomplete="off" maxlength="1000">
-        <button type="button" class="assist-mic" data-assist="mic" aria-label="mic">🎙️</button>
+        <button type="button" class="assist-mic" data-assist="mic" >🎙️</button>
         <button type="submit" class="assist-send"></button>
       </form>
     </div>
-    <button type="button" class="assist-pill" data-assist="toggle"><span aria-hidden="true">✨</span> <b></b></button>`;
+    <button type="button" class="assist-pill" data-assist="toggle"><img class="assist-face" src="${FRAMES[0]}" alt="" width="34" height="34"> <b></b></button>`;
   document.body.append(root);
   const panel = root.querySelector(".assist-panel");
   const form = root.querySelector("form");
   const input = form.elements.q;
   const reply = root.querySelector(".assist-reply");
   const mic = root.querySelector(".assist-mic");
-
   const member = () => ctx.owner() ?? ctx.members("adult")[0];
+  const hello = snehamHello(root, () => setOpen(true));
   const setOpen = (on) => {
+    hello.dismiss();
     panel.hidden = !on;
     root.classList.toggle("open", on);
     if (on) input.focus();
@@ -76,9 +78,12 @@ export function mountAssist(ctx, open) {
 
   return function sync() {
     root.hidden = !ctx.familyId || !ctx.data || HIDDEN_ON.has(ctx.tab.id) || !member();
-    root.querySelector(".assist-pill b").textContent = ctx.t.askSneham;
+    root.querySelector(".assist-pill b").textContent = ctx.say(ctx.t.askAssistant);
     form.querySelector(".assist-send").textContent = ctx.t.send;
     input.placeholder = ctx.t.askHint;
     mic.hidden = !canHear();
+    mic.setAttribute("aria-label", ctx.t.mic);
+    hello.say(ctx.say(HELLO[ctx.lang] ?? ctx.tr(HELLO["en-IN"])));
+    if (!root.hidden) hello.greet(`family.${ctx.tab.id}`);
   };
 }

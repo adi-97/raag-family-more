@@ -2,10 +2,9 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from app.main import create_app
-from app.models import Alert, Approval, Order, OrderState, Shop
+from app.models import Approval, Order, OrderState
 from app.services import orders as svc
 from tests.conftest import ist
 

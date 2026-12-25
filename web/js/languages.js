@@ -32,3 +32,6 @@ export function storedLanguage(key, fallback = DEFAULT_LANGUAGE) {
 export function pickerOptions(selected) {
   return LANGUAGES.map((l) => `<option value="${l.code}"${l.code === selected ? " selected" : ""}>${l.native}${l.native === l.name ? "" : ` · ${l.name}`}</option>`).join("");
 }
+
+export const UI_LANGS = ["en-IN", "ta-IN", "hi-IN", "ml-IN", "bn-IN", "gu-IN", "kn-IN", "mr-IN", "od-IN", "pa-IN", "te-IN"];
+export const pick = (row, lang) => row[UI_LANGS.indexOf(lang)] ?? row[0];

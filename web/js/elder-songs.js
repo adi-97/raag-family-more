@@ -1,16 +1,27 @@
 import { $, api, html, join } from "./lib.js";
 import { stopSpeaking } from "./talk.js";
+import { localize } from "./i18n.js";
 
 const WORDS = {
-  "en-IN": { title: "Your favourites", playing: "Now playing", stop: "Stop", kinds: { song: "Song", bhajan: "Bhajan", story: "Story", series: "Series", radio: "Radio", other: "Other" } },
-  "ta-IN": { title: "உங்களுக்குப் பிடித்தவை", playing: "இப்போது ஒலிக்கிறது", stop: "நிறுத்து", kinds: { song: "பாடல்", bhajan: "பக்தி", story: "கதை", series: "தொடர்", radio: "வானொலி", other: "மற்றவை" } },
-  "hi-IN": { title: "आपके पसंदीदा", playing: "अभी चल रहा है", stop: "रोकें", kinds: { song: "गाना", bhajan: "भजन", story: "कहानी", series: "धारावाहिक", radio: "रेडियो", other: "अन्य" } },
-  "ml-IN": { title: "നിങ്ങളുടെ ഇഷ്ടങ്ങൾ", playing: "ഇപ്പോൾ കേൾക്കുന്നത്", stop: "നിർത്തുക", kinds: { song: "പാട്ട്", bhajan: "ഭജന", story: "കഥ", series: "പരമ്പര", radio: "റേഡിയോ", other: "മറ്റുള്ളവ" } },
+  title: ["Your favourites", "உங்களுக்குப் பிடித்தவை", "आपके पसंदीदा", "നിങ്ങളുടെ ഇഷ്ടങ്ങൾ", "আপনার পছন্দের জিনিসপত্র", "તમારા મનપસંદ", "ನಿಮ್ಮ ನೆಚ್ಚಿನವುಗಳು", "तुमच्या आवडीचे", "ତୁମର ପ୍ରିୟ ଜିନିଷ", "ਤੁਹਾਡੀਆਂ ਮਨਪਸੰਦ ਚੀਜ਼ਾਂ", "మీకు ఇష్టమైనవి"],
+  playing: ["Now playing", "இப்போது ஒலிக்கிறது", "अभी चल रहा है", "ഇപ്പോൾ കേൾക്കുന്നത്", "এখন চলছে", "હમણાં જ ચાલી રહ્યું છે", "ಈಗ ಪ್ರದರ್ಶನವಾಗುತ್ತಿದೆ", "आता सुरू आहे", "ବର୍ତ୍ତମାନ ଚାଲିଛି", "ਹੁਣ ਚੱਲ ਰਿਹਾ ਹੈ", "ప్రస్తుతం ప్లే అవుతోంది"],
+  stop: ["Stop", "நிறுத்து", "रोकें", "നിർത്തുക", "থামো", "થોભો", "ನಿಲ್ಲಿಸು", "थांबा", "ରୁହନ୍ତୁ", "ਰੁਕੋ", "ఆపు"],
+};
+const KINDS = {
+  song: ["Song", "பாடல்", "गाना", "പാട്ട്", "গান", "ગીત", "ಹಾಡು", "गाणे", "ଗୀତ", "ਗਾਣਾ", "పాట"],
+  bhajan: ["Bhajan", "பக்தி", "भजन", "ഭജന", "ভজন", "ભજન", "ಭಜನ್", "भजन", "ଭଜନ", "ਭਜਨ", "భజన్"],
+  story: ["Story", "கதை", "कहानी", "കഥ", "গল্প", "વાર્તા", "ಕಥೆ", "कथा", "ଗପ", "ਕਹਾਣੀ", "కథ"],
+  series: ["Series", "தொடர்", "धारावाहिक", "പരമ്പര", "সিরিজ", "શ્રેણી", "ಸರಣಿ", "मालिका", "ସିରିଜ୍", "ਲੜੀ", "ధారావాహిక"],
+  radio: ["Radio", "வானொலி", "रेडियो", "റേഡിയോ", "রেডিও", "રેડિયો", "ರೇಡಿಯೋ", "रेडिओ", "ରେଡିଓ", "ਰੇਡੀਓ", "రేడియో"],
+  other: ["Other", "மற்றவை", "अन्य", "മറ്റുള്ളവ", "অন্যান্য", "અન્ય", "ಇತರ", "इतर", "ଅନ୍ୟ", "ਹੋਰ", "ఇతర"],
 };
 const ICONS = { song: "🎵", bhajan: "🪔", story: "📖", series: "📺", radio: "📻", other: "⭐" };
 
 const state = { token: null, items: [], playing: null };
-const words = () => WORDS[localStorage.getItem("elderLang")] ?? WORDS["en-IN"];
+const words = () => {
+  const lang = localStorage.getItem("elderLang");
+  return { ...localize(WORDS, lang), kinds: localize(KINDS, lang) };
+};
 const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
 
 function card() {

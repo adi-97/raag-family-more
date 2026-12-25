@@ -78,3 +78,15 @@ export function daysAgo(n) {
   if (n === 1) return "yesterday";
   return `${n} days ago`;
 }
+
+export function wireMenus() {
+  document.addEventListener("click", (ev) => {
+    document.querySelectorAll("details.menu[open]").forEach((menu) => {
+      if (!menu.contains(ev.target) || ev.target.closest(".menu-panel a, .menu-panel button:not(.theme-chip)")) menu.open = false;
+    });
+  });
+}
+
+export const fill = (text, values) => Object.entries(values).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v ?? ""), text);
+
+export const named = (value, names) => (typeof value === "string" ? fill(value, names) : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fill(v, names)])));

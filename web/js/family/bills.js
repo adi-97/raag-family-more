@@ -17,27 +17,27 @@ const STATUS_TONE = { overdue: "bad", due_soon: "warn", upcoming: "", paid: "ok"
 const url = (ctx, path = "") => `/v1/families/${ctx.familyId}/bills${path}`;
 const month = (ctx) => ctx.todayIst().slice(0, 7);
 
-function dueWords(b) {
-  if (b.days_left < 0) return `${-b.days_left} day${b.days_left === -1 ? "" : "s"} overdue`;
-  if (b.days_left === 0) return "due today";
-  if (b.days_left === 1) return "due tomorrow";
-  return `due in ${b.days_left} days`;
+function dueWords(ctx, b) {
+  if (b.days_left < 0) return ctx.tr(b.days_left === -1 ? "{n} day overdue" : "{n} days overdue", { n: -b.days_left });
+  if (b.days_left === 0) return ctx.tr("due today");
+  if (b.days_left === 1) return ctx.tr("due tomorrow");
+  return ctx.tr("due in {n} days", { n: b.days_left });
 }
 
 function fields(ctx, b = {}) {
   const home = b.home_member_id ?? ctx.members("elder")[0]?.id;
   return html`
-    <label class="field">Bill<input name="name" value="${b.name ?? ""}" placeholder="Electricity" required></label>
-    <label class="field">Type<select name="category">${join(CATEGORIES.map(([k, i, label]) => html`<option value="${k}" ${k === b.category ? "selected" : ""}>${i} ${label}</option>`))}</select></label>
-    <label class="field">Provider<input name="provider" value="${b.provider ?? ""}" placeholder="optional"></label>
-    <label class="field">Usual amount ₹<input name="amount" type="number" min="0" value="${rupeesInput(b.amount_paise)}" placeholder="optional"></label>
-    <label class="field">Repeats<select name="frequency">${join(FREQUENCIES.map(([k, label]) => html`<option value="${k}" ${k === (b.frequency ?? "monthly") ? "selected" : ""}>${label}</option>`))}</select></label>
-    <label class="field">Next due<input name="next_due" type="date" value="${b.next_due ?? ctx.todayIst()}" required></label>
-    <label class="field">Whose home<select name="home">${memberOptions(ctx.members("elder", "me", "adult"), home)}</select></label>
-    <label class="field">Who pays<select name="payer">${memberOptions(ctx.members("me", "adult"), b.payer_id ?? ctx.owner()?.id)}</select></label>
-    <label class="field">Remind days before<input name="remind" type="number" min="0" max="15" value="${b.remind_days_before ?? 2}"></label>
-    <label class="field">Pay with<select name="pay_app"><option value="">Family's first choice (Apps)</option>${join(catalog(ctx).map((a) => html`<option value="${a.key}" ${a.key === b.pay_app ? "selected" : ""}>${a.label}</option>`))}<option value="${CUSTOM}" ${b.pay_url && !b.pay_app ? "selected" : ""}>Other website</option></select></label>
-    <label class="field full">Payment link<input name="pay_url" type="url" value="${b.pay_url ?? ""}" placeholder="https://… (optional, e.g. your electricity board's pay page)"></label>`;
+    <label class="field">${ctx.tr("Bill")}<input name="name" value="${b.name ?? ""}" placeholder="${ctx.tr("Electricity")}" required></label>
+    <label class="field">${ctx.tr("Type")}<select name="category">${join(CATEGORIES.map(([k, i, label]) => html`<option value="${k}" ${k === b.category ? "selected" : ""}>${i} ${ctx.tr(label)}</option>`))}</select></label>
+    <label class="field">${ctx.tr("Provider")}<input name="provider" value="${b.provider ?? ""}" placeholder="${ctx.tr("optional")}"></label>
+    <label class="field">${ctx.tr("Usual amount ₹")}<input name="amount" type="number" min="0" value="${rupeesInput(b.amount_paise)}" placeholder="${ctx.tr("optional")}"></label>
+    <label class="field">${ctx.tr("Repeats")}<select name="frequency">${join(FREQUENCIES.map(([k, label]) => html`<option value="${k}" ${k === (b.frequency ?? "monthly") ? "selected" : ""}>${ctx.tr(label)}</option>`))}</select></label>
+    <label class="field">${ctx.tr("Next due")}<input name="next_due" type="date" value="${b.next_due ?? ctx.todayIst()}" required></label>
+    <label class="field">${ctx.tr("Whose home")}<select name="home">${memberOptions(ctx.members("elder", "me", "adult"), home)}</select></label>
+    <label class="field">${ctx.tr("Who pays")}<select name="payer">${memberOptions(ctx.members("me", "adult"), b.payer_id ?? ctx.owner()?.id)}</select></label>
+    <label class="field">${ctx.tr("Remind days before")}<input name="remind" type="number" min="0" max="15" value="${b.remind_days_before ?? 2}"></label>
+    <label class="field">${ctx.tr("Pay with")}<select name="pay_app"><option value="">${ctx.tr("Family's first choice (Apps)")}</option>${join(catalog(ctx).map((a) => html`<option value="${a.key}" ${a.key === b.pay_app ? "selected" : ""}>${a.label}</option>`))}<option value="${CUSTOM}" ${b.pay_url && !b.pay_app ? "selected" : ""}>${ctx.tr("Other website")}</option></select></label>
+    <label class="field full">${ctx.tr("Payment link")}<input name="pay_url" type="url" value="${b.pay_url ?? ""}" placeholder="${ctx.tr("https://… (optional, e.g. your electricity board's pay page)")}"></label>`;
 }
 
 function readFields(f) {
@@ -64,26 +64,26 @@ function billRow(ctx, b) {
     <li class="row bill ${b.status}">
       <span class="bill-icon">${ICON[b.category] ?? "🧾"}</span>
       <div class="main"><strong>${b.name}${b.amount_paise != null ? ` · ${rupees(b.amount_paise)}` : ""}</strong>
-        <small>${shortDate(b.next_due)} · ${dueWords(b)} · ${FREQ_LABEL[b.frequency] ?? b.frequency}${b.provider ? ` · ${b.provider}` : ""}</small>
-        <small>${ctx.memberName(b.payer_id)} pays${b.last_paid_on ? ` · last paid ${shortDate(b.last_paid_on)}${b.last_paid_paise != null ? ` (${rupees(b.last_paid_paise)})` : ""}` : ""}</small>
+        <small>${shortDate(b.next_due)} · ${dueWords(ctx, b)} · ${FREQ_LABEL[b.frequency] ? ctx.tr(FREQ_LABEL[b.frequency]) : b.frequency}${b.provider ? ` · ${b.provider}` : ""}</small>
+        <small>${ctx.tr("{name} pays", { name: ctx.memberName(b.payer_id) })}${b.last_paid_on ? ` · ${ctx.tr("last paid {date}", { date: shortDate(b.last_paid_on) })}${b.last_paid_paise != null ? ` (${rupees(b.last_paid_paise)})` : ""}` : ""}</small>
         ${paying ? html`<form class="pay" data-form="pay" data-id="${b.id}">
-          <label class="field">Paid ₹<input name="amount" type="number" min="1" value="${rupeesInput(b.amount_paise)}" required></label>
-          <label class="field">By<select name="by">${memberOptions(ctx.members("me", "adult"), b.payer_id)}</select></label>
-          <button class="btn ok sm">Save payment</button><button type="button" class="btn sm" data-action="cancel">Cancel</button>
+          <label class="field">${ctx.tr("Paid ₹")}<input name="amount" type="number" min="1" value="${rupeesInput(b.amount_paise)}" required></label>
+          <label class="field">${ctx.tr("By")}<select name="by">${memberOptions(ctx.members("me", "adult"), b.payer_id)}</select></label>
+          <button class="btn ok sm">${ctx.tr("Save payment")}</button><button type="button" class="btn sm" data-action="cancel">${ctx.tr("Cancel")}</button>
         </form>` : ""}</div>
       <div class="side wrap">
-        ${b.paid_recently ? chip("paid", STATUS_TONE, { paid: "paid ✓" }) : chip(b.status, STATUS_TONE, { overdue: "overdue", due_soon: "due soon", upcoming: "upcoming" })}
-        ${paying ? "" : html`<button class="btn primary sm" data-action="pay-now" data-id="${b.id}" title="Opens ${payTarget(ctx, b).label} in a new tab">Pay now · ${payTarget(ctx, b).label} ↗</button><button class="btn ok sm" data-action="edit" data-key="pay:${b.id}">Mark paid</button>`}
-        <button class="btn sm" data-action="edit" data-key="${key}">Edit</button>
-        ${deleteButton(ctx, key)}
+        ${b.paid_recently ? chip("paid", STATUS_TONE, { paid: ctx.tr("paid ✓") }) : chip(b.status, STATUS_TONE, { overdue: ctx.tr("overdue"), due_soon: ctx.tr("due soon"), upcoming: ctx.tr("upcoming") })}
+        ${paying ? "" : html`<button class="btn primary sm" data-action="pay-now" data-id="${b.id}" title="${ctx.tr("Opens {app} in a new tab", { app: payTarget(ctx, b).label })}">${ctx.tr("Pay now")} · ${payTarget(ctx, b).label} ↗</button><button class="btn ok sm" data-action="edit" data-key="pay:${b.id}">${ctx.tr("Mark paid")}</button>`}
+        <button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>
+        ${deleteButton(ctx, key, ctx.tr("Delete"))}
       </div>
     </li>`;
 }
 
 function payments(ctx, expenses) {
   const rows = (expenses.expenses ?? expenses.items ?? []).filter((e) => e.category === "bills");
-  if (!rows.length) return empty("No bills paid this month yet.");
-  return html`<ul class="rows compact">${join(rows.map((e) => html`<li class="row"><div class="main"><strong>${rupees(e.amount_paise)} · ${e.note ?? "Bill"}</strong><small>${ctx.memberName(e.member_id)} · ${e.at_ist?.slice(0, 10)}</small></div></li>`))}</ul>`;
+  if (!rows.length) return empty(ctx.tr("No bills paid this month yet."));
+  return html`<ul class="rows compact">${join(rows.map((e) => html`<li class="row"><div class="main"><strong>${rupees(e.amount_paise)} · ${e.note ?? ctx.tr("Bill")}</strong><small>${ctx.memberName(e.member_id)} · ${e.at_ist?.slice(0, 10)}</small></div></li>`))}</ul>`;
 }
 
 export default {
@@ -106,18 +106,18 @@ export default {
       <div class="cols">
         <div class="grid">
           <div class="card"><div class="stats">
-            <div class="stat"><div class="v">${rupees(data.month_total_paise ?? 0)}</div><div class="k">Bills a month, on average</div></div>
-            <div class="stat"><div class="v">${data.due_soon_count ?? 0}</div><div class="k">Due soon or overdue</div></div>
-            <div class="stat"><div class="v">${rupees(paidThisMonth)}</div><div class="k">Paid this month</div></div>
-            <div class="stat"><div class="v">${next ? shortDate(next.next_due) : "—"}</div><div class="k">${next ? `Next: ${next.name}` : "Nothing due"}</div></div>
+            <div class="stat"><div class="v">${rupees(data.month_total_paise ?? 0)}</div><div class="k">${ctx.tr("Bills a month, on average")}</div></div>
+            <div class="stat"><div class="v">${data.due_soon_count ?? 0}</div><div class="k">${ctx.tr("Due soon or overdue")}</div></div>
+            <div class="stat"><div class="v">${rupees(paidThisMonth)}</div><div class="k">${ctx.tr("Paid this month")}</div></div>
+            <div class="stat"><div class="v">${next ? shortDate(next.next_due) : "—"}</div><div class="k">${next ? ctx.tr("Next: {name}", { name: next.name }) : ctx.tr("Nothing due")}</div></div>
           </div></div>
-          <div class="card section"><h2>🏠 All house bills <small>${bills.length}</small></h2>
-            ${bills.length ? html`<ul class="rows">${join(bills.map((b) => billRow(ctx, b)))}</ul>` : empty("No bills yet. Add electricity, water, gas and internet so nobody misses a due date.")}
+          <div class="card section"><h2>🏠 ${ctx.tr("All house bills")} <small>${bills.length}</small></h2>
+            ${bills.length ? html`<ul class="rows">${join(bills.map((b) => billRow(ctx, b)))}</ul>` : empty(ctx.tr("No bills yet. Add electricity, water, gas and internet so nobody misses a due date."))}
           </div>
         </div>
         <div class="grid sticky">
-          <div class="card"><h2>Add a bill</h2><form class="form" data-form="add">${fields(ctx)}<div class="actions"><button class="btn primary">Add bill</button><small class="muted">The payer gets a reminder before each due date.</small></div></form></div>
-          <div class="card"><h2>Paid this month</h2>${payments(ctx, data.expenses ?? {})}</div>
+          <div class="card"><h2>${ctx.tr("Add a bill")}</h2><form class="form" data-form="add">${fields(ctx)}<div class="actions"><button class="btn primary">${ctx.tr("Add bill")}</button><small class="muted">${ctx.tr("The payer gets a reminder before each due date.")}</small></div></form></div>
+          <div class="card"><h2>${ctx.tr("Paid this month")}</h2>${payments(ctx, data.expenses ?? {})}</div>
         </div>
       </div>`;
   },
@@ -129,7 +129,7 @@ export default {
     },
     delete(ctx, d, b) {
       ctx.confirming = null;
-      ctx.run(() => ctx.api(url(ctx, `/${d.key.split(":")[1]}`), { method: "DELETE" }), "Bill removed.", b);
+      ctx.run(() => ctx.api(url(ctx, `/${d.key.split(":")[1]}`), { method: "DELETE" }), ctx.tr("Bill removed."), b);
     },
   },
   forms: {
@@ -137,28 +137,28 @@ export default {
       ctx.run(async () => {
         await ctx.api(url(ctx), { method: "POST", body: readFields(f) });
         form.reset();
-      }, "Bill added. Reminders are set.");
+      }, ctx.tr("Bill added. Reminders are set."));
     },
     edit(ctx, f, form) {
       ctx.run(async () => {
         await ctx.api(url(ctx, `/${form.dataset.id}`), { method: "PATCH", body: readFields(f) });
         ctx.editing = null;
-      }, "Bill updated.");
+      }, ctx.tr("Bill updated."));
     },
     pay(ctx, f, form) {
       ctx.run(async () => {
         await ctx.api(url(ctx, `/${form.dataset.id}/paid`), { method: "POST", body: { member_id: Number(f.get("by")), amount_paise: paise(f.get("amount")) } });
         ctx.editing = null;
-      }, "Payment saved. Next due date moved on.");
+      }, ctx.tr("Payment saved. Next due date moved on."));
     },
   },
 };
 
 registerHandoff("bill", {
-  question: (b) => `Did you pay the ${b.name} bill?`,
+  question: (b, ctx) => ctx.tr("Did you pay the {name} bill?", { name: b.name }),
   fields: (b, ctx) => html`
-    <label class="field">Amount paid ₹<input name="amount" type="number" min="1" value="${rupeesInput(b.amount_paise)}" required></label>
-    <label class="field">Paid by<select name="by">${memberOptions(ctx.members("me", "adult"), b.payer_id)}</select></label>`,
+    <label class="field">${ctx.tr("Amount paid ₹")}<input name="amount" type="number" min="1" value="${rupeesInput(b.amount_paise)}" required></label>
+    <label class="field">${ctx.tr("Paid by")}<select name="by">${memberOptions(ctx.members("me", "adult"), b.payer_id)}</select></label>`,
   yes: "Yes, paid",
   done: "Payment saved. Next due date moved on.",
   confirm: (ctx, b, f) => ctx.api(`/v1/families/${ctx.familyId}/bills/${b.id}/paid`, { method: "POST", body: { member_id: Number(f.get("by")), amount_paise: paise(f.get("amount")) } }),

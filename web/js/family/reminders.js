@@ -1,5 +1,5 @@
-import { dayLabel, html, istDate, join, rupees, time12 } from "../lib.js";
-import { chip, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions } from "./ui.js";
+import { html, istDate, join, rupees } from "../lib.js";
+import { chip, clock, dayText, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions } from "./ui.js";
 import { describe, readSchedule, repeatOf, scheduleFields } from "./schedule.js";
 
 export const KIND = {
@@ -11,7 +11,7 @@ const ADDABLE = [
   ["school", "School"], ["fee", "Fee"], ["greeting", "Birthday or anniversary"], ["video_call", "Family video call"], ["habit", "Habit (walk, water)"],
 ];
 const GROUPS = [
-  ["health", "🩺 Health"], ["bills", "🏠 Bills & home"], ["kids", "🎒 Kids"], ["family", "💛 Family"], ["other", "📌 Other"],
+  ["health", "🩺", "Health"], ["bills", "🏠", "Bills & home"], ["kids", "🎒", "Kids"], ["family", "💛", "Family"], ["other", "📌", "Other"],
 ];
 const MANAGED = { medicine: ["medical", "Edit in Medical"], bill: ["bills", "Edit in Bills"] };
 
@@ -24,17 +24,17 @@ function channelFor(ctx, memberId) {
 }
 
 function nextLabel(ctx, r) {
-  if (!r.active) return "paused";
-  if (!r.next_at_ist) return "nothing coming up";
-  return `next ${dayLabel(istDate(r.next_at_ist), ctx.todayIst())}, ${time12(r.next_at_ist)}`;
+  if (!r.active) return ctx.tr("paused");
+  if (!r.next_at_ist) return ctx.tr("nothing coming up");
+  return ctx.tr("next {when}", { when: `${dayText(istDate(r.next_at_ist), ctx.todayIst())}, ${clock(r.next_at_ist)}` });
 }
 
 function editForm(ctx, r) {
   return html`
     <li class="row editing"><form class="form" data-form="edit" data-id="${r.id}" data-repeat="${repeatOf(r.schedule)}">
-      <label class="field full">What<input name="title" value="${r.title}" required></label>
-      <label class="field">Remind<select name="reminded">${memberOptions(ctx.members("elder", "me", "adult"), r.reminded_member_id)}</select></label>
-      <label class="field">Amount ₹<input name="amount" type="number" min="0" value="${rupeesInput(r.amount_paise)}" placeholder="optional"></label>
+      <label class="field full">${ctx.tr("What")}<input name="title" value="${r.title}" required></label>
+      <label class="field">${ctx.tr("Remind")}<select name="reminded">${memberOptions(ctx.members("elder", "me", "adult"), r.reminded_member_id)}</select></label>
+      <label class="field">${ctx.tr("Amount ₹")}<input name="amount" type="number" min="0" value="${rupeesInput(r.amount_paise)}" placeholder="${ctx.tr("optional")}"></label>
       ${scheduleFields(r.schedule, ctx.todayIst())}
       ${editActions()}
     </form></li>`;
@@ -47,11 +47,11 @@ function row(ctx, r) {
     <li class="row ${r.active ? "" : "paused"}">
       <div class="main"><strong>${KIND[r.kind] ?? "📌"} ${r.title}${r.amount_paise != null ? ` · ${rupees(r.amount_paise)}` : ""}</strong>
         <small>${describe(r.schedule)}</small>
-        <small>For ${ctx.memberName(r.for_member_id)} → ${r.channel === "call" ? "📞 call to" : "🔔"} ${ctx.memberName(r.reminded_member_id)} · ${nextLabel(ctx, r)}</small></div>
+        <small>${r.channel === "call" ? ctx.tr("For {for} → 📞 call to {to}", { for: ctx.memberName(r.for_member_id), to: ctx.memberName(r.reminded_member_id) }) : ctx.tr("For {for} → 🔔 {to}", { for: ctx.memberName(r.for_member_id), to: ctx.memberName(r.reminded_member_id) })} · ${nextLabel(ctx, r)}</small></div>
       <div class="side wrap">
         ${r.active ? "" : chip("paused", { paused: "mute" }, { paused: "paused" })}
-        ${managed ? html`<button class="btn sm" data-tab="${managed[0]}">${managed[1]} →</button>` : html`<button class="btn sm" data-action="edit" data-key="${key(r)}">Edit</button>`}
-        <button class="btn sm" data-action="toggle" data-id="${r.id}" data-active="${r.active ? "0" : "1"}">${r.active ? "Pause" : "Resume"}</button>
+        ${managed ? html`<button class="btn sm" data-tab="${managed[0]}">${ctx.tr(managed[1])} →</button>` : html`<button class="btn sm" data-action="edit" data-key="${key(r)}">${ctx.tr("Edit")}</button>`}
+        <button class="btn sm" data-action="toggle" data-id="${r.id}" data-active="${r.active ? "0" : "1"}">${r.active ? ctx.tr("Pause") : ctx.tr("Resume")}</button>
         ${deleteButton(ctx, key(r))}
       </div>
     </li>`;
@@ -59,23 +59,23 @@ function row(ctx, r) {
 
 function groups(ctx) {
   const all = reminders(ctx);
-  if (!all.length) return html`<div class="card">${empty("No reminders yet. Add one on the right.")}</div>`;
-  return join(GROUPS.map(([id, label]) => {
+  if (!all.length) return html`<div class="card">${empty(ctx.tr("No reminders yet. Add one on the right."))}</div>`;
+  return join(GROUPS.map(([id, icon, label]) => {
     const rows = all.filter((r) => r.category === id);
     if (!rows.length) return "";
-    return html`<section class="card section"><h2>${label} <small>${rows.length}</small></h2><ul class="rows">${join(rows.map((r) => row(ctx, r)))}</ul></section>`;
+    return html`<section class="card section"><h2>${icon} ${ctx.tr(label)} <small>${rows.length}</small></h2><ul class="rows">${join(rows.map((r) => row(ctx, r)))}</ul></section>`;
   }));
 }
 
 function upcomingList(ctx) {
   const today = ctx.todayIst();
   const rows = ctx.data.upcoming.slice(0, 12);
-  if (!rows.length) return empty("Nothing in the next few days.");
+  if (!rows.length) return empty(ctx.tr("Nothing in the next few days."));
   return html`<ul class="rows compact">${join(rows.map((u) => html`
     <li class="row">
       <div class="main"><strong>${KIND[u.kind] ?? "📌"} ${u.title}</strong>
-        <small>${dayLabel(istDate(u.at_ist), today)}, ${time12(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · said “${u.outcome_text}”` : ""}</small></div>
-      <div class="side">${chip(u.status)}${u.status === "delivered" && u.event_id ? html`<button class="btn sm" data-action="done" data-id="${u.event_id}">Done</button>` : ""}</div>
+        <small>${dayText(istDate(u.at_ist), today)}, ${clock(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · ${ctx.tr("said “{text}”", { text: u.outcome_text })}` : ""}</small></div>
+      <div class="side">${chip(u.status)}${u.status === "delivered" && u.event_id ? html`<button class="btn sm" data-action="done" data-id="${u.event_id}">${ctx.tr("Done")}</button>` : ""}</div>
     </li>`))}</ul>`;
 }
 
@@ -83,13 +83,13 @@ function addForm(ctx) {
   const elder = ctx.members("elder")[0];
   return html`
     <form class="form" data-form="add" data-repeat="once">
-      <label class="field full">What<input name="title" placeholder="Eye check-up at City Care" required></label>
-      <label class="field">Kind<select name="kind">${join(ADDABLE.map(([k, label]) => html`<option value="${k}">${KIND[k]} ${label}</option>`))}</select></label>
-      <label class="field">For<select name="for">${memberOptions(ctx.members("me", "adult", "elder", "child"), elder?.id)}</select></label>
-      <label class="field">Remind<select name="reminded">${memberOptions(ctx.members("elder", "me", "adult"), ctx.owner()?.id)}</select></label>
-      <label class="field">Amount ₹<input name="amount" type="number" min="0" placeholder="optional"></label>
+      <label class="field full">${ctx.tr("What")}<input name="title" placeholder="${ctx.tr("Eye check-up at City Care")}" required></label>
+      <label class="field">${ctx.tr("Kind")}<select name="kind">${join(ADDABLE.map(([k, label]) => html`<option value="${k}">${KIND[k]} ${ctx.tr(label)}</option>`))}</select></label>
+      <label class="field">${ctx.tr("For")}<select name="for">${memberOptions(ctx.members("me", "adult", "elder", "child"), elder?.id)}</select></label>
+      <label class="field">${ctx.tr("Remind")}<select name="reminded">${memberOptions(ctx.members("elder", "me", "adult"), ctx.owner()?.id)}</select></label>
+      <label class="field">${ctx.tr("Amount ₹")}<input name="amount" type="number" min="0" placeholder="${ctx.tr("optional")}"></label>
       ${scheduleFields({ type: "once", at: `${ctx.todayIst()}T18:00:00+05:30` }, ctx.todayIst())}
-      <div class="actions"><button class="btn primary">Add reminder</button><small class="muted">Parents get a phone call; everyone else gets a notification.</small></div>
+      <div class="actions"><button class="btn primary">${ctx.tr("Add reminder")}</button><small class="muted">${ctx.tr("Parents get a phone call; everyone else gets a notification.")}</small></div>
     </form>`;
 }
 
@@ -104,23 +104,23 @@ export default {
       <div class="cols">
         <div class="grid">${groups(ctx)}</div>
         <div class="grid sticky">
-          <div class="card"><h2>Add a reminder</h2>${addForm(ctx)}</div>
-          <div class="card"><h2>Coming up <small>Next few days</small></h2>${upcomingList(ctx)}</div>
+          <div class="card"><h2>${ctx.tr("Add a reminder")}</h2>${addForm(ctx)}</div>
+          <div class="card"><h2>${ctx.tr("Coming up")} <small>${ctx.tr("Next few days")}</small></h2>${upcomingList(ctx)}</div>
         </div>
       </div>`;
   },
   actions: {
     ...sharedActions,
     done(ctx, d) {
-      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/events/${d.id}/done`, { method: "POST" }), "Marked done.");
+      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/events/${d.id}/done`, { method: "POST" }), ctx.tr("Marked done."));
     },
     toggle(ctx, d, b) {
       const active = d.active === "1";
-      ctx.run(() => ctx.api(url(ctx, d.id), { method: "PATCH", body: { active } }), active ? "Resumed." : "Paused. No reminders until you resume.", b);
+      ctx.run(() => ctx.api(url(ctx, d.id), { method: "PATCH", body: { active } }), active ? ctx.tr("Resumed.") : ctx.tr("Paused. No reminders until you resume."), b);
     },
     delete(ctx, d, b) {
       ctx.confirming = null;
-      ctx.run(() => ctx.api(url(ctx, d.key.split(":")[1]), { method: "DELETE" }), "Reminder removed.", b);
+      ctx.run(() => ctx.api(url(ctx, d.key.split(":")[1]), { method: "DELETE" }), ctx.tr("Reminder removed."), b);
     },
   },
   forms: {
@@ -142,7 +142,7 @@ export default {
         form.reset();
         form.dataset.repeat = "once";
         await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
-      }, "Reminder added.");
+      }, ctx.tr("Reminder added."));
     },
     edit(ctx, f, form) {
       const reminded = Number(f.get("reminded"));
@@ -152,7 +152,7 @@ export default {
           body: { title: f.get("title"), reminded_member_id: reminded, amount_paise: paise(f.get("amount")), schedule: readSchedule(f), channel: channelFor(ctx, reminded).channel },
         });
         ctx.editing = null;
-      }, "Saved.");
+      }, ctx.tr("Saved."));
     },
   },
 };

@@ -1,7 +1,9 @@
-import { $, AUTH_TOKEN_KEY, api, dayLabel, html, istDate, join, time12, toast } from "../lib.js";
+import { $, AUTH_TOKEN_KEY, api, dayLabel, fill, html, istDate, join, time12, toast, wireMenus } from "../lib.js";
 import { pickerOptions, storedLanguage } from "../languages.js";
 import { familyStrings } from "./i18n.js";
+import { translated } from "./catalog.js";
 import { watchReturns } from "./handoff.js";
+import { clock } from "./ui.js";
 import activity from "./activity.js";
 import home from "./home.js";
 import today from "./today.js";
@@ -15,10 +17,12 @@ import people from "./people.js";
 import applinks from "./applinks.js";
 import users from "./users.js";
 import kids from "./kids.js";
+import settings from "./settings.js";
 import { mountAssist } from "./assist.js";
-import { applyTheme, fillPicker } from "../themes.js";
+import { askOnce, checkUrgent } from "./alarm.js";
+import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes.js";
 
-const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users, kids];
+const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users, kids, settings];
 const POLL_MS = 3000;
 const ENTER_MS = 1400;
 const TAB_ICONS = {
@@ -35,6 +39,7 @@ const TAB_ICONS = {
   applinks: "🔗",
   users: "🔐",
   kids: "🧒",
+  settings: "⚙️",
 };
 const TAB_DESC = {
   today: "Wellbeing status, unhandled alerts, approvals & upcoming calendar",
@@ -52,7 +57,7 @@ const PILLARS = [
   { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders] },
   { id: "health", key: "groupHealth", tabs: [medical] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
-  { id: "family", key: "family", tabs: [people, kids, users] },
+  { id: "family", key: "family", tabs: [people, kids, users, settings] },
 ];
 const LANG_KEY = "familyLang";
 const CLOCK_OPEN_KEY = "demoClockOpen";
@@ -101,12 +106,26 @@ const ctx = {
   owner() {
     return ctx.members("me")[0];
   },
+  prefs() {
+    return ctx.data?.settings ?? {};
+  },
+  elderName() {
+    const elder = ctx.members("elder")[0];
+    return elder?.form_of_address || elder?.name || ctx.prefs().elder_nickname || "";
+  },
+  say(text, vars = {}) {
+    return fill(text, { elder: ctx.elderName(), assistant: ctx.prefs().assistant_name ?? "", ...vars });
+  },
+  tr(text, vars = {}) {
+    return ctx.say(translated(text, ctx.lang), vars);
+  },
 };
 ctx.t = familyStrings(ctx.lang);
 window.__raagCtx = ctx;
+wireMenus();
 applyTheme("family");
 fillPicker($("#theme"), "family", ctx.lang);
-$("#theme").addEventListener("change", (ev) => applyTheme("family", ev.target.value));
+$("#theme").addEventListener("change", (ev) => chooseTheme("family", ev.target.value));
 const syncAssist = mountAssist(ctx, (id) => navigateTo(TABS.find((t) => t.id === id)));
 
 if (location.hash) {
@@ -145,11 +164,11 @@ function renderSectionBanner() {
   bar.hidden = false;
   const pillar = pillarFor(ctx.tab);
   const siblings = pillar && pillar.tabs.length > 1
-    ? html`<div class="sibling-links" aria-label="Related sections">
+    ? html`<div class="sibling-links" aria-label="${ctx.tr("Related sections")}">
         ${join(
           pillar.tabs.map((t) => {
             const b = tabBadge(t);
-            return html`<a class="sib-link ${t === ctx.tab ? "current" : ""}" href="${routeUrl(t)}" data-tab="${t.id}"><span aria-hidden="true">${TAB_ICONS[t.id] ?? ""}</span> ${ctx.t[t.id] ?? t.label}${b ? html`<span class="count">${b}</span>` : ""}</a>`;
+            return html`<a class="sib-link ${t === ctx.tab ? "current" : ""}" href="${routeUrl(t)}" data-tab="${t.id}"><span aria-hidden="true">${TAB_ICONS[t.id] ?? ""}</span> ${ctx.t[t.id] ?? ctx.tr(t.label)}${b ? html`<span class="count">${b}</span>` : ""}</a>`;
           }),
         )}
       </div>`
@@ -161,8 +180,8 @@ function renderSectionBanner() {
       <div class="sec-head-left">
         <a class="crumb-home" href="/family" data-tab="home">← ${ctx.t.home ?? "Home"}</a>
         <div class="sec-title-block">
-          <h2><span>${TAB_ICONS[ctx.tab.id] ?? ""}</span> ${ctx.t[ctx.tab.id] ?? ctx.tab.label}</h2>
-          <p>${TAB_DESC[ctx.tab.id] ?? ""}</p>
+          <h2><span>${TAB_ICONS[ctx.tab.id] ?? ""}</span> ${ctx.t[ctx.tab.id] ?? ctx.tr(ctx.tab.label)}</h2>
+          <p>${ctx.tr(TAB_DESC[ctx.tab.id] ?? "")}</p>
         </div>
       </div>
       ${siblings}`,
@@ -173,20 +192,20 @@ function welcomeScreen() {
   return html`
     <div class="welcome-hero card">
       <div class="welcome-copy">
-        <span class="chip warn">Interactive Demo Ready</span>
+        <span class="chip warn">${ctx.tr("Interactive Demo Ready")}</span>
         <h2>${ctx.t.welcome}</h2>
         <p class="muted">${ctx.t.welcomeBody}</p>
         <div class="welcome-actions">
           <button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.t.startDemo}</button>
-          <a class="btn" href="/family/users" data-tab="users">🔐 Sign in / Create account</a>
-          <a class="btn" href="/">← Raag Product Overview</a>
+          <a class="btn" href="/family/users" data-tab="users">🔐 ${ctx.tr("Sign in / Create account")}</a>
+          <a class="btn" href="/">← ${ctx.tr("Raag Product Overview")}</a>
         </div>
       </div>
       <div class="welcome-preview">
-        <div class="mini-pillar"><strong>📞 Care &amp; Calls</strong><small>Today · Phone simulator · Reminders</small></div>
-        <div class="mini-pillar"><strong>🩺 Health</strong><small>Profile · Medicines · BP trends · Bookings</small></div>
-        <div class="mini-pillar"><strong>🏠 Home &amp; Money</strong><small>House bills · Monthly expenses · Local orders</small></div>
-        <div class="mini-pillar"><strong>👪 Family &amp; Elder</strong><small>Members · Voice postcards · Bedtime stories</small></div>
+        <div class="mini-pillar"><strong>📞 ${ctx.tr("Care & Calls")}</strong><small>${ctx.tr("Today · Phone simulator · Reminders")}</small></div>
+        <div class="mini-pillar"><strong>🩺 ${ctx.tr("Health")}</strong><small>${ctx.tr("Profile · Medicines · BP trends · Bookings")}</small></div>
+        <div class="mini-pillar"><strong>🏠 ${ctx.tr("Home & Money")}</strong><small>${ctx.tr("House bills · Monthly expenses · Local orders")}</small></div>
+        <div class="mini-pillar"><strong>👪 ${ctx.tr("Family & Elder")}</strong><small>${ctx.tr("Members · Voice postcards · Bedtime stories")}</small></div>
       </div>
     </div>`;
 }
@@ -223,10 +242,15 @@ function syncClockDrawer() {
 function renderChrome() {
   document.documentElement.lang = ctx.lang.slice(0, 2);
   document.querySelectorAll("[data-t]").forEach((el) => {
-    if (el.id !== "family-label" || !ctx.data) el.textContent = ctx.t[el.dataset.t];
+    if (el.id !== "family-label" || !ctx.data) el.textContent = el.dataset.t === "title" && ctx.prefs().hub_title ? `Raag · ${ctx.prefs().hub_title}` : ctx.t[el.dataset.t];
   });
   $("#lang").innerHTML = pickerOptions(ctx.lang);
   $("#lang").setAttribute("aria-label", ctx.t.language);
+  document.querySelectorAll("[data-tr]").forEach((el) => {
+    el.textContent = ctx.tr(el.dataset.tr);
+  });
+  document.querySelectorAll("[data-tr-aria]").forEach((el) => el.setAttribute("aria-label", ctx.tr(el.dataset.trAria)));
+  document.querySelectorAll("[data-tr-title]").forEach((el) => el.setAttribute("title", ctx.tr(el.dataset.trTitle)));
   const backBtn = $("#back-hub");
   if (backBtn) backBtn.textContent = `← ${ctx.t.home ?? "Home"}`;
   syncClockDrawer();
@@ -235,7 +259,7 @@ function renderChrome() {
 function renderHeader() {
   const accBtn = $("#account-btn");
   if (accBtn) {
-    accBtn.textContent = ctx.authUser ? `👤 ${ctx.authUser.name}` : "🔐 Sign in";
+    accBtn.textContent = ctx.authUser ? `👤 ${ctx.authUser.name}` : `🔐 ${ctx.tr("Sign in")}`;
   }
   $("#signout").hidden = !ctx.authUser;
   const d = ctx.data;
@@ -244,7 +268,8 @@ function renderHeader() {
     if (seedBtn) seedBtn.textContent = ctx.t.startDemo;
     return;
   }
-  if (seedBtn) seedBtn.textContent = "↻ Reset demo";
+  if (seedBtn) seedBtn.textContent = `↻ ${ctx.tr("Reset demo")}`;
+  syncPrefs();
   const adults = d.members.filter((m) => m.role !== "child").map((m) => m.form_of_address || m.name);
   const kids = d.members.filter((m) => m.role === "child").length;
   $("#family-label").textContent = `${adults.join(", ")}${kids ? ` · 🧒 ${kids}` : ""}`;
@@ -255,6 +280,18 @@ function renderHeader() {
     $("#elder-home").textContent = `👵 ${elder.form_of_address || elder.name} · ${ctx.t.home}`;
     $("#elder-home").hidden = false;
   }
+}
+
+let prefsSeen = "";
+
+function syncPrefs() {
+  const seen = JSON.stringify(ctx.prefs());
+  if (seen === prefsSeen) return;
+  prefsSeen = seen;
+  setThemeDefaults(ctx.prefs().themes);
+  applyTheme("family");
+  fillPicker($("#theme"), "family", ctx.lang);
+  renderChrome();
 }
 
 async function load() {
@@ -315,6 +352,7 @@ function refresh(force = false) {
       renderHeader();
       renderSectionBanner();
       renderPage(force);
+      checkUrgent(ctx);
     })
     .catch(() => {})
     .finally(() => {
@@ -382,7 +420,7 @@ async function seedDemo(button) {
     ctx.extra = {};
     localStorage.setItem("familyId", res.id);
     await api("/v1/tick", { method: "POST" });
-  }, `${ctx.t.ready} 8:55 am`, button);
+  }, `${ctx.t.ready} ${clock("2000-01-01T08:55")}`, button);
 }
 
 $("#clock-toggle")?.addEventListener("click", () => {
@@ -462,3 +500,4 @@ refresh(true).then(checkReturns);
 setInterval(() => {
   if (!document.hidden) refresh();
 }, POLL_MS);
+document.addEventListener("click", askOnce, { once: true });

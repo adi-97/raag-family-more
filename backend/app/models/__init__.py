@@ -6,6 +6,7 @@ from app.models.favourites import Favourite
 from app.models.joys import JoyLog, JoySession
 from app.models.kids import KidCard, KidStar
 from app.models.photos import MemberPhoto
+from app.models.todos import Todo
 from app.models.voice import VoiceClip
 from app.models.closeness import ChatTurn, Conversation, Postcard, Story, TranslationStatus
 from app.models.core import (
@@ -50,6 +51,7 @@ __all__ = [
     "KidStar",
     "JoySession",
     "MemberPhoto",
+    "Todo",
     "Bill", "BillCategory", "BillFrequency",
     "CaptureDecision", "CaptureVerdict",
     "MedicalProfile", "MedicalRecord", "RecordKind",

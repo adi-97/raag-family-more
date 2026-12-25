@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import features, sarvam
-from app.api import families, link, sim, system
+from app.api import families, guard, link, sim, system
 from app.db import init_db, make_engine, make_session_factory
 from app.providers import SimulatorProvider
 from app.worker import Clock, start_background
@@ -77,6 +77,7 @@ def create_app(database_url: str | None = None, run_worker: bool | None = None) 
     app = FastAPI(title="Family care backend", lifespan=lifespan)
     app.state.factory, app.state.clock, app.state.provider = factory, clock, provider
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+    guard.install(app, demo_mode)
     for router in [*ROUTERS, *(DEMO_ROUTERS if demo_mode else []), *features.routers()]:
         app.include_router(router)
     _mount_web(app)

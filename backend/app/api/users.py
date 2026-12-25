@@ -1,6 +1,9 @@
 from datetime import datetime
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+import segno
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -401,3 +404,15 @@ def rotate_member_link(
     new_token = svc.rotate_elder_token(member)
     session.commit()
     return {"member_id": member.id, "link_token": new_token}
+
+
+@router.get("/v1/families/{family_id}/members/{member_id}/link_qr")
+def member_link_qr(family_id: int, member_id: int, origin: str = Query(max_length=200), session: Session = Depends(get_session)):
+    family_or_404(session, family_id)
+    member = member_in_family(session, family_id, member_id)
+    parts = urlsplit(origin)
+    if member.role != Role.ELDER or parts.scheme not in ("http", "https") or not parts.netloc or parts.path not in ("", "/"):
+        raise HTTPException(422, "send the page origin of an elder link")
+    page = f"{parts.scheme}://{parts.netloc}/link/{member.link_token}"
+    svg = segno.make(page, error="m").svg_inline(scale=6, border=2, dark="#1b2b3a", light="#ffffff")
+    return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

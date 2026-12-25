@@ -142,6 +142,7 @@ class FamilySettings(Base):
     inbound_start: Mapped[str] = mapped_column(String(5), default="08:00")
     inbound_end: Mapped[str] = mapped_column(String(5), default="20:00")
     standing_limit_paise: Mapped[int] = mapped_column(Integer, default=0)
+    prefs: Mapped[dict | None] = mapped_column(JSON)
 
     family: Mapped[Family] = relationship(back_populates="settings")
 
@@ -211,6 +212,7 @@ class Medicine(Base):
     name: Mapped[str] = mapped_column(String(120))
     instructions: Mapped[str | None] = mapped_column(String(200))
     tablets_left: Mapped[int | None] = mapped_column(Integer)
+    low_warned_on: Mapped[date | None] = mapped_column(Date)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 

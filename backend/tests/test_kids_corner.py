@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.main import create_app
-from app.models import Member, Notification, ParentConsent, Postcard, Story
+from app.models import Member, Notification, ParentConsent, Postcard
 from app.services import hearing, kids_corner, translation
 from app.services.kids_corner import kid_mode, word_matches
 

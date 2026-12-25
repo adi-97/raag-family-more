@@ -8,6 +8,9 @@
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/img/raag-mark.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&display=swap">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/vintage.css">
@@ -15,16 +18,24 @@
   <link rel="stylesheet" href="/static/css/calm.css">
   <link rel="stylesheet" href="/static/css/themes.css">
   <script type="module" src="/static/js/home.js"></script>
+  <script type="module" src="/static/js/sneham-float.js"></script>
 </head>
-<body class="home castle-world">
+<body class="home castle-world" data-sneham="start">
   <div class="home-bar">
-    <button class="btn sm ghost" id="switch-role" type="button">Switch user</button>
-    <span class="home-account">
-      <select class="btn sm theme-select" id="theme" aria-label="Theme"></select>
+    <details class="menu"><summary class="menu-btn" aria-label="Menu" title="Menu">☰</summary><div class="menu-panel">
+      <div class="menu-group"><p class="menu-label">Screens</p>
+      <a class="btn sm elder-corner" id="elder-link" href="/elder"><span aria-hidden="true">👵</span> <span id="elder-label">Her screen</span></a>
+      <button class="btn sm" id="switch-role" type="button">Switch user</button>
+      </div>
+      <div class="menu-group"><p class="menu-label">Look</p>
+      <select class="lang-select" id="theme" aria-label="Theme"></select>
+      </div>
+      <div class="menu-group"><p class="menu-label">Account</p>
       <a class="btn sm" id="account" href="/family/users">🔐 Sign in</a>
       <button class="btn sm" id="signout" type="button" hidden>Sign out</button>
-    </span>
-    <a class="btn sm elder-corner" id="elder-link" href="/elder"><span aria-hidden="true">👵</span> Amma's screen</a>
+      </div>
+      <div class="menu-group" id="menu-help"></div>
+    </div></details>
   </div>
 
   <main class="home-shell">
@@ -43,11 +54,6 @@
     <section class="courtyard">
       <nav class="tiles" id="features" aria-label="Raag"></nav>
     </section>
-    <ul class="trust" aria-label="Raag's promises">
-      <li><span aria-hidden="true">🧮</span><span><b>Code checks money and doses.</b> Sarvam understands her words; Python decides what is saved, paid or called.</span></li>
-      <li><span aria-hidden="true">🔒</span><span><b>Her privacy stays hers.</b> "Don't tell the children" is kept private, and her voice is never stored.</span></li>
-      <li><span aria-hidden="true">🗣️</span><span><b>The AI always says it is an AI.</b> Every call opens by saying so, and stops if anyone objects.</span></li>
-    </ul>
   </main>
 
   <div class="castle-gate opening" aria-hidden="true"><span class="leaf left"></span><span class="leaf right"></span></div>
@@ -57,7 +63,7 @@
       <img src="/static/img/raag-mark.png" alt="" width="120" height="120">
       <h1 id="role-title">Who is using this phone?</h1>
       <button class="role-choice" type="button" data-role="admin"><span aria-hidden="true">🧑‍💼</span><span>Family admin</span></button>
-      <button class="role-choice" type="button" data-role="user"><span aria-hidden="true">👵</span><span>Amma · அம்மா</span></button>
+      <button class="role-choice" type="button" data-role="user"><span aria-hidden="true">👵</span><span id="role-elder">Grandparent · பாட்டி</span></button>
     </div>
   </div>
 </body>

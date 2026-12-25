@@ -68,3 +68,25 @@ def test_amma_cannot_message_children_or_read_others(client, fam):
     other = client.post(f"/v1/families/{fam}/postcards", json={"from_member_id": p["Rahul"]["id"], "to_member_id": p["Priya"]["id"], "text": "dinner?"}).json()
     client.put(f"/v1/families/{fam}/postcards/{other['id']}/audio", json={"audio": WEBM, "seconds": 2})
     assert client.get(f"/v1/link/{token}/postcards/{other['id']}/audio").status_code == 404
+
+
+def test_her_voice_message_is_written_down_and_translated(client, fam):
+    from app.services import hearing, translation
+    from app.services.hearing import NullTranscriber
+    from app.services.translation import NullTranslator
+    from tests.test_hear import FakeTranscriber
+    from tests.test_sim_voice import FakeTranslator
+
+    seen = FakeTranscriber("நான் நலமாக இருக்கிறேன்")
+    hearing.set_transcriber(seen)
+    translation.set_translator(FakeTranslator())
+    try:
+        p = people(client, fam)
+        r = client.post(f"/v1/link/{p['Kamala']['link_token']}/postcards", json={"to_member_id": p["Priya"]["id"], "audio": WEBM, "seconds": 9}).json()
+        assert r["original_text"] == "நான் நலமாக இருக்கிறேன்"
+        assert r["text"] == "[en-IN] நான் நலமாக இருக்கிறேன்" and r["translation_status"] == "done"
+        long = client.post(f"/v1/link/{p['Kamala']['link_token']}/postcards", json={"to_member_id": p["Priya"]["id"], "audio": WEBM, "seconds": 90}).json()
+        assert long["original_text"] == "🎤" and len(seen.seen) == 1
+    finally:
+        hearing.set_transcriber(NullTranscriber())
+        translation.set_translator(NullTranslator())

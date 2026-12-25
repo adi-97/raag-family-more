@@ -1,6 +1,6 @@
 :root {
   --terracotta: #c25b38;
-  --sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, "Helvetica Neue", Arial,
+  --sans: Inter, "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Malayalam", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, "Helvetica Neue", Arial,
     "Noto Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Kannada",
     "Noto Sans Malayalam", "Noto Sans Oriya", "Noto Sans Gurmukhi", "Noto Sans Telugu", "Nirmala UI", sans-serif;
   --serif: var(--sans);

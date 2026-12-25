@@ -26,7 +26,8 @@ from app.scheduler import register_periodic
 from app.services.dashboard import register_section
 from app.services.demo import DemoFamily, register_seeder
 from app.services.kids import announce_bedtime_story
-from app.services.translation import translate
+from app.services.lines import line
+from app.services.translation import reply_language, translate
 from app.timeutil import ist_date
 
 NUDGE_AFTER = timedelta(days=7)
@@ -40,7 +41,6 @@ CHAT_FINALS: list = []
 CHAT_RULES: list = []
 RECENT_POSTCARDS = 5
 SNIPPET = 80
-UNCLEAR_REPLY = "Who would you like to call?"
 HER, RAAG = "her", "raag"
 HISTORY_TURNS = 10
 HISTORY_CHARS = 400
@@ -439,7 +439,11 @@ def _remember(session: Session, elder: Member, her: str, reply: str | None, now:
 
 
 def chat_reply(session: Session, elder: Member, text: str, now: datetime, language: str | None = None) -> dict:
-    result = _chat_reply(session, elder, text, now, language or elder.language)
+    asked = language or elder.language
+    lang = reply_language(text, asked)
+    result = _chat_reply(session, elder, text, now, lang)
+    if lang != asked:
+        result.setdefault("language", lang)
     _remember(session, elder, text.strip(), result.get("reply"), now)
     return result
 
@@ -452,10 +456,10 @@ def _chat_reply(session: Session, elder: Member, text: str, now: datetime, langu
     matches = candidates_for(contacts, text, language)
     if len(matches) == 1:
         member = matches[0]
-        return {"reply": f"Calling {member.name}…", "action": {"call": member.id, **start_call(session, elder, member, now)}}
+        return {"reply": line("calling", language, name=member.name), "action": {"call": member.id, **start_call(session, elder, member, now)}}
     if (handled := _first(CHAT_FINALS, session, elder, text, now, language)) is not None:
         return handled
-    return {"reply": UNCLEAR_REPLY, "choices": [contact_out(m) for m in (matches or contacts)]}
+    return {"reply": line("who_to_call", language), "choices": [contact_out(m) for m in (matches or contacts)]}
 
 
 def seed_demo(session: Session, demo: DemoFamily, now: datetime) -> None:
@@ -469,7 +473,7 @@ def seed_demo(session: Session, demo: DemoFamily, now: datetime) -> None:
             original_text="Paati, I won the school quiz! Come and visit soon.",
             original_language=arjun.language,
             target_language=amma.language,
-            translated_text="അമ്മമ്മേ, ഞാൻ സ്കൂൾ ക്വിസിൽ ജയിച്ചു! വേഗം വരണേ.",
+            translated_text="பாட்டி, நான் பள்ளி வினாடி வினாவில் ஜெயிச்சேன்! சீக்கிரம் வந்து பாருங்க.",
             translation_status=TranslationStatus.DONE,
             created_at=now,
         )
@@ -480,7 +484,7 @@ def seed_demo(session: Session, demo: DemoFamily, now: datetime) -> None:
             elder_id=amma.id,
             for_child_id=kavya.id,
             kind="bedtime",
-            text="ഒരിക്കൽ ഒരു കൊച്ചാനക്കുട്ടി ഉണ്ടായിരുന്നു.",
+            text="ஒரு காலத்துல ஒரு குட்டி யானை இருந்துச்சு.",
             language=amma.language,
             translated_text="Once upon a time there was a little baby elephant.",
             translation_status=TranslationStatus.DONE,

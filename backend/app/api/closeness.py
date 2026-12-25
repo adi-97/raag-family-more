@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session, ist_iso, member_in_family
+from app.api.deps import family_or_404, get_now, get_session, member_in_family
+from app.timeutil import ist_iso
 from app.api.link import elder_for_token
 from app.languages import Language
 from app.model_log import work_slip

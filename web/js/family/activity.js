@@ -58,7 +58,7 @@ export default {
         ${join(ctx.members("elder").map((e) => nudge(ctx, e)))}
         <div class="card">
           <form class="update" data-form="update">
-            <input name="text" placeholder="${ctx.t.updateHint}" aria-label="${ctx.t.updateHint}" autocomplete="off">
+            <input name="text" placeholder="${ctx.say(ctx.t.updateHint)}" aria-label="${ctx.say(ctx.t.updateHint)}" autocomplete="off">
             ${canHear() ? html`<button type="button" class="btn" data-action="mic">🎙️ ${ctx.t.mic}</button>` : ""}
             <button class="btn primary">${ctx.t.send}</button>
           </form>

@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from app.languages import LANGUAGE_NAMES
 from app.model_log import record
 from app.models import Member, Role
-from app.services import closeness, joys
+from app.services import closeness, joys, prefs
 from app.services.kids import parent_of
+from app.services.lines import line
 
 REPLY_LIMIT = 300
 ACTIVITY_TOOLS = {
@@ -39,6 +40,55 @@ class NullPlanner:
 
 
 _planner: Planner = NullPlanner()
+
+
+class Decider(Protocol):
+    def decide(self, state: str, questions: dict) -> dict[str, tuple[str, float]] | None: ...
+
+
+class NullDecider:
+    def decide(self, state: str, questions: dict) -> dict[str, tuple[str, float]] | None:
+        return None
+
+
+_decider: Decider = NullDecider()
+SURE = 0.85
+NOBODY = "nobody"
+INTENTS = {
+    "call_family": "she wants to phone someone in her family now",
+    "tell_family": "she wants a message passed on to someone",
+    "activity": "she wants a game, riddle, song, story or the news",
+    "talk": "anything else, just chatting or asking something",
+}
+
+
+def get_decider() -> Decider:
+    return _decider
+
+
+def set_decider(decider: Decider) -> None:
+    global _decider
+    _decider = decider
+
+
+def quick_call(elder: Member, contacts: list[Member], text: str, language: str) -> ToolCall | None:
+    if not contacts:
+        return None
+    people = "; ".join(f"{m.name} ({m.relation or 'family'})" for m in contacts)
+    state = f"An elderly person is talking to her helper app in {LANGUAGE_NAMES.get(language, language)}. She said: {json.dumps(text, ensure_ascii=False)}. Her family: {people}."
+    who = {f"m{m.id}": f"{m.name}, her {m.relation or 'family member'}" for m in contacts} | {NOBODY: "no one in particular"}
+    try:
+        answers = get_decider().decide(state, {"intent": {"type": "choice", "criteria": INTENTS}, "who": {"type": "choice", "criteria": who}})
+    except Exception:
+        return None
+    if not answers:
+        return None
+    intent, sure_intent = answers.get("intent", ("", 0.0))
+    person, sure_person = answers.get("who", ("", 0.0))
+    if intent != "call_family" or person == NOBODY or min(sure_intent, sure_person) < SURE or person not in who:
+        return None
+    record("sarvam-prism", "decide", "call_family", said=text, who=person, confidence=round(min(sure_intent, sure_person), 3))
+    return ToolCall("call_family", {"member_id": int(person[1:]), "her_words": text})
 
 
 def get_planner() -> Planner:
@@ -110,12 +160,12 @@ def kids_text(kids: list[tuple[Member, Member | None]]) -> str:
     )
 
 
-def system_prompt(elder: Member, contacts: list[Member], language: str, open_activity: dict | None = None, turns=(), kids=()) -> str:
+def system_prompt(elder: Member, contacts: list[Member], language: str, open_activity: dict | None = None, turns=(), kids=(), assistant: str = "Sneham") -> str:
     people = "; ".join(f"{m.id} = {m.name} ({m.relation or m.form_of_address or 'family'})" for m in contacts) or "none"
     name = elder.form_of_address or elder.name
     tongue = LANGUAGE_NAMES.get(language, "English")
     return (
-        f"You are Sneham, Raag's assistant: a warm, polite young woman who keeps {name} company. She is elderly and speaks {tongue}; she may mix in English words. "
+        f"You are {assistant}, Raag's assistant: a warm, polite young woman who keeps {name} company. She is elderly and speaks {tongue}; she may mix in English words. "
         f"Always call her {name}, never anna, akka, அக்கா, அண்ணா, दीदी, ചേച്ചി, sir or any other name, and use the respectful forms of her language, like a caring granddaughter: நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ. "
         f"Her family she can call: {people}. When she names a person, use only that person, never someone else. "
         "Only when she uses a relation word, such as son or daughter, that matches no one listed, choose the closest person (a son-in-law for a son). "
@@ -153,6 +203,19 @@ def _member(call: ToolCall, contacts: list[Member], text: str, family: list[Memb
     return member
 
 
+def _offered_parent(session: Session, elder: Member, call: ToolCall, contacts: list[Member], text: str, now: datetime, language: str, family: list[Member]) -> Member | None:
+    parent = next((m for m in contacts if m.id == call.args.get("member_id")), None)
+    if parent is None or not (closeness.wants_call(text, language) or joys.agrees(text)):
+        return None
+    turns = closeness.recent_turns(session, elder, now)
+    offer = next((t for t in reversed(turns) if t.speaker == closeness.RAAG), None)
+    asked = next((t for t in reversed(turns) if t.speaker == closeness.HER), None)
+    if offer is None or asked is None or not _names(parent, offer.text):
+        return None
+    kids = [m for m in family if m.role == Role.CHILD and _names(m, asked.text)]
+    return parent if any(getattr(parent_of(session, k), "id", None) == parent.id for k in kids) else None
+
+
 def agent_reply(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
     if elder.role != Role.ELDER or not text.strip():
         return None
@@ -160,7 +223,10 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
     family = list(session.scalars(select(Member).where(Member.family_id == elder.family_id, Member.id != elder.id)))
     kids = [(m, parent_of(session, m)) for m in family if m.role == Role.CHILD]
     open_ = joys.open_activity(session, elder, now, language)
-    system = system_prompt(elder, contacts, language, open_, closeness.recent_turns(session, elder, now), kids)
+    quick = None if open_ else quick_call(elder, contacts, text, language)
+    if quick is not None and (fast := act(session, elder, quick, contacts, text, now, language, family)) is not None:
+        return fast
+    system = system_prompt(elder, contacts, language, open_, closeness.recent_turns(session, elder, now), kids, prefs.assistant_name(session, elder.family_id))
     try:
         call = get_planner().plan(system, text, tools_for(contacts, open_))
         if call is not None and call.name == "continue_activity" and open_:
@@ -182,8 +248,10 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
     if call.name == "call_family":
         member = _member(call, contacts, text, family)
         if member is None or not (closeness.wants_call(text, language) or _names(member, text)):
+            member = _offered_parent(session, elder, call, contacts, text, now, language, family)
+        if member is None:
             return None
-        return {"reply": f"Calling {member.name}…", "action": {"call": member.id, **closeness.start_call(session, elder, member, now)}}
+        return {"reply": line("calling", language, name=member.name), "action": {"call": member.id, **closeness.start_call(session, elder, member, now)}}
     if call.name == "tell_family":
         member = _member(call, contacts, text, family)
         message = str(call.args.get("message", "")).strip()

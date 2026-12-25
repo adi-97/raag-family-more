@@ -9,6 +9,20 @@ MAX_SPEAK_CHARS = 500
 SPOKEN_CACHE = 64
 
 
+def audio_kind(data: bytes) -> tuple[str, str] | None:
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "audio/webm", "webm"
+    if data.startswith(b"OggS"):
+        return "audio/ogg", "ogg"
+    if data[4:8] == b"ftyp":
+        return "audio/mp4", "m4a"
+    if data.startswith(b"RIFF") and data[8:12] == b"WAVE":
+        return "audio/wav", "wav"
+    if data.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3")):
+        return "audio/mpeg", "mp3"
+    return None
+
+
 class Transcriber(Protocol):
     def transcribe(self, audio: bytes, language: str) -> str | None: ...
 

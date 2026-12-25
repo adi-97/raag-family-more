@@ -1,11 +1,14 @@
+import { UI_LANGS, pick } from "./languages.js";
 import { ELDER_THEMES, applyTheme, currentTheme, nextTheme, themeName } from "./themes.js";
 
 const PAGES = [
-  { id: "assistant-card", icon: "💬", label: { ta: "பேசு", en: "Talk", hi: "बात", ml: "സംസാരം" } },
-  { id: "contacts-card", icon: "📞", label: { ta: "குடும்பம்", en: "Family", hi: "परिवार", ml: "കുടുംബം" } },
-  { id: "messages", icon: "💌", label: { ta: "செய்திகள்", en: "Messages", hi: "संदेश", ml: "സന്ദേശം" } },
-  { id: "favourites", icon: "🎵", label: { ta: "பிடித்தவை", en: "Favourites", hi: "पसंद", ml: "ഇഷ്ടം" } },
-  { id: "voice-notes", icon: "🎙️", label: { ta: "குரல்", en: "Voice", hi: "आवाज़", ml: "ശബ്ദം" } },
+  { id: "assistant-card", icon: "💬", label: ["Talk", "பேசு", "बात", "സംസാരം", "কথা বলুন", "વાત", "ಮಾತುಕತೆ", "बोलणे", "କଥାବାର୍ତ୍ତା", "ਗੱਲਬਾਤ", "మాట్లాడు"] },
+  { id: "today", icon: "☀️", label: ["Today", "இன்று", "आज", "ഇന്ന്", "আজ", "આજે", "ಇಂದು", "आज", "ଆଜି", "ਅੱਜ", "ఈరోజు"] },
+  { id: "contacts-card", icon: "📞", label: ["Family", "குடும்பம்", "परिवार", "കുടുംബം", "পরিবার", "કુટુંબ", "ಕುಟುಂಬ", "कुटुंब", "ପରିବାର", "ਪਰਿਵਾਰ", "కుటుంబం"] },
+  { id: "messages", icon: "💌", label: ["Messages", "செய்திகள்", "संदेश", "സന്ദേശം", "বার্তা", "સંદેશાઓ", "ಸಂದೇಶಗಳು", "संदेश", "ସନ୍ଦେଶଗୁଡ଼ିକ", "ਸੁਨੇਹੇ", "సందేశాలు"] },
+  { id: "news", icon: "📰", label: ["News", "நாளிதழ்", "खबरें", "വാർത്ത", "সংবাদ", "સમાચાર", "ಸುದ್ದಿ", "बातमी", "ସମ୍ବାଦ", "ਖ਼ਬਰਾਂ", "వార్తలు"] },
+  { id: "favourites", icon: "🎵", label: ["Favourites", "பிடித்தவை", "पसंद", "ഇഷ്ടം", "প্রিয় বিষয়সমূহ", "મનપસંદ", "ಇಷ್ಟವಾದವುಗಳು", "आवडीचे", "ପ୍ରିୟ", "ਮਨਪਸੰਦ", "ఇష్టమైనవి"] },
+  { id: "voice-notes", icon: "🎙️", label: ["Voice", "குரல்", "आवाज़", "ശബ്ദം", "কণ্ঠস্বর", "અવાજ", "ಧ್ವನಿ", "आवाज", "ସ୍ୱର", "ਆਵਾਜ਼", "స్వరం"] },
 ];
 const TURN_MS = 320;
 const SWIPE_PX = 60;
@@ -17,7 +20,7 @@ nav.setAttribute("aria-label", "Raag");
 let current = PAGES[0].id;
 let lastIndex = 0;
 
-const lang = () => document.documentElement.lang || "ta";
+const lang = () => UI_LANGS.find((l) => l.startsWith(document.documentElement.lang)) ?? "ta-IN";
 const sectionOf = (id) => document.getElementById(id);
 const available = () => PAGES.filter((p) => {
   const el = sectionOf(p.id);
@@ -28,7 +31,7 @@ function paintTabs() {
   const pages = available();
   if (!pages.some((p) => p.id === current)) current = pages[0]?.id ?? current;
   nav.innerHTML = pages
-    .map((p) => `<button type="button" class="book-tab${p.id === current ? " on" : ""}" data-page="${p.id}" aria-pressed="${p.id === current}"><span aria-hidden="true">${p.icon}</span><span>${p.label[lang()] ?? p.label.en}</span></button>`)
+    .map((p) => `<button type="button" class="book-tab${p.id === current ? " on" : ""}" data-page="${p.id}" aria-pressed="${p.id === current}"><span aria-hidden="true">${p.icon}</span><span>${pick(p.label, lang())}</span></button>`)
     .join("");
 }
 
@@ -120,4 +123,5 @@ new MutationObserver(() => {
   paintTheme();
 }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 document.addEventListener("raag:open-page", (event) => show(event.detail));
+document.addEventListener("raag:theme", paintTheme);
 refresh();

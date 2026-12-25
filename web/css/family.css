@@ -87,6 +87,13 @@ form.form .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: 
 .phone .say { background: rgba(253, 229, 138, .08); border-radius: 14px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
 .phone .say.family { background: rgba(245, 192, 74, .22); }
 .phone .say .who { font-size: 11px; color: #d9c28a; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.phone .say .said { margin-top: 4px; font-size: 15px; color: #fde68a; }
+.phone .say .said:empty { display: none; }
+.phone .say.speaking { outline: 2px solid #f5c04a; box-shadow: 0 0 0 6px rgba(245, 192, 74, .18); }
+.phone .play-call { width: 100%; margin: 4px 0 8px; }
+.phone .voice-checkin { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.phone .btn.busy { background: #f5c04a; color: #2c2412; animation: castle-sway .8s ease-in-out infinite; }
+.phone .captured:empty { display: none; }
 .phone input { width: 100%; border-radius: 10px; border: 0; padding: 9px 11px; color: var(--ink); }
 .phone .quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
 .phone .quick .btn { background: rgba(253, 229, 138, .1); color: #fdf0cf; border-color: rgba(253, 229, 138, .25); }
@@ -579,6 +586,7 @@ label.check input { width: 22px; height: 22px; flex: none; margin-top: 2px; acce
 body.family .assist { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font: inherit; }
 body.family .assist[hidden] { display: none; }
 body.family .assist-pill { display: inline-flex; align-items: center; gap: 6px; padding: 12px 20px; border: 2px solid #e9a93a; border-radius: 999px; background: #3d4b5c; color: #f6efe1; font-size: 1rem; cursor: pointer; box-shadow: 0 10px 24px -10px rgba(44, 56, 70, 0.7); transition: transform .15s ease; }
+body.family .assist-face { width: 34px; height: 34px; margin: -8px 0 -8px -10px; border-radius: 50%; background: #fff6e7; }
 body.family .assist-pill:hover { transform: translateY(-2px); }
 body.family .assist.open .assist-pill { background: #e9a93a; color: #2c2412; }
 body.family .assist-panel { width: min(420px, calc(100vw - 40px)); padding: 16px; border: 1px solid rgba(120, 98, 62, 0.25); border-radius: 12px; background: rgba(255, 252, 244, 0.96); box-shadow: 0 18px 40px -16px rgba(44, 56, 70, 0.55); animation: castle-rise .25s ease-out; }
@@ -591,3 +599,8 @@ body.family .assist-form button { padding: 0 14px; border: 0; border-radius: 10p
 body.family .assist-form .assist-mic { background: #ece3cf; color: #2c3846; }
 body.family .assist-form .assist-mic.live { background: #e9a93a; animation: castle-sway .8s ease-in-out infinite; }
 @media (max-width: 640px) { body.family .assist { right: 12px; bottom: 12px; } }
+.link-qr { display: grid; justify-items: start; gap: 6px; margin-top: 10px; }
+.link-qr svg { width: 180px; height: 180px; border-radius: 10px; }
+.link-qr small { max-width: 320px; color: var(--muted, #5b6472); }
+.stock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.stock input { width: 92px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, #d7e3da); font: inherit; }

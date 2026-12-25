@@ -1,5 +1,6 @@
 import { html, join } from "../lib.js";
 import { CUSTOM, safeUrl } from "./apps.js";
+import { tr } from "./ui.js";
 
 const ICONS = {
   electricity: "💡", water: "🚰", gas: "🔥", phone: "📱", internet: "🌐", rent: "🏠", maintenance: "🛠️",
@@ -14,9 +15,9 @@ function appRow(app, i, count) {
     <span class="app-rank">${i + 1}</span>
     <a class="app-name" href="${app.url}" target="_blank" rel="noopener">${app.label} <span aria-hidden="true">↗</span></a>
     <span class="app-tools">
-      <button class="btn sm icon" data-action="app-move" data-id="${app.id}" data-to="${i - 1}" ${i === 0 ? "disabled" : ""} aria-label="Move ${app.label} up">↑</button>
-      <button class="btn sm icon" data-action="app-move" data-id="${app.id}" data-to="${i + 1}" ${i === count - 1 ? "disabled" : ""} aria-label="Move ${app.label} down">↓</button>
-      <button class="btn sm icon danger" data-action="app-remove" data-id="${app.id}" aria-label="Remove ${app.label}">✕</button>
+      <button class="btn sm icon" data-action="app-move" data-id="${app.id}" data-to="${i - 1}" ${i === 0 ? "disabled" : ""} aria-label="${tr("Move {app} up", { app: app.label })}">↑</button>
+      <button class="btn sm icon" data-action="app-move" data-id="${app.id}" data-to="${i + 1}" ${i === count - 1 ? "disabled" : ""} aria-label="${tr("Move {app} down", { app: app.label })}">↓</button>
+      <button class="btn sm icon danger" data-action="app-remove" data-id="${app.id}" aria-label="${tr("Remove {app}", { app: app.label })}">✕</button>
     </span>
   </li>`;
 }
@@ -26,15 +27,15 @@ function purposeCard(ctx, p) {
   const choices = data(ctx).catalog.filter((c) => !used.has(c.key));
   return html`<div class="card app-card">
     <h2><span aria-hidden="true">${ICONS[p.key] ?? "🔗"}</span> ${p.label}</h2>
-    ${p.apps.length ? html`<ol class="app-list">${join(p.apps.map((a, i) => appRow(a, i, p.apps.length)))}</ol>` : html`<p class="empty">No app yet.</p>`}
+    ${p.apps.length ? html`<ol class="app-list">${join(p.apps.map((a, i) => appRow(a, i, p.apps.length)))}</ol>` : html`<p class="empty">${ctx.tr("No app yet.")}</p>`}
     <form class="app-add" data-form="app-add" data-purpose="${p.key}">
-      <select name="app" data-sets="pick" aria-label="Add an app for ${p.label}">
-        <option value="">＋ Add an app</option>
+      <select name="app" data-sets="pick" aria-label="${ctx.tr("Add an app for {purpose}", { purpose: p.label })}">
+        <option value="">＋ ${ctx.tr("Add an app")}</option>
         ${join(choices.map((c) => html`<option value="${c.key}">${c.label}</option>`))}
-        <option value="${CUSTOM}">Other website…</option>
+        <option value="${CUSTOM}">${ctx.tr("Other website…")}</option>
       </select>
-      <span class="app-custom"><input name="label" placeholder="Name" maxlength="60"><input name="url" type="url" placeholder="https://"></span>
-      <button class="btn sm primary">Add</button>
+      <span class="app-custom"><input name="label" placeholder="${ctx.tr("Name")}" maxlength="60"><input name="url" type="url" placeholder="https://"></span>
+      <button class="btn sm primary">${ctx.tr("Add")}</button>
     </form>
   </div>`;
 }
@@ -57,7 +58,7 @@ export default {
       save(ctx, () => ctx.api(`${base(ctx)}/${d.id}/move`, { method: "POST", body: { position: Number(d.to) } }), null);
     },
     "app-remove"(ctx, d) {
-      save(ctx, () => ctx.api(`${base(ctx)}/${d.id}`, { method: "DELETE" }), "Removed.");
+      save(ctx, () => ctx.api(`${base(ctx)}/${d.id}`, { method: "DELETE" }), ctx.tr("Removed."));
     },
   },
   forms: {
@@ -73,7 +74,7 @@ export default {
       } else {
         body.app_key = pick;
       }
-      save(ctx, () => ctx.api(base(ctx), { method: "POST", body }), "Added.");
+      save(ctx, () => ctx.api(base(ctx), { method: "POST", body }), ctx.tr("Added."));
     },
   },
 };

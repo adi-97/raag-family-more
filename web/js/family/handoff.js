@@ -44,8 +44,8 @@ function checkReturn(ctx) {
       <p class="q">${spec.question(item, ctx)}</p>
       ${spec.fields ? html`<div class="handoff-fields">${spec.fields(item, ctx)}</div>` : ""}
       <div class="handoff-actions">
-        <button class="btn primary">${spec.yes}</button>
-        <button type="button" class="btn" data-handoff-no>${spec.no ?? "Not yet"}</button>
+        <button class="btn primary">${ctx.tr(spec.yes)}</button>
+        <button type="button" class="btn" data-handoff-no>${ctx.tr(spec.no ?? "Not yet")}</button>
       </div>
     </form>`;
   el.classList.add("show");
@@ -54,7 +54,7 @@ function checkReturn(ctx) {
     ev.preventDefault();
     const data = new FormData(ev.target);
     close();
-    ctx.run(() => spec.confirm(ctx, item, data), spec.done);
+    ctx.run(() => spec.confirm(ctx, item, data), spec.done && ctx.tr(spec.done));
   };
 }
 

@@ -1,4 +1,5 @@
 import { speechCode } from "./languages.js";
+import { AUTH_TOKEN_KEY } from "./lib.js";
 
 const RATE = 16000;
 const LOUD = 0.02;
@@ -14,6 +15,11 @@ let turn = 0;
 
 export const setVoiceToken = (value) => {
   token = value;
+};
+
+const signed = (headers) => {
+  const auth = localStorage.getItem(AUTH_TOKEN_KEY);
+  return auth ? { ...headers, Authorization: `Bearer ${auth}` } : headers;
 };
 
 export const canHear = () => Boolean(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
@@ -42,7 +48,7 @@ async function clip(text, lang, endpoint) {
   if (clips.has(key)) return clips.get(key);
   const res = await fetch(target, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: signed({ "Content-Type": "application/json" }),
     body: JSON.stringify({ text, language: lang }),
   });
   if (!res.ok) return null;
@@ -153,7 +159,7 @@ export async function hear(lang, endpoint) {
   if (!audio) return null;
   const res = await fetch(`${url}?language=${encodeURIComponent(lang)}`, {
     method: "POST",
-    headers: { "Content-Type": "audio/wav" },
+    headers: signed({ "Content-Type": "audio/wav" }),
     body: audio,
   });
   if (!res.ok) return null;

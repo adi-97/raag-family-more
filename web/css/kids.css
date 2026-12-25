@@ -11,10 +11,12 @@ body.family .kids {
   padding: 16px;
   border-radius: 24px;
   color: var(--k-ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Patrick Hand", "Baloo Thambi 2", "Baloo 2", "Baloo Chettan 2", system-ui, sans-serif;
+  font-size: 18px;
   background: radial-gradient(900px 400px at 85% -10%, rgba(61, 225, 255, .28), transparent 60%), linear-gradient(160deg, #1b1550 0%, #17306b 55%, #0c6b78 100%);
 }
-body.family .kids h3 { margin: 4px 2px 8px; font-size: 18px; font-weight: 700; color: var(--k-cyan); letter-spacing: .02em; }
+body.family .kids h3 { display: inline-block; margin: 4px 2px 8px; font-size: 22px; font-weight: 400; color: var(--k-cyan); letter-spacing: .02em; transform: rotate(-1.5deg); }
+body.family .kids section:nth-of-type(even) h3 { transform: rotate(1.2deg); }
 body.family .kids .rows { gap: 8px; }
 body.family .kids .row {
   border-radius: 18px;
@@ -190,7 +192,6 @@ body.family .kids.kids-theme-sports {
   --k-accent: #ffd23f;
   --k-cyan: #ffd23f;
   --k-lime: #ffffff;
-  font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   background:
     linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, .35) calc(50% - 1px), rgba(255, 255, 255, .35) calc(50% + 1px), transparent calc(50% + 1px)),
     radial-gradient(circle at 50% 50%, transparent 88px, rgba(255, 255, 255, .3) 89px, rgba(255, 255, 255, .3) 91px, transparent 92px),
@@ -211,3 +212,23 @@ body.family .kids.kids-theme-sports .btn.primary, body.family .kids.kids-theme-s
 }
 body.family .kids.kids-theme-sports .mic-big { background: radial-gradient(circle at 35% 30%, #ffe27a, #ff6b3d 70%); box-shadow: 0 0 0 4px rgba(255, 255, 255, .5), 0 10px 26px -8px rgba(255, 107, 61, .8); }
 body.family .kids.kids-theme-space .mic-big { background: radial-gradient(circle at 35% 30%, #b9f6ff, #6a5cff 70%); }
+
+body.family .kids.kids-theme-chalk {
+  --k-accent: #f5d76e; --k-cyan: #f5d76e; --k-lime: #f5d76e; --k-ink: #f6f3ea; --k-dim: #cfd8cc; --k-glass: rgba(255, 255, 255, .06); --k-edge: rgba(246, 243, 234, .45);
+  position: relative; overflow: hidden; isolation: isolate; border: 10px solid #8a5a32;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='260'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.18' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M30 40l8 16 18 2-13 12 4 18-17-10-16 10 4-18-13-12 18-2z'/%3E%3Cpath d='M200 60q15-25 30 0t30 0'/%3E%3Ccircle cx='300' cy='200' r='20'/%3E%3Cpath d='M60 200h40M80 180v40'/%3E%3C/g%3E%3Ctext x='120' y='150' fill='%23fff' fill-opacity='.16' font-family='Patrick Hand, cursive' font-size='28'%3EABC 123%3C/text%3E%3C/svg%3E") 0 0 / 360px 260px, radial-gradient(600px 300px at 20% 0%, rgba(255, 255, 255, .07), transparent 60%), #2f4a3a;
+}
+body.family .kids.kids-theme-chalk .row { border-style: dashed; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.family .kids.kids-theme-chalk h3 { text-shadow: 0 0 1px rgba(245, 215, 110, .7); }
+body.family .kids.kids-theme-chalk h3::before { content: "✏️ "; }
+body.family .kids.kids-theme-chalk .mic-big { background: radial-gradient(circle at 35% 30%, #fff6c8, #e0b84a 70%); }
+body.family .kids.kids-theme-ocean {
+  --k-accent: #7ee0ff; --k-cyan: #b9f3ff; --k-lime: #ffd27a; --k-glass: rgba(255, 255, 255, .1); --k-edge: rgba(185, 243, 255, .35);
+  position: relative; overflow: hidden; isolation: isolate;
+  background: linear-gradient(180deg, #1a7fb3 0%, #0f5a8a 50%, #0a3a63 100%);
+}
+body.family .kids.kids-theme-ocean::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='300'%3E%3Cg opacity='.55'%3E%3Cpath fill='%23ffb347' d='M60 80q30-22 60 0q-30 22-60 0zM120 80l16-12v24z'/%3E%3Cpath fill='%23ff6fa8' d='M260 190q24-18 48 0q-24 18-48 0zM308 190l13-10v20z'/%3E%3Cpath fill='%237ee0ff' d='M180 40q18-13 36 0q-18 13-36 0zM216 40l10-8v16z'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.4'%3E%3Ccircle cx='40' cy='250' r='6'/%3E%3Ccircle cx='350' cy='60' r='4'/%3E%3Ccircle cx='220' cy='270' r='8'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 420px 300px; animation: k-swim 40s linear infinite; }
+body.family .kids.kids-theme-ocean h3::before { content: "🐟 "; }
+body.family .kids.kids-theme-ocean .mic-big { background: radial-gradient(circle at 35% 30%, #c9f6ff, #1f9bd1 70%); }
+@keyframes k-swim { from { background-position: 0 0; } to { background-position: 420px -300px; } }
+@media (prefers-reduced-motion: reduce) { body.family .kids.kids-theme-ocean::before { animation: none; } }
