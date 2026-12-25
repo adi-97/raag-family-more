@@ -12,10 +12,16 @@ export function html(strings, ...values) {
 }
 export const join = (items) => raw(items.map(part).join(""));
 
+export const AUTH_TOKEN_KEY = "raagAuthToken";
+
 export async function api(path, { method = "GET", body } = {}) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await fetch(path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -44,6 +50,9 @@ export function toast(text) {
 const IST = "Asia/Kolkata";
 export const istDate = (iso) => iso.slice(0, 10);
 
+const IST_STAMP = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+export const istStamp = (iso) => IST_STAMP.format(new Date(iso));
+
 export function time12(iso) {
   const [h, m] = iso.slice(11, 16).split(":").map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "pm" : "am"}`;
@@ -55,7 +64,7 @@ export function dayLabel(dateStr, todayStr) {
   return new Date(`${dateStr}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: IST });
 }
 
-export function addDays(dateStr, n) {
+function addDays(dateStr, n) {
   const d = new Date(`${dateStr}T12:00:00+05:30`);
   d.setTime(d.getTime() + n * 86400000);
   return d.toLocaleDateString("en-CA", { timeZone: IST });

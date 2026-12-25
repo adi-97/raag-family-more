@@ -1,5 +1,5 @@
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
-export const MAX_SECONDS = 120;
+const MAX_SECONDS = 120;
 
 const toDataUrl = (blob) => new Promise((resolve, reject) => {
   const reader = new FileReader();

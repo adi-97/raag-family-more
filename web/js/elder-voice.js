@@ -10,7 +10,7 @@ const WORDS = {
 };
 
 const REPLY_ROLES = ["me", "adult"];
-const view = { token: null, lang: "en-IN", contacts: [], live: null, target: null };
+const view = { token: null, lang: "en-IN", contacts: [], live: null, target: null, sent: null };
 
 const words = () => WORDS[view.lang] ?? WORDS["en-IN"];
 
@@ -38,12 +38,14 @@ function paint(seconds = 0) {
       <div class="vn-actions"><button type="button" class="btn primary vn-send" data-vn="send">➤ ${w.send}</button><button type="button" class="btn vn-cancel" data-vn="cancel">${w.cancel}</button></div>`.__html;
     return;
   }
+  const ticket = view.sent ? html`<div class="ticket" role="status"><strong>✅ ${w.sent.replace("{name}", view.sent)}</strong></div>` : "";
   el.innerHTML = html`<div class="elder-sec-head"><h2>${w.title}</h2><p class="elder-sec-sub">${w.sub}</p></div>
-    <div class="vn-people">${join(view.contacts.map((c) => html`<button type="button" class="vn-person" data-vn="start" data-id="${c.id}">${c.photo_url ? html`<img src="${c.photo_url}" alt="">` : html`<span class="vn-initial" aria-hidden="true">${localName(view.lang, c.name).slice(0, 1)}</span>`}<span>${localName(view.lang, c.name)}</span><span aria-hidden="true">🎙️</span></button>`))}</div>`.__html;
+    ${ticket}<div class="vn-people">${join(view.contacts.map((c) => html`<button type="button" class="vn-person" data-vn="start" data-id="${c.id}">${c.photo_url ? html`<img src="${c.photo_url}" alt="">` : html`<span class="vn-initial" aria-hidden="true">${localName(view.lang, c.name).slice(0, 1)}</span>`}<span>${localName(view.lang, c.name)}</span><span aria-hidden="true">🎙️</span></button>`))}</div>`.__html;
 }
 
 async function start(id) {
   view.target = view.contacts.find((c) => c.id === id);
+  view.sent = null;
   try {
     view.live = await record((s) => {
       const t = card().querySelector(".vn-time");
@@ -64,7 +66,8 @@ async function finish(send) {
   if (!clip) return;
   try {
     await api(`/v1/link/${view.token}/postcards`, { method: "POST", body: { to_member_id: view.target.id, audio: clip.audio, seconds: clip.seconds } });
-    toast(words().sent.replace("{name}", localName(view.lang, view.target.name)));
+    view.sent = localName(view.lang, view.target.name);
+    paint();
   } catch (err) {
     toast(err.message);
   }

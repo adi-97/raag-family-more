@@ -2,9 +2,10 @@ import { html, join, toast } from "../lib.js";
 import { empty } from "./ui.js";
 import { canRecord, clock, record } from "../recorder.js";
 import { memberActions, memberForms, membersCard } from "./members.js";
+import { favouriteActions, favouriteForms, favouritesCard } from "./favourites.js";
 
 const STORY_LABEL = { bedtime: "🌙 Bedtime story", story: "📖 Story", memory: "🕰️ Memory", recipe: "🍲 Recipe" };
-const JOY_LABEL = { riddle: "🧩 riddles", memory: "🕰️ memories", recipe: "🍲 recipes", news: "📰 the news", song: "🎵 songs", game: "🎲 games opened", tictactoe: "⭕ X-O wins", sudoku: "🔢 sudoku solved", crossword: "📰 crosswords solved", garden: "🌼 jasmine gardens picked" };
+const JOY_LABEL = { riddle: "🧩 riddles", memory: "🕰️ memories", recipe: "🍲 recipes", news: "📰 the news", song: "🎵 songs", game: "🎲 games opened", tictactoe: "⭕ X-O wins", sudoku: "🔢 sudoku solved", crossword: "📰 crosswords solved", garden: "🌼 jasmine gardens picked", favourite: "🎵 favourites played" };
 
 function joysCard(ctx) {
   const rows = ctx.data?.joys ?? [];
@@ -68,6 +69,7 @@ export default {
         <div class="grid">
           ${membersCard(ctx)}
           ${joysCard(ctx)}
+          ${favouritesCard(ctx)}
           <div class="card"><h2>Stories, memories &amp; recipes <small>Paati's voice, for the family</small></h2>${stories(ctx)}</div>
         </div>
         <div class="grid">
@@ -86,6 +88,7 @@ export default {
   },
   actions: {
     ...memberActions,
+    ...favouriteActions,
     status(ctx, d) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${d.member}`, { method: "PATCH", body: { status: d.status, paused_until: null } }), d.status === "paused" ? "Calls paused." : "Calls resumed.");
     },
@@ -115,6 +118,7 @@ export default {
   },
   forms: {
     ...memberForms,
+    ...favouriteForms,
     postcard(ctx, f, form) {
       const from = ctx.members().find((m) => m.id === Number(f.get("from")));
       if (voice.live) return;

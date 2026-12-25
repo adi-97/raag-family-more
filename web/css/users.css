@@ -1,0 +1,113 @@
+.auth-shell {
+  max-width: 880px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 780px) {
+  .auth-grid { grid-template-columns: 1fr; }
+}
+
+.tint-card-blue {
+  background: var(--tint-blue);
+  border-color: #d6e2fb;
+}
+.tint-card-amber {
+  background: var(--tint-amber);
+  border-color: #f3dfb6;
+}
+.tint-card-lilac {
+  background: var(--tint-lilac);
+  border-color: #e2dbff;
+}
+
+.role-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.role-tag.owner { background: var(--tint-lilac); color: #5b3cc4; }
+.role-tag.admin { background: var(--tint-blue); color: var(--brand); }
+.role-tag.caregiver { background: var(--tint-mint); color: var(--ok); }
+.role-tag.viewer { background: #eef1f6; color: var(--ink-3); }
+
+.account-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.account-id {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.account-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--tint-blue);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  border: 1px solid #d2dffb;
+}
+
+.code-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.family-switcher {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.fam-switch-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fam-switch-btn.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.role-select-sm {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--surface);
+  min-height: 36px;
+}

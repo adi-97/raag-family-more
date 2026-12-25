@@ -1,4 +1,4 @@
-import { $, api, dayLabel, html, istDate, join, time12, toast } from "../lib.js";
+import { $, AUTH_TOKEN_KEY, api, dayLabel, html, istDate, join, time12, toast } from "../lib.js";
 import { pickerOptions, storedLanguage } from "../languages.js";
 import { familyStrings } from "./i18n.js";
 import { watchReturns } from "./handoff.js";
@@ -12,8 +12,9 @@ import expenses from "./expenses.js";
 import orders from "./orders.js";
 import people from "./people.js";
 import applinks from "./applinks.js";
+import users from "./users.js";
 
-const TABS = [home, today, calls, reminders, medical, bills, expenses, orders, people, applinks];
+const TABS = [home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users];
 const POLL_MS = 3000;
 const TAB_ICONS = {
   home: "🏡",
@@ -25,6 +26,8 @@ const TAB_ICONS = {
   expenses: "💰",
   orders: "🛒",
   family: "👪",
+  applinks: "🔗",
+  users: "🔐",
 };
 const TAB_DESC = {
   today: "Wellbeing status, unhandled alerts, approvals & upcoming calendar",
@@ -35,12 +38,14 @@ const TAB_DESC = {
   expenses: "Monthly household & care spending by category",
   orders: "Parent requests & cash-on-delivery orders to local neighbourhood shops",
   family: "Family members, call pause controls, voice postcards & bedtime stories",
+  applinks: "Preferred apps and websites for bill payments and doctor bookings",
+  users: "Account sign-in, caregiver invites, role permissions & active sessions",
 };
 const PILLARS = [
   { id: "care", key: "groupCare", tabs: [today, calls, reminders] },
   { id: "health", key: "groupHealth", tabs: [medical] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
-  { id: "family", key: "family", tabs: [people] },
+  { id: "family", key: "family", tabs: [people, users] },
 ];
 const LANG_KEY = "familyLang";
 const CLOCK_OPEN_KEY = "demoClockOpen";
@@ -91,6 +96,7 @@ const ctx = {
   },
 };
 ctx.t = familyStrings(ctx.lang);
+window.__raagCtx = ctx;
 
 if (location.hash) {
   history.replaceState(null, "", routeUrl(ctx.tab));
@@ -118,7 +124,7 @@ function tabBadge(t) {
 function renderSectionBanner() {
   const bar = $("#subbar");
   const backBtn = $("#back-hub");
-  const onSection = Boolean(ctx.familyId && ctx.data && ctx.tab !== home);
+  const onSection = Boolean(ctx.tab !== home && ((ctx.familyId && ctx.data) || ctx.tab.allowAnonymous));
   if (backBtn) backBtn.hidden = !onSection;
   if (!onSection) {
     bar.hidden = true;
@@ -160,6 +166,7 @@ function welcomeScreen() {
         <p class="muted">${ctx.t.welcomeBody}</p>
         <div class="welcome-actions">
           <button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.t.startDemo}</button>
+          <a class="btn" href="/family/users" data-tab="users">🔐 Sign in / Create account</a>
           <a class="btn" href="/">← Raag Product Overview</a>
         </div>
       </div>
@@ -175,7 +182,8 @@ function welcomeScreen() {
 function renderPage(force = false, enter = false) {
   if (!force && isBusy()) return;
   const page = $("#page");
-  const markup = !ctx.familyId || !ctx.data
+  const hasFamily = Boolean(ctx.familyId && ctx.data);
+  const markup = !hasFamily && !ctx.tab.allowAnonymous
     ? welcomeScreen()
     : ctx.tab.load && !(ctx.tab.id in ctx.extra)
       ? html`<div class="grid"><div class="card skeleton" style="height:140px"></div><div class="card skeleton" style="height:220px"></div></div>`
@@ -210,6 +218,10 @@ function renderChrome() {
 }
 
 function renderHeader() {
+  const accBtn = $("#account-btn");
+  if (accBtn) {
+    accBtn.textContent = ctx.authUser ? `👤 ${ctx.authUser.name}` : "🔐 Sign in";
+  }
   const d = ctx.data;
   const seedBtn = $("#seed");
   if (!d) {
@@ -241,8 +253,24 @@ async function load() {
     $("#clock-toggle").hidden = true;
     ctx.nowIst = new Date().toISOString();
   }
-  if (!ctx.familyId) return;
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (token && !ctx.authUser) {
+    const meRes = await api("/v1/auth/me").catch(() => null);
+    if (meRes?.user) {
+      ctx.authUser = meRes.user;
+      if (!ctx.familyId && meRes.user.families?.[0]?.family_id) {
+        ctx.familyId = meRes.user.families[0].family_id;
+        localStorage.setItem("familyId", String(ctx.familyId));
+      }
+    } else {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  }
   const tab = ctx.tab;
+  if (!ctx.familyId) {
+    if (tab.allowAnonymous && tab.load) ctx.extra[tab.id] = await tab.load(ctx);
+    return;
+  }
   try {
     const [data, extra] = await Promise.all([
       api(`/v1/families/${ctx.familyId}/dashboard`),
@@ -389,6 +417,7 @@ document.addEventListener("submit", (ev) => {
 $("#lang").addEventListener("change", (ev) => {
   ctx.lang = ev.target.value;
   ctx.t = familyStrings(ctx.lang);
+window.__raagCtx = ctx;
   localStorage.setItem(LANG_KEY, ctx.lang);
   renderChrome();
   renderHeader();
