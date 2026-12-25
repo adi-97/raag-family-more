@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.alerts import create_alert
 from app.calls.service import address_of, new_call
+from app.model_log import record
 from app.jobs import new_trace_id
 from app.languages import LANGUAGE_NAMES
 from app.models import (
@@ -39,6 +40,10 @@ from app.timeutil import ist_at, ist_date, ist_iso
 
 DEDUPE_WINDOW = timedelta(minutes=15)
 HOLDABLE = set(check_in.HOLDABLE)
+ACK_KEY = "intake_ack"
+MEMBER_SOURCE = "member:{}"
+NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+ONLY_SHE_CONFIRMS = frozenset({"medicine_taken", "mood"})
 PROPOSAL_KINDS = ("reading", "mood", "expense", "need", "medicine_taken", "concern", "story")
 OPEN_EVENT_STATES = (EventStatus.PENDING, EventStatus.PLANNED, EventStatus.LATER, EventStatus.DELIVERED)
 STORY_ALLOWED = ("story", "memory", "recipe")
@@ -126,6 +131,7 @@ class Proposal:
 class ExtractionResult:
     proposals: list[Proposal]
     hold_back: set[str]
+    from_rules: bool = False
 
 
 class Extractor(Protocol):
@@ -173,8 +179,9 @@ def extractor_tools() -> list[dict]:
                                     "diastolic": {"type": "integer"},
                                     "value": {"type": "number"},
                                     "unit": {"type": "string"},
+                                    "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."},
                                 },
-                                "required": ["kind"],
+                                "required": ["kind", "her_words"],
                             },
                         },
                         "mood": {
@@ -182,7 +189,9 @@ def extractor_tools() -> list[dict]:
                             "properties": {
                                 "score": {"type": "integer"},
                                 "words": {"type": "string"},
+                                "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."},
                             },
+                            "required": ["score", "her_words"],
                         },
                         "expenses": {
                             "type": "array",
@@ -192,8 +201,9 @@ def extractor_tools() -> list[dict]:
                                     "amount_paise": {"type": "integer", "description": "Whole paise (rupees * 100)"},
                                     "category": {"type": "string"},
                                     "note": {"type": "string"},
+                                    "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."},
                                 },
-                                "required": ["amount_paise"],
+                                "required": ["amount_paise", "her_words"],
                             },
                         },
                         "needs": {
@@ -203,17 +213,18 @@ def extractor_tools() -> list[dict]:
                                 "properties": {
                                     "text": {"type": "string"},
                                     "category": {"type": "string"},
+                                    "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."},
                                 },
-                                "required": ["text"],
+                                "required": ["text", "her_words"],
                             },
                         },
                         "medicine_taken": {
                             "type": "array",
-                            "items": {"type": "string"},
+                            "items": {"type": "object", "properties": {"medicine": {"type": "string"}, "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."}}, "required": ["medicine", "her_words"]},
                         },
                         "concerns": {
                             "type": "array",
-                            "items": {"type": "string"},
+                            "items": {"type": "object", "properties": {"text": {"type": "string"}, "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."}}, "required": ["text", "her_words"]},
                         },
                         "stories": {
                             "type": "array",
@@ -223,8 +234,9 @@ def extractor_tools() -> list[dict]:
                                     "kind": {"type": "string", "enum": list(STORY_ALLOWED)},
                                     "text": {"type": "string"},
                                     "question": {"type": "string"},
+                                    "her_words": {"type": "string", "description": "Her exact words, copied from what she said, that show this."},
                                 },
-                                "required": ["kind", "text"],
+                                "required": ["kind", "text", "her_words"],
                             },
                         },
                     },
@@ -281,7 +293,7 @@ def parse_extraction(name: str | None, arguments: str | None) -> ExtractionResul
     return ExtractionResult(proposals, holds)
 
 
-def extractor_prompt(elder: Member, medicines: list[Medicine], language: str) -> str:
+def extractor_prompt(elder: Member, medicines: list[Medicine], language: str, by: Member | None = None) -> str:
     med_names = ", ".join(m.name for m in medicines) or "none"
     lang_name = LANGUAGE_NAMES.get(language, "English")
     return (
@@ -292,11 +304,13 @@ def extractor_prompt(elder: Member, medicines: list[Medicine], language: str) ->
         "mood (score 1-5, words), "
         "expenses (only actual money spent, amount_paise = integer rupees*100, category, note — never 0), "
         "needs (items she ran out of, needs, or wants bought, with text and category), "
-        "medicine_taken (list of medicine names taken), "
-        "concerns (list of non-emergency symptom strings), "
+        "medicine_taken (medicine names taken), "
+        "concerns (non-emergency symptoms), "
         "stories (kind story/memory/recipe, text, question). "
+        "Every item must carry her_words: the exact words she said that show it. Record only what she actually said; never guess. "
         "If she asks not to tell the family, include affected categories in hold_back. "
         "For greetings, chitchat, or call/game requests, pass empty arrays."
+        + (f" This update was written by {by.name}, a family member, about {address_of(elder)}; record what {by.name} reports (money {by.name} spent, things bought, tablets given)." if by else "")
     )
 
 
@@ -364,7 +378,7 @@ def rule_extract(text: str, medicines: list[Medicine]) -> ExtractionResult:
             proposals.append(Proposal("concern", {"text": phrase}))
             break
 
-    return ExtractionResult(proposals, holds)
+    return ExtractionResult(proposals, holds, from_rules=True)
 
 
 def _record_decision(
@@ -457,6 +471,19 @@ def _is_duplicate_need(session: Session, elder_id: int, text: str) -> bool:
     return any(r.text.strip().lower() == target for r in rows)
 
 
+def _settle_need(session: Session, elder: Member, by: Member, text: str, now: datetime) -> Need | None:
+    stems = {w[:5] for w in re.findall(r"[^\W\d_]{5,}", text.lower())}
+    needs = session.scalars(
+        select(Need).where(Need.member_id == elder.id, Need.status == NeedStatus.OPEN, or_(Need.claimed_by_id == by.id, Need.claimed_by_id.is_(None))).order_by(Need.id)
+    )
+    for need in needs:
+        if stems & {w[:5] for w in re.findall(r"[^\W\d_]{5,}", need.text.lower())}:
+            need.claimed_by_id = by.id
+            need.status = NeedStatus.HANDLED
+            return need
+    return None
+
+
 def _resolve_medicine_taken(
     session: Session,
     elder: Member,
@@ -547,6 +574,7 @@ def _apply_proposal(
     trace_id: str,
     call_id: int | None,
     now: datetime,
+    by: Member | None = None,
 ) -> CaptureDecision:
     kind = proposal.kind
     args = proposal.args
@@ -593,11 +621,12 @@ def _apply_proposal(
         category = (check_in._text(args.get("category"), 40) or "").lower() or None
         note = check_in._text(args.get("note"), 300)
         note = safety.mask_secrets(note) if note else None
-        if _is_duplicate_expense(session, elder.id, amount, category, now):
+        payer = by or elder
+        if _is_duplicate_expense(session, payer.id, amount, category, now):
             return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "duplicate", now)
         row = Expense(
             family_id=elder.family_id,
-            member_id=elder.id,
+            member_id=payer.id,
             amount_paise=amount,
             category=category,
             note=note,
@@ -608,6 +637,9 @@ def _apply_proposal(
         session.add(row)
         session.flush()
         label = f"Spent {rupees(amount)} ({category})" if category else f"Spent {rupees(amount)}"
+        bought = _settle_need(session, elder, by, masked, now) if by else None
+        if bought:
+            label = f"{label}, {bought.text} bought"
         summary = label if shared else private_summary
         return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "expenses", row.id, summary)
 
@@ -710,17 +742,17 @@ def decision_out(row: CaptureDecision, names: dict[int, str]) -> dict:
     }
 
 
-def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine]) -> ExtractionResult:
+def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine], by: Member | None = None) -> ExtractionResult:
     try:
-        extracted = get_extractor().extract(extractor_prompt(elder, medicines, language), masked, extractor_tools())
+        extracted = get_extractor().extract(extractor_prompt(elder, medicines, language, by), masked, extractor_tools())
     except Exception:
         extracted = None
     if extracted is not None:
-        return ExtractionResult(extracted.proposals, extracted.hold_back | detect_hold_back(masked))
+        return ExtractionResult(extracted.proposals, extracted.hold_back | detect_hold_back(masked), extracted.from_rules)
     return rule_extract(masked, medicines)
 
 
-def _reply_for(decisions: list[CaptureDecision], elder: Member) -> str | None:
+def _reply_for(decisions: list[CaptureDecision], elder: Member, to: Member | None = None) -> str | None:
     if any(d.kind == "safety" and d.reason == "emergency" for d in decisions):
         return safety.TEXT["safety"]["emergency_line"]
     if any(d.kind == "safety" and d.reason == "scam" for d in decisions):
@@ -737,7 +769,33 @@ def _reply_for(decisions: list[CaptureDecision], elder: Member) -> str | None:
         parts.append("kept private as you asked")
     if any(d.verdict == CaptureVerdict.ESCALATED and d.kind == "concern" for d in saved):
         parts.append("let your family know")
-    return f"Noted, {address_of(elder)}: {', '.join(parts)}." if parts else f"Noted, {address_of(elder)}."
+    name = address_of(to or elder)
+    return f"Noted, {name}: {', '.join(parts)}." if parts else f"Noted, {name}."
+
+
+def _spoken_forms(value) -> set[str]:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return set()
+    forms = {f"{number:g}"}
+    if number.is_integer():
+        forms.add(str(int(number)))
+    return forms
+
+
+def _grounded(proposal: Proposal, said: set[str], text: str, from_rules: bool) -> bool:
+    if not from_rules and not closeness.said_in(proposal.args.get("her_words"), text):
+        return False
+    if proposal.kind == "reading":
+        values = [proposal.args.get(k) for k in ("systolic", "diastolic", "value") if proposal.args.get(k) is not None]
+    elif proposal.kind == "expense":
+        amount = proposal.args.get("amount_paise")
+        values = [amount / 100] if isinstance(amount, (int, float)) else [None]
+    else:
+        return True
+    plausible = [v for v in values if isinstance(v, (int, float)) and v > 0]
+    return len(plausible) < len(values) or all(_spoken_forms(v) & said for v in plausible)
 
 
 def orchestrate(
@@ -749,9 +807,15 @@ def orchestrate(
     source: str = "elder_voice",
     call_id: int | None = None,
     trace_id: str | None = None,
+    actor: Member | None = None,
 ) -> dict:
     if elder.role != Role.ELDER:
         raise ValueError("intake orchestration applies to elders only")
+    by = actor if actor is not None and actor.id != elder.id else None
+    if by is not None:
+        if by.family_id != elder.family_id or by.role == Role.CHILD:
+            raise ValueError("updates come from an adult in the family")
+        source = MEMBER_SOURCE.format(by.id)
     trace = trace_id or new_trace_id()
     lang = language or elder.language
     masked = safety.mask_secrets(text or "").strip()
@@ -759,14 +823,22 @@ def orchestrate(
         return {"trace_id": trace, "masked_text": "", "reply": None, "decisions": []}
 
     medicines = list(session.scalars(select(Medicine).where(Medicine.member_id == elder.id, Medicine.active.is_(True)).order_by(Medicine.id)))
-    extraction = _extract(elder, masked, lang, medicines)
+    extraction = _extract(elder, masked, lang, medicines, by)
     has_private = bool(extraction.hold_back) and any(p.kind in extraction.hold_back for p in extraction.proposals)
     ledger_utterance = "[held back at elder's request]" if has_private else masked
 
-    decisions = _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
+    decisions = [] if by else _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
+    said = set(NUMBER_RE.findall(masked))
     for proposal in extraction.proposals:
+        if by is not None and proposal.kind in ONLY_SHE_CONFIRMS:
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "only_she_confirms", now))
+            continue
+        if not _grounded(proposal, said, masked, extraction.from_rules):
+            record("sarvam-105b", "extract", "not_in_her_words", said=masked, kind=proposal.kind, args=proposal.args)
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "not_in_her_words", now))
+            continue
         decisions.append(
-            _apply_proposal(session, elder, proposal, extraction.hold_back, masked, ledger_utterance, source, trace, call_id, now)
+            _apply_proposal(session, elder, proposal, extraction.hold_back, masked, ledger_utterance, source, trace, call_id, now, by)
         )
 
     if not decisions:
@@ -778,7 +850,7 @@ def orchestrate(
     return {
         "trace_id": trace,
         "masked_text": masked,
-        "reply": _reply_for(decisions, elder),
+        "reply": _reply_for(decisions, elder, by),
         "decisions": [decision_out(d, names) for d in decisions],
     }
 
@@ -789,7 +861,15 @@ def chat_intake(session: Session, elder: Member, text: str, now: datetime, langu
     result = orchestrate(session, elder, text, now, language=language, source="elder_voice")
     if result["reply"] is None:
         return None
-    return {"reply": result["reply"], "trace_id": result["trace_id"], "captured": result["decisions"]}
+    answer = {"reply": result["reply"], "trace_id": result["trace_id"], "captured": result["decisions"]}
+    if any(d["kind"] == "safety" for d in result["decisions"]):
+        return answer
+    session.info[ACK_KEY] = answer
+    return None
+
+
+def chat_acknowledgement(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
+    return session.info.pop(ACK_KEY, None)
 
 
 def family_ledger(
@@ -815,4 +895,5 @@ def intake_section(session: Session, family_id: int, now: datetime) -> list[dict
 
 def register() -> None:
     closeness.register_chat_fallback(chat_intake)
+    closeness.register_chat_final(chat_acknowledgement)
     dashboard.register_section("intake", intake_section)

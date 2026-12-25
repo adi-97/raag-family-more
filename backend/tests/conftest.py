@@ -1,5 +1,8 @@
 import os
+import tempfile
 from datetime import date, datetime
+
+os.environ.setdefault("SARVAM_LOG", os.path.join(tempfile.gettempdir(), "raag-test-sarvam.log"))
 
 import pytest
 from sqlalchemy import create_engine, event

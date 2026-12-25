@@ -75,31 +75,13 @@ async function callContact(contact) {
   callBubble(contact, res?.tel ?? `tel:${contact.phone}`, pending);
 }
 
-function matchLocalContact(text) {
-  const norm = text.trim().toLowerCase();
-  if (!norm || !state.data?.contacts) return null;
-  return state.data.contacts.find((c) => {
-    const rawName = c.name.toLowerCase();
-    const locName = localName(state.lang, c.name).toLowerCase();
-    const locRel = localRelation(state.lang, c.relation).toLowerCase();
-    return norm.includes(rawName) || (locName && norm.includes(locName)) || (locRel && norm.includes(locRel));
-  });
-}
-
 async function ask(text) {
   if (!text.trim()) return;
   bubble("me", text);
   const pending = bubble("helper", html`<span class="typing"><i></i><i></i><i></i></span>`);
-  const direct = !state.joyOpen && matchLocalContact(text);
-  if (direct) {
-    const res = await api(`/v1/link/${state.token}/call`, { method: "POST", body: { member_id: direct.id } }).catch(() => null);
-    callBubble(direct, res?.tel ?? `tel:${direct.phone}`, pending);
-    return;
-  }
   try {
     const res = await api(`/v1/link/${state.token}/chat`, { method: "POST", body: { text, language: state.lang } });
     const contact = res.action?.call && state.data.contacts.find((c) => c.id === res.action.call);
-    state.joyOpen = Boolean(res.joy?.open);
     if (contact) {
       callBubble(contact, res.action.tel ?? `tel:${contact.phone}`, pending);
     } else if (res.joy) {

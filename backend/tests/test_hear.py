@@ -63,7 +63,7 @@ def test_hear_returns_the_transcript_in_her_language(client, token):
     hearing.set_transcriber(fake)
     r = hear(client, token, wav(2))
     assert r.status_code == 200
-    assert r.json() == {"text": "பிரியாவை கூப்பிடு", "language": "ta-IN"}
+    assert r.json() == {"text": "பிரியாவை கூப்பிடு", "language": "ta-IN", "work_slip": []}
     assert fake.seen == [(len(wav(2)), "ta-IN")]
     assert hear(client, token, wav(1), "en-IN").json()["language"] == "en-IN"
 
@@ -109,3 +109,28 @@ def test_speak_refuses_bad_input_and_reports_provider_errors(client, token):
     assert speak(client, token, "hi").json()["detail"] == "provider_unavailable"
     hearing.set_speaker(NullSpeaker())
     assert speak(client, token, "hi").status_code == 503
+
+
+def test_every_sarvam_call_is_timed_on_the_work_slip():
+    from app.model_log import recent, watched, work_slip
+
+    with work_slip() as slip:
+        with watched("saaras:v4", "transcribe"):
+            pass
+    assert slip[0]["model"] == "saaras:v4" and slip[0]["ok"] and slip[0]["ms"] >= 0
+    assert recent()[0]["op"] == "transcribe"
+
+
+def test_failed_sarvam_calls_go_to_the_log(tmp_path, monkeypatch):
+    import json
+
+    from app import model_log
+
+    monkeypatch.setattr(model_log, "LOG_FILE", tmp_path / "sarvam.log")
+    try:
+        with model_log.watched("bulbul:v4-flash", "speak", text="வணக்கம்"):
+            raise RuntimeError("speaker not allowed")
+    except RuntimeError:
+        pass
+    entry = json.loads((tmp_path / "sarvam.log").read_text(encoding="utf-8"))
+    assert entry["outcome"] == "error" and "speaker not allowed" in entry["error"] and entry["text"] == "வணக்கம்"

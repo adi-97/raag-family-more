@@ -175,15 +175,15 @@ def test_llm_proposals_validated_by_code_policy(env):
         FakeExtractor(
             intake.ExtractionResult(
                 proposals=[
-                    intake.Proposal("reading", {"kind": "bp", "systolic": 130, "diastolic": 82}),
-                    intake.Proposal("reading", {"kind": "sugar", "value": 9999, "unit": "mg/dL"}),
-                    intake.Proposal("expense", {"amount_paise": -500, "category": "other"}),
+                    intake.Proposal("reading", {"kind": "bp", "systolic": 130, "diastolic": 82, "her_words": "BP 130 by 82"}),
+                    intake.Proposal("reading", {"kind": "sugar", "value": 9999, "unit": "mg/dL", "her_words": "sugar 9999"}),
+                    intake.Proposal("expense", {"amount_paise": -500, "category": "other", "her_words": "paid -5"}),
                 ],
                 hold_back={"reading"},
             )
         )
     )
-    res = client.post(f"/v1/link/{token}/intake", json={"text": "Checked my vitals"})
+    res = client.post(f"/v1/link/{token}/intake", json={"text": "Checked my vitals, BP 130 by 82, sugar 9999, paid -5"})
     assert res.status_code == 201
     by_reason = {(d["kind"], d["verdict"], d["reason"]) for d in res.json()["decisions"]}
     assert ("reading", CaptureVerdict.SAVED_PRIVATE, "held_back_by_elder") in by_reason
@@ -220,3 +220,44 @@ def test_parse_extraction_handles_valid_and_malformed_json():
     assert [p.kind for p in typed.proposals] == ["reading", "expense", "need"]
     assert intake.parse_extraction("other_tool", "{}") is None
     assert intake.parse_extraction("record_care_data", "not json") is None
+
+
+def test_numbers_she_never_said_are_not_saved(env):
+    client, _, family_id, elder_id, token = env
+    intake.set_extractor(
+        FakeExtractor(
+            intake.ExtractionResult(
+                proposals=[
+                    intake.Proposal("reading", {"kind": "bp", "systolic": 120, "diastolic": 80}),
+                    intake.Proposal("expense", {"amount_paise": 50000, "category": "groceries"}),
+                ],
+                hold_back=set(),
+            )
+        )
+    )
+    res = client.post(f"/v1/link/{token}/intake", json={"text": "என் மகளிடம் பேசணும்"})
+    reasons = {(d["kind"], d["reason"]) for d in res.json()["decisions"]}
+    assert reasons == {("reading", "not_in_her_words"), ("expense", "not_in_her_words")}
+    health = client.get(f"/v1/families/{family_id}/health", params={"member_id": elder_id}).json()
+    assert not any(r["systolic"] == 120 and r["diastolic"] == 80 for r in health["readings"])
+
+
+def test_facts_must_quote_her_words(env):
+    client, _, _, _, token = env
+    intake.set_extractor(
+        FakeExtractor(
+            intake.ExtractionResult(
+                proposals=[
+                    intake.Proposal("mood", {"score": 3, "her_words": "feeling okay"}),
+                    intake.Proposal("medicine_taken", {"medicine": "BP tablet"}),
+                    intake.Proposal("story", {"kind": "memory", "text": "We played in the river", "her_words": "played in the river"}),
+                ],
+                hold_back=set(),
+            )
+        )
+    )
+    res = client.post(f"/v1/link/{token}/intake", json={"text": "As a child I played in the river every evening"})
+    reasons = {(d["kind"], d["reason"]) for d in res.json()["decisions"]}
+    assert ("mood", "not_in_her_words") in reasons
+    assert ("medicine_taken", "not_in_her_words") in reasons
+    assert not any(kind == "story" and reason == "not_in_her_words" for kind, reason in reasons)

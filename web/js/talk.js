@@ -144,12 +144,13 @@ function record() {
   }));
 }
 
-export async function hear(lang) {
-  if (!token) return null;
+export async function hear(lang, endpoint) {
+  const url = endpoint ?? (token && `/v1/link/${token}/hear`);
+  if (!url) return null;
   stopSpeaking();
   const audio = await record();
   if (!audio) return null;
-  const res = await fetch(`/v1/link/${token}/hear?language=${encodeURIComponent(lang)}`, {
+  const res = await fetch(`${url}?language=${encodeURIComponent(lang)}`, {
     method: "POST",
     headers: { "Content-Type": "audio/wav" },
     body: audio,

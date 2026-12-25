@@ -6,6 +6,11 @@ from app.services import agent
 from app.services.agent import NullPlanner, ToolCall, parse_call
 
 
+def without_slip(body):
+    body.pop("work_slip", None)
+    return body
+
+
 class FakePlanner:
     def __init__(self, call=None, error=False):
         self.call, self.error, self.seen = call, error, []
@@ -32,7 +37,7 @@ def home(client):
     members = client.get(f"/v1/families/{fam}/dashboard").json()["members"]
     token = next(m["link_token"] for m in members if m["role"] == "elder")
     ids = {m["name"]: m["id"] for m in members}
-    say = lambda text, language="ta-IN": client.post(f"/v1/link/{token}/chat", json={"text": text, "language": language}).json()
+    say = lambda text, language="ta-IN": without_slip(client.post(f"/v1/link/{token}/chat", json={"text": text, "language": language}).json())
     return say, ids
 
 
@@ -44,7 +49,7 @@ def use(call=None, error=False):
 
 def test_agent_calls_the_family_member_it_picks(home):
     say, ids = home
-    planner = use(ToolCall("call_family", {"member_id": ids["Priya"]}))
+    planner = use(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "மகளிடம் பேசணும்"}))
     r = say("என் மகளிடம் பேசணும்")
     assert r["action"]["call"] == ids["Priya"]
     assert r["action"]["tel"].startswith("tel:")
@@ -76,14 +81,15 @@ def test_agent_reply_is_trimmed_and_unknown_tools_are_ignored(home):
     assert "choices" in say("டாக்ஸி புக் பண்ணு")
 
 
-def test_rules_run_before_the_agent_and_errors_fall_back(home):
+def test_the_agent_interprets_first_and_rules_cover_when_it_is_away(home):
     say, ids = home
+    planner = use(ToolCall("reply", {"text": "சொல்லுங்க அம்மா."}))
+    assert say("tell me a riddle", "en-IN") == {"reply": "சொல்லுங்க அம்மா."}
+    assert len(planner.seen) == 1
     use(error=True)
     assert "choices" in say("ஏதாவது சொல்லு")
-    planner = use(ToolCall("reply", {"text": "unused"}))
     assert say("call Priya", "en-IN")["action"]["call"] == ids["Priya"]
     assert say("tell me a riddle", "en-IN")["joy"]["activity"] == "riddle"
-    assert planner.seen == []
 
 
 @pytest.mark.parametrize("name,arguments,expected", [
@@ -94,3 +100,69 @@ def test_rules_run_before_the_agent_and_errors_fall_back(home):
 ])
 def test_parse_call(name, arguments, expected):
     assert parse_call(name, arguments) == expected
+
+
+class SequencePlanner:
+    def __init__(self, *calls):
+        self.calls, self.seen = list(calls), []
+
+    def plan(self, system, text, tools):
+        self.seen.append([t["function"]["name"] for t in tools])
+        return self.calls.pop(0)
+
+
+def test_a_call_or_message_must_quote_what_she_said(home):
+    say, ids = home
+    planner = SequencePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "call Priya now"}), ToolCall("reply", {"text": "மழை வரலாம், அம்மா."}))
+    agent.set_planner(planner)
+    r = say("இன்னைக்கு மழை வருமா?")
+    assert "action" not in r and r["reply"] == "மழை வரலாம், அம்மா."
+    assert "call_family" in planner.seen[0] and "call_family" not in planner.seen[1]
+    agent.set_planner(SequencePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "ப்ரியாவுக்கு போன்"})))
+    assert say("ப்ரியாவுக்கு போன் போடு")["action"]["call"] == ids["Priya"]
+
+
+def test_she_can_ask_family_to_do_something(home):
+    say, ids = home
+    text = "எனக்கு சாப்பிடணும் போல இருக்கு. என் பையன் கிட்ட சொல்லு, order பண்ண சொல்லி."
+    use(ToolCall("tell_family", {"member_id": ids["Rahul"], "message": "அம்மாவுக்கு சாப்பாடு order பண்ணுங்க.", "reply": "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்.", "her_words": "பையன் கிட்ட சொல்லு"}))
+    r = say(text)
+    assert r["reply"] == "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்." and r["told"]["member_id"] == ids["Rahul"] and r["told"]["postcard_id"]
+    use(ToolCall("tell_family", {"member_id": ids["Arjun"], "message": "hi", "reply": "ok", "her_words": "பையன் கிட்ட சொல்லு"}))
+    assert "told" not in say(text)
+
+
+class ToolNames:
+    def __init__(self, *calls):
+        self.calls, self.seen = list(calls), []
+
+    def plan(self, system, text, tools):
+        self.seen.append((system, [t["function"]["name"] for t in tools]))
+        return self.calls.pop(0)
+
+
+def test_the_agent_decides_whether_she_is_answering_an_open_activity(home):
+    say, _ = home
+    planner = ToolNames(ToolCall("start_activity", {"kind": "memory"}), ToolCall("reply", {"text": "நான் நலம், அம்மா. நீங்க எப்படி இருக்கீங்க?"}))
+    agent.set_planner(planner)
+    assert say("ஒரு பழைய நினைவு சொல்லட்டுமா")["joy"] == {"activity": "memory", "open": True}
+    r = say("எப்படி இருக்கிறம்மா?")
+    assert r == {"reply": "நான் நலம், அம்மா. நீங்க எப்படி இருக்கீங்க?"}
+    system, tools = planner.seen[1]
+    assert "continue_activity" in tools and "start_riddle" in tools and "memory" in system
+    agent.set_planner(ToolNames(ToolCall("reply", {"text": "சரி"})))
+    assert say("நன்றி")["reply"] == "சரி"
+    agent.set_planner(ToolNames(ToolCall("start_activity", {"kind": "memory"}), ToolCall("continue_activity", {})))
+    say("ஒரு பழைய நினைவு")
+    assert say("நாங்க கோலி விளையாடுவோம்")["joy"] == {"activity": "memory", "open": False}
+
+
+def test_the_agent_sees_the_conversation_so_far(home):
+    say, _ = home
+    planner = ToolNames(ToolCall("reply", {"text": "உங்க மகள் பிரியா நலமா?"}), ToolCall("reply", {"text": "சரி, அவங்களை கூப்பிடலாமா?"}))
+    agent.set_planner(planner)
+    say("என் மகள் பத்தி யோசிக்கிறேன்")
+    say("ஆமா")
+    first, second = planner.seen[0][0], planner.seen[1][0]
+    assert "conversation with her so far" not in first
+    assert "என் மகள் பத்தி யோசிக்கிறேன்" in second and "உங்க மகள் பிரியா நலமா?" in second

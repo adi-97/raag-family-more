@@ -2,6 +2,7 @@ import { $, AUTH_TOKEN_KEY, api, dayLabel, html, istDate, join, time12, toast } 
 import { pickerOptions, storedLanguage } from "../languages.js";
 import { familyStrings } from "./i18n.js";
 import { watchReturns } from "./handoff.js";
+import activity from "./activity.js";
 import home from "./home.js";
 import today from "./today.js";
 import calls from "./calls.js";
@@ -14,9 +15,10 @@ import people from "./people.js";
 import applinks from "./applinks.js";
 import users from "./users.js";
 
-const TABS = [home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users];
+const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users];
 const POLL_MS = 3000;
 const TAB_ICONS = {
+  activity: "💬",
   home: "🏡",
   today: "☀️",
   calls: "📞",
@@ -42,7 +44,7 @@ const TAB_DESC = {
   users: "Account sign-in, caregiver invites, role permissions & active sessions",
 };
 const PILLARS = [
-  { id: "care", key: "groupCare", tabs: [today, calls, reminders] },
+  { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders] },
   { id: "health", key: "groupHealth", tabs: [medical] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
   { id: "family", key: "family", tabs: [people, users] },
@@ -61,10 +63,10 @@ function resolveRoute() {
     const byPath = TABS.find((t) => t.id === parts[1]);
     if (byPath) return byPath;
   }
-  return home;
+  return activity;
 }
 
-const routeUrl = (tab) => (tab === home ? "/family" : `/family/${tab.id}`);
+const routeUrl = (tab) => (tab === activity ? "/family" : `/family/${tab.id}`);
 const pillarFor = (tab) => PILLARS.find((p) => p.tabs.includes(tab)) ?? null;
 
 const ctx = {
@@ -379,7 +381,7 @@ document.addEventListener("click", (ev) => {
   const navHome = ev.target.closest("[data-nav='home']");
   if (navHome && !ev.metaKey && !ev.ctrlKey) {
     ev.preventDefault();
-    return navigateTo(home);
+    return navigateTo(activity);
   }
   const tabEl = ev.target.closest("[data-tab]");
   if (tabEl && !ev.metaKey && !ev.ctrlKey) {
