@@ -35,6 +35,8 @@ STORY_KINDS = ("story", "bedtime", "memory", "recipe")
 STORY_WORDS = {"story": "a new story", "memory": "a memory", "recipe": "a recipe"}
 CHAT_HANDLERS: list = []
 CHAT_FALLBACKS: list = []
+CHAT_FINALS: list = []
+CHAT_RULES: list = []
 RECENT_POSTCARDS = 5
 SNIPPET = 80
 UNCLEAR_REPLY = "Who would you like to call?"
@@ -354,9 +356,19 @@ def register_chat_handler(handler) -> None:
         CHAT_HANDLERS.append(handler)
 
 
+def register_chat_rule(handler) -> None:
+    if handler not in CHAT_RULES:
+        CHAT_RULES.append(handler)
+
+
 def register_chat_fallback(handler) -> None:
     if handler not in CHAT_FALLBACKS:
         CHAT_FALLBACKS.append(handler)
+
+
+def register_chat_final(handler) -> None:
+    if handler not in CHAT_FINALS:
+        CHAT_FINALS.append(handler)
 
 
 def _mentions_relation(tokens: list[str]) -> bool:
@@ -389,16 +401,16 @@ def _first(handlers, session: Session, elder: Member, text: str, now: datetime, 
 
 def chat_reply(session: Session, elder: Member, text: str, now: datetime, language: str | None = None) -> dict:
     language = language or elder.language
-    handled = _first(CHAT_HANDLERS, session, elder, text, now, language)
-    if handled is not None:
-        return handled
+    for handlers in (CHAT_HANDLERS, CHAT_FALLBACKS, CHAT_RULES):
+        if (handled := _first(handlers, session, elder, text, now, language)) is not None:
+            return handled
     contacts = contacts_of(session, elder)
     matches = candidates_for(contacts, text, language)
-    if len(matches) != 1 and (handled := _first(CHAT_FALLBACKS, session, elder, text, now, language)) is not None:
-        return handled
     if len(matches) == 1:
         member = matches[0]
         return {"reply": f"Calling {member.name}…", "action": {"call": member.id, **start_call(session, elder, member, now)}}
+    if (handled := _first(CHAT_FINALS, session, elder, text, now, language)) is not None:
+        return handled
     return {"reply": UNCLEAR_REPLY, "choices": [contact_out(m) for m in (matches or contacts)]}
 
 

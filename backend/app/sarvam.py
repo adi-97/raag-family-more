@@ -11,7 +11,8 @@ ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 PLANNER_MODEL = "sarvam-105b"
 STT_MODEL = "saaras:v4"
 TTS_MODEL = "bulbul:v4-flash"
-TTS_PACE = 0.9
+TTS_PACE = 0.85
+TTS_VOICE = "chaitra_kn_conversation"
 TIMEOUT_SECONDS = 8.0
 
 
@@ -41,7 +42,7 @@ class SarvamPlanner:
             tools=tools,
             tool_choice="required",
             reasoning_effort="low",
-            max_tokens=400,
+            max_tokens=1200,
         )
         calls = response.choices[0].message.tool_calls or []
         return parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
@@ -72,7 +73,9 @@ class SarvamSpeaker:
         self.model = model
 
     def speak(self, text: str, language: str) -> bytes | None:
-        response = self.client.text_to_speech.convert(text=text, language_code=language, model=self.model, pace=TTS_PACE)
+        response = self.client.text_to_speech.convert(
+            text=text, language_code=language, model=self.model, speaker=TTS_VOICE, pace=TTS_PACE
+        )
         return base64.b64decode(response.audios[0]) if response.audios else None
 
 

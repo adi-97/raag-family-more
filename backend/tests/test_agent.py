@@ -44,7 +44,7 @@ def use(call=None, error=False):
 
 def test_agent_calls_the_family_member_it_picks(home):
     say, ids = home
-    planner = use(ToolCall("call_family", {"member_id": ids["Priya"]}))
+    planner = use(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "மகளிடம் பேசணும்"}))
     r = say("என் மகளிடம் பேசணும்")
     assert r["action"]["call"] == ids["Priya"]
     assert r["action"]["tel"].startswith("tel:")
@@ -76,14 +76,15 @@ def test_agent_reply_is_trimmed_and_unknown_tools_are_ignored(home):
     assert "choices" in say("டாக்ஸி புக் பண்ணு")
 
 
-def test_rules_run_before_the_agent_and_errors_fall_back(home):
+def test_the_agent_interprets_first_and_rules_cover_when_it_is_away(home):
     say, ids = home
+    planner = use(ToolCall("reply", {"text": "சொல்லுங்க அம்மா."}))
+    assert say("tell me a riddle", "en-IN") == {"reply": "சொல்லுங்க அம்மா."}
+    assert len(planner.seen) == 1
     use(error=True)
     assert "choices" in say("ஏதாவது சொல்லு")
-    planner = use(ToolCall("reply", {"text": "unused"}))
     assert say("call Priya", "en-IN")["action"]["call"] == ids["Priya"]
     assert say("tell me a riddle", "en-IN")["joy"]["activity"] == "riddle"
-    assert planner.seen == []
 
 
 @pytest.mark.parametrize("name,arguments,expected", [
@@ -94,3 +95,33 @@ def test_rules_run_before_the_agent_and_errors_fall_back(home):
 ])
 def test_parse_call(name, arguments, expected):
     assert parse_call(name, arguments) == expected
+
+
+class SequencePlanner:
+    def __init__(self, *calls):
+        self.calls, self.seen = list(calls), []
+
+    def plan(self, system, text, tools):
+        self.seen.append([t["function"]["name"] for t in tools])
+        return self.calls.pop(0)
+
+
+def test_a_call_or_message_must_quote_what_she_said(home):
+    say, ids = home
+    planner = SequencePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "call Priya now"}), ToolCall("reply", {"text": "மழை வரலாம், அம்மா."}))
+    agent.set_planner(planner)
+    r = say("இன்னைக்கு மழை வருமா?")
+    assert "action" not in r and r["reply"] == "மழை வரலாம், அம்மா."
+    assert "call_family" in planner.seen[0] and "call_family" not in planner.seen[1]
+    agent.set_planner(SequencePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "ப்ரியாவுக்கு போன்"})))
+    assert say("ப்ரியாவுக்கு போன் போடு")["action"]["call"] == ids["Priya"]
+
+
+def test_she_can_ask_family_to_do_something(home):
+    say, ids = home
+    text = "எனக்கு சாப்பிடணும் போல இருக்கு. என் பையன் கிட்ட சொல்லு, order பண்ண சொல்லி."
+    use(ToolCall("tell_family", {"member_id": ids["Rahul"], "message": "அம்மாவுக்கு சாப்பாடு order பண்ணுங்க.", "reply": "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்.", "her_words": "பையன் கிட்ட சொல்லு"}))
+    r = say(text)
+    assert r["reply"] == "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்." and r["told"]["member_id"] == ids["Rahul"] and r["told"]["postcard_id"]
+    use(ToolCall("tell_family", {"member_id": ids["Arjun"], "message": "hi", "reply": "ok", "her_words": "பையன் கிட்ட சொல்லு"}))
+    assert "told" not in say(text)

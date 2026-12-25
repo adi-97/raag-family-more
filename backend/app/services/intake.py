@@ -39,6 +39,8 @@ from app.timeutil import ist_at, ist_date, ist_iso
 
 DEDUPE_WINDOW = timedelta(minutes=15)
 HOLDABLE = set(check_in.HOLDABLE)
+ACK_KEY = "intake_ack"
+NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 PROPOSAL_KINDS = ("reading", "mood", "expense", "need", "medicine_taken", "concern", "story")
 OPEN_EVENT_STATES = (EventStatus.PENDING, EventStatus.PLANNED, EventStatus.LATER, EventStatus.DELIVERED)
 STORY_ALLOWED = ("story", "memory", "recipe")
@@ -740,6 +742,29 @@ def _reply_for(decisions: list[CaptureDecision], elder: Member) -> str | None:
     return f"Noted, {address_of(elder)}: {', '.join(parts)}." if parts else f"Noted, {address_of(elder)}."
 
 
+def _spoken_forms(value) -> set[str]:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return set()
+    forms = {f"{number:g}"}
+    if number.is_integer():
+        forms.add(str(int(number)))
+    return forms
+
+
+def _grounded(proposal: Proposal, said: set[str]) -> bool:
+    if proposal.kind == "reading":
+        values = [proposal.args.get(k) for k in ("systolic", "diastolic", "value") if proposal.args.get(k) is not None]
+    elif proposal.kind == "expense":
+        amount = proposal.args.get("amount_paise")
+        values = [amount / 100] if isinstance(amount, (int, float)) else [None]
+    else:
+        return True
+    plausible = [v for v in values if isinstance(v, (int, float)) and v > 0]
+    return len(plausible) < len(values) or all(_spoken_forms(v) & said for v in plausible)
+
+
 def orchestrate(
     session: Session,
     elder: Member,
@@ -764,7 +789,11 @@ def orchestrate(
     ledger_utterance = "[held back at elder's request]" if has_private else masked
 
     decisions = _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
+    said = set(NUMBER_RE.findall(masked))
     for proposal in extraction.proposals:
+        if not _grounded(proposal, said):
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "not_in_her_words", now))
+            continue
         decisions.append(
             _apply_proposal(session, elder, proposal, extraction.hold_back, masked, ledger_utterance, source, trace, call_id, now)
         )
@@ -789,7 +818,15 @@ def chat_intake(session: Session, elder: Member, text: str, now: datetime, langu
     result = orchestrate(session, elder, text, now, language=language, source="elder_voice")
     if result["reply"] is None:
         return None
-    return {"reply": result["reply"], "trace_id": result["trace_id"], "captured": result["decisions"]}
+    answer = {"reply": result["reply"], "trace_id": result["trace_id"], "captured": result["decisions"]}
+    if any(d["kind"] == "safety" for d in result["decisions"]):
+        return answer
+    session.info[ACK_KEY] = answer
+    return None
+
+
+def chat_acknowledgement(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
+    return session.info.pop(ACK_KEY, None)
 
 
 def family_ledger(
@@ -815,4 +852,5 @@ def intake_section(session: Session, family_id: int, now: datetime) -> list[dict
 
 def register() -> None:
     closeness.register_chat_fallback(chat_intake)
+    closeness.register_chat_final(chat_acknowledgement)
     dashboard.register_section("intake", intake_section)
