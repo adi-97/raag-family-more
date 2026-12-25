@@ -4,6 +4,8 @@ import { KIND } from "./reminders.js";
 import { MONTHS } from "./schedule.js";
 
 const LEVEL = { urgent: "Urgent", action: "Needs action", info: "Good to know" };
+const INTAKE_TONE = { saved_shared: "ok", saved_private: "warn", escalated: "bad", dropped: "mute" };
+const INTAKE_WORDS = { saved_shared: "saved", saved_private: "private", escalated: "escalated", dropped: "ignored" };
 
 function elderStatus(ctx, elder) {
   const today = ctx.todayIst();
@@ -126,6 +128,16 @@ function latestNotes(ctx) {
   return html`<ul class="rows">${join(rows.map((n) => html`<li class="row"><div class="main">${n.text}<small>To ${ctx.memberName(n.member_id)} · ${time12(n.created_at_ist)}</small></div></li>`))}</ul>`;
 }
 
+function intakeLedger(ctx) {
+  const rows = (ctx.data.intake ?? []).slice(0, 8);
+  if (!rows.length) return empty("Voice updates from elders will appear here.");
+  return html`<ul class="rows compact">${join(rows.map((d) => html`
+    <li class="row">
+      <div class="main"><strong>${d.summary || d.kind}</strong><small>${d.elder || "Elder"} · ${d.reason.replaceAll("_", " ")} · ${time12(d.created_at_ist)}</small></div>
+      <div class="side">${chip(d.verdict, INTAKE_TONE, INTAKE_WORDS)}</div>
+    </li>`))}</ul>`;
+}
+
 export const approvalActions = {
   approve(ctx, d) {
     ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/approvals/${d.id}/approve`, { method: "POST", body: { member_id: ctx.owner().id } }), "Approved. Calling the shop.");
@@ -146,6 +158,7 @@ export default {
         <div class="grid">
           <div class="card"><h2>Is everyone okay?</h2><div class="grid" style="gap:8px">${join(ctx.members("elder").map((e) => elderStatus(ctx, e)))}</div></div>
           ${approvals(ctx)}
+          <div class="card"><h2>Voice data decisions</h2>${intakeLedger(ctx)}</div>
         </div>
         <div class="grid">
           <div class="card"><h2>Alerts</h2>${alerts(ctx)}</div>
