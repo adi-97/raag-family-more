@@ -40,5 +40,3 @@ secrets/
 
 .claude/
 backend/.claude/
-
-backend/tests/

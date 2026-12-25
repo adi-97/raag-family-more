@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from app.services.agent import NullPlanner, ToolCall, parse_call, set_planner
+from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 PLANNER_MODEL = "sarvam-105b"
@@ -37,9 +38,30 @@ class SarvamPlanner:
         return parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
 
 
+class SarvamExtractor:
+    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def extract(self, system: str, text: str, tools: list[dict]) -> ExtractionResult | None:
+        response = self.client.chat.completions(
+            model=self.model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+            tools=tools,
+            tool_choice="required",
+            reasoning_effort="low",
+            max_tokens=500,
+        )
+        calls = response.choices[0].message.tool_calls or []
+        return parse_extraction(calls[0].function.name, calls[0].function.arguments) if calls else None
+
+
 def configure() -> bool:
     load_env()
     key = os.environ.get("SARVAM_API_KEY", "")
     enabled = bool(key) and os.environ.get("SARVAM_AGENT", "1") == "1"
     set_planner(SarvamPlanner(key) if enabled else NullPlanner())
+    set_extractor(SarvamExtractor(key) if enabled else NullExtractor())
     return enabled

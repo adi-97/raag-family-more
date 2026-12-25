@@ -1,5 +1,6 @@
 from app.models.bills import Bill, BillCategory, BillFrequency
 from app.models.care import ElderPrefs, Expense, Mood, Need, NeedStatus, Reading
+from app.models.intake import CaptureDecision, CaptureVerdict
 from app.models.app_links import AppLink
 from app.models.joys import JoyLog, JoySession
 from app.models.photos import MemberPhoto
@@ -42,6 +43,7 @@ __all__ = [
     "JoySession",
     "MemberPhoto",
     "Bill", "BillCategory", "BillFrequency",
+    "CaptureDecision", "CaptureVerdict",
     "MedicalProfile", "MedicalRecord", "RecordKind",
     "AgeBand", "Alert", "ElderPrefs", "AlertLevel", "Approval", "ApprovalStatus", "Call", "CallStatus", "Channel", "Clip",
     "ConsentStatus", "Conversation", "DeviceType", "DoneRule", "EventStatus", "Expense", "Family", "FamilySettings",
