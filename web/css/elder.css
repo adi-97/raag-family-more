@@ -267,6 +267,11 @@ img.avatar { object-fit: cover; background: var(--surface-2); }
 .pill-state { font-size: 17px; font-weight: 700; color: var(--ink-3); }
 .pill-state.ok { color: var(--ok); }
 .pill-state.miss { color: var(--bad); }
+@media (max-width: 560px) {
+  .pill-item { grid-template-columns: auto minmax(0, 1fr); }
+  .pill-item > :last-child { grid-column: 1 / -1; justify-self: stretch; }
+  .pill-name { min-width: 0; overflow-wrap: anywhere; }
+}
 
 .reply-btn { border-color: var(--brand); }
 
