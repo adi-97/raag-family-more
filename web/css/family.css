@@ -604,3 +604,9 @@ body.family .assist-form .assist-mic.live { background: #e9a93a; animation: cast
 .link-qr small { max-width: 320px; color: var(--muted, #5b6472); }
 .stock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .stock input { width: 92px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, #d7e3da); font: inherit; }
+.setup-card .setup-steps { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.setup-card .setup-steps li.done { color: var(--muted, #6b7a73); text-decoration: line-through; }
+.talk-setup .talk-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; border: 1px solid var(--line, #e3e8e5); border-radius: 12px; padding: 10px; }
+.talk-setup .talk-row[data-bill] { grid-template-columns: auto repeat(4, minmax(0, 1fr)); }
+.talk-setup .talk-questions { background: var(--warn-2, #fff6e0); border-radius: 12px; padding: 10px 14px; }
+@media (max-width: 720px) { .talk-setup .talk-row, .talk-setup .talk-row[data-bill] { grid-template-columns: 1fr; } }

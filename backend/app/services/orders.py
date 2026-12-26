@@ -11,6 +11,7 @@ from app.timeutil import ist_iso
 from app.calls.registry import CallResult, register_purpose, register_tool, run_tools
 from app.calls.service import address_of, caregiver, new_call
 from app.models import (
+    ADULT_ROLES,
     Alert,
     AlertLevel,
     Approval,
@@ -43,7 +44,6 @@ APPROVAL_TTL = timedelta(minutes=60)
 FOLLOWUP_AT = time(10, 0)
 ANSWER_KEY = 0
 GAVE_UP_OUTCOMES = ("no_answer", "failed")
-DECIDERS = (Role.ME, Role.ADULT)
 
 TRANSITIONS: dict[str, set[str]] = {
     OrderState.REQUESTED: {OrderState.AWAITING_FAMILY, OrderState.APPROVED, OrderState.DECLINED},
@@ -58,6 +58,7 @@ TRANSITIONS: dict[str, set[str]] = {
 }
 
 NEED_AFTER = {OrderState.DELIVERED: NeedStatus.HANDLED}
+MAX_LISTED = 50
 
 
 class OrderError(Exception):
@@ -260,7 +261,7 @@ def expire_due(session: Session, now: datetime) -> None:
 
 
 def require_decider(member: Member) -> None:
-    if member.role not in DECIDERS:
+    if member.role not in ADULT_ROLES:
         raise OrderError(403, "only a family adult can decide on an order")
 
 
@@ -614,6 +615,8 @@ def need_out(need: Need, names: dict[int, str]) -> dict:
         "status": need.status,
         "claimed_by_id": need.claimed_by_id,
         "claimed_by": names.get(need.claimed_by_id),
+        "assigned_to_id": need.assigned_to_id,
+        "assigned_to": names.get(need.assigned_to_id),
         "created_at_ist": ist_iso(need.created_at),
     }
 
@@ -658,7 +661,11 @@ def family_needs(session: Session, family_id: int) -> list[dict]:
 
 
 def family_orders(session: Session, family_id: int) -> list[dict]:
-    rows = session.scalars(select(Order).where(Order.family_id == family_id).order_by(Order.id.desc()))
+    rows = session.scalars(select(Order).where(Order.family_id == family_id).order_by(Order.id.desc()).limit(MAX_LISTED)).all()
+    session.scalars(select(Shop).where(Shop.family_id == family_id)).all()
+    approvals = [o.approval_id for o in rows if o.approval_id]
+    if approvals:
+        session.scalars(select(Approval).where(Approval.id.in_(approvals))).all()
     return [order_out(session, o) for o in rows]
 
 

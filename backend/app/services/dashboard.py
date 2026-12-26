@@ -5,10 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import member_out
-from app.timeutil import ist_iso
 from app.models import Alert, Call, Clip, Member, Notification, Reminder, ReminderEvent
 from app.reminders import schedule as sched
-from app.timeutil import to_ist
+from app.timeutil import ist_iso, to_ist
 
 Section = Callable[[Session, int, datetime], Any]
 SECTIONS: dict[str, Section] = {}
@@ -53,6 +52,12 @@ def upcoming(session: Session, family_id: int, now: datetime, days: int = 7) -> 
     return sorted(rows, key=lambda row: row["at"])
 
 
+def resource_for(kind: str) -> dict | None:
+    from app.services.resources import resource_for as lookup
+
+    return lookup(kind)
+
+
 def _alerts(session: Session, family_id: int, names: dict[int, str]) -> list[dict]:
     rows = session.scalars(select(Alert).where(Alert.family_id == family_id).order_by(Alert.created_at.desc()).limit(30))
     return [
@@ -64,6 +69,8 @@ def _alerts(session: Session, family_id: int, names: dict[int, str]) -> list[dic
             "member_id": a.member_id,
             "created_at_ist": ist_iso(a.created_at),
             "handled_by": names.get(a.handled_by_id),
+            "assigned_to": names.get(a.assigned_to_id),
+            "resource": resource_for(a.kind),
         }
         for a in rows
     ]

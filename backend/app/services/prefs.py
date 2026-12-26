@@ -29,6 +29,7 @@ def _text(value: str | None, limit: str) -> str | None:
 class ElderPrefs(BaseModel):
     grandkids_call: str | None = None
     city: str | None = None
+    ring_app: bool | None = None
 
     @field_validator("grandkids_call")
     @classmethod

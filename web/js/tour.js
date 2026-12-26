@@ -1,5 +1,5 @@
 import { named } from "./lib.js";
-import { pick, storedLanguage } from "./languages.js";
+import { parentWord, pick, storedLanguage } from "./languages.js";
 
 const DONE = ["Done", "முடிந்தது", "हो गया", "കഴിഞ്ഞു", "সম্পন্ন", "પૂર્ણ થયું", "ಆಗಿದೆ", "झाले", "ସରିଲା", "ਹੋ ਗਿਆ", "పూర్తయింది"];
 const NEXT = ["Next", "அடுத்து", "आगे", "അടുത്തത്", "পরবর্তী", "આગળ", "ಮುಂದೆ", "पुढे", "ପରବର୍ତ୍ତୀ", "ਅੱਗੇ", "తరువాత"];
@@ -35,6 +35,7 @@ function seen(key) {
 
 export function tour(key, steps, { lang = storedLanguage("elderLang"), force = false, names = {} } = {}) {
   if (active || (!force && seen(key))) return;
+  names = { ...names, elder: names.elder || parentWord(lang) };
   const list = steps.map((s) => ({ ...s, title: named(s.title, names), text: named(s.text, names) })).filter((s) => !s.target || visible(document.querySelector(s.target)));
   if (!list.length) return;
   ensureStyles();

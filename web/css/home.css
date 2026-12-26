@@ -56,3 +56,4 @@ body.gated { overflow: hidden; }
   .home-logo img { width: min(280px, 70vw); }
   .tiles { grid-template-columns: 1fr; }
 }
+.role-box .gate-lang { justify-self: end; }

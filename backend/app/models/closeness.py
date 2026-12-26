@@ -49,6 +49,8 @@ class Postcard(Base):
     target_language: Mapped[str] = mapped_column(String(16))
     translated_text: Mapped[str | None] = mapped_column(Text)
     translation_status: Mapped[str] = mapped_column(String(16), default=TranslationStatus.PENDING)
+    kind: Mapped[str] = mapped_column(String(16), default="postcard", server_default="postcard")
+    about_child_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
     audio_path: Mapped[str | None] = mapped_column(String(300))
     audio_seconds: Mapped[int | None] = mapped_column(Integer)
     call_id: Mapped[int | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))

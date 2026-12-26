@@ -222,3 +222,19 @@
 .family-link { text-align: center; font-size: 15px; color: var(--ink-3); padding: 4px 0 10px; margin-top: auto; }
 .family-link a { font-weight: 600; text-decoration: none; }
 .family-link a:hover { text-decoration: underline; }
+
+.raag-call { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(12, 28, 22, 0.72); }
+.raag-call-card { width: min(520px, 100%); background: var(--paper, #fff); border-radius: 24px; padding: 28px 22px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.raag-call-card h2 { font-size: 1.6rem; margin: 8px 0 20px; }
+.raag-call-icon { font-size: 64px; }
+.raag-call-card.ringing .raag-call-icon { animation: raag-ring 1s ease-in-out infinite; }
+.raag-call-line { font-size: 1.5rem; line-height: 1.5; margin: 0 0 20px; }
+.raag-call-line.family { color: var(--accent, #2e6b4f); font-weight: 700; }
+.raag-call-buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 14px; }
+.raag-call .btn.big { font-size: 1.35rem; padding: 16px 28px; min-width: 130px; border-radius: 18px; }
+.raag-call .btn.on { outline: 3px solid var(--accent, #2e6b4f); }
+.raag-call-type { display: flex; gap: 8px; margin-bottom: 14px; }
+.raag-call-type input { flex: 1; font-size: 1.2rem; padding: 12px; border-radius: 12px; border: 1px solid #c9d6cf; }
+.raag-call-hangup { margin-top: 6px; }
+@keyframes raag-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) { .raag-call-card.ringing .raag-call-icon { animation: none; } }

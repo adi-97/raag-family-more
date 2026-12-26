@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import org.json.JSONObject
@@ -24,6 +26,8 @@ class WakeService : Service(), RecognitionListener {
     private var speech: SpeechService? = null
     private var paused = false
     private var lastWake = 0L
+    private val handler = Handler(Looper.getMainLooper())
+    private val safetyResume = Runnable { resume() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -31,11 +35,20 @@ class WakeService : Service(), RecognitionListener {
         super.onCreate()
         channels()
         val notification = listening()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(LISTENING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else {
-            startForeground(LISTENING_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(LISTENING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(LISTENING_ID, notification)
+            }
+        } catch (_: IllegalStateException) {
+            stopSelf()
+            return
+        } catch (_: SecurityException) {
+            stopSelf()
+            return
         }
+        instance = this
         StorageService.unpack(this, MODEL_ASSET, "model", { loaded ->
             model = loaded
             if (!paused) listen()
@@ -47,10 +60,12 @@ class WakeService : Service(), RecognitionListener {
             ACTION_PAUSE -> pause()
             ACTION_RESUME -> resume()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        handler.removeCallbacks(safetyResume)
         speech?.shutdown()
         speech = null
         model?.close()
@@ -71,9 +86,12 @@ class WakeService : Service(), RecognitionListener {
         paused = true
         speech?.shutdown()
         speech = null
+        handler.removeCallbacks(safetyResume)
+        handler.postDelayed(safetyResume, SAFETY_RESUME_MS)
     }
 
     private fun resume() {
+        handler.removeCallbacks(safetyResume)
         paused = false
         listen()
     }
@@ -150,6 +168,8 @@ class WakeService : Service(), RecognitionListener {
         private const val LISTENING_ID = 1
         private const val ALERT_ID = 2
         private const val DEBOUNCE_MS = 3_000L
+        private const val SAFETY_RESUME_MS = 30_000L
+        @Volatile private var instance: WakeService? = null
         private val WAKE_CALLS = setOf("hey", "a", "ay", "hi", "o")
         private val WAKE_NAMES = setOf("rag", "raga", "rog", "ragu")
         private val GRAMMAR = (WAKE_CALLS.flatMap { call -> WAKE_NAMES.map { "\"$call $it\"" } } +
@@ -163,6 +183,11 @@ class WakeService : Service(), RecognitionListener {
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, WakeService::class.java))
+        }
+
+        fun releaseMic(context: Context) {
+            val running = instance
+            if (running != null) running.pause() else send(context, ACTION_PAUSE)
         }
 
         fun send(context: Context, action: String) {

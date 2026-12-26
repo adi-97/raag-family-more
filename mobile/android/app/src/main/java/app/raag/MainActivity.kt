@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -41,11 +43,20 @@ class MainActivity : Activity() {
     private var ttsReady = false
     private var listening = false
     private val worker = Executors.newSingleThreadExecutor()
+    @Volatile private var trusted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        tts = TextToSpeech(this) { status -> ttsReady = status == TextToSpeech.SUCCESS }
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) = runOnUiThread { awake(false) }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) = runOnUiThread { awake(false) }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) = runOnUiThread { awake(false) }
+            })
+        }
         show()
         if (intent?.action == ACTION_WAKE) web?.postDelayed({ answerWake() }, WAKE_DELAY_MS)
     }
@@ -141,6 +152,10 @@ class MainActivity : Activity() {
             addJavascriptInterface(Bridge(), "RaagNative")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = route(request.url, link)
+
+                override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                    trusted = sameOrigin(Uri.parse(url), Uri.parse(link.base))
+                }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onPermissionRequest(request: PermissionRequest) {
@@ -164,28 +179,43 @@ class MainActivity : Activity() {
             startActivity(Intent(Intent.ACTION_DIAL, url))
             return true
         }
-        val home = Uri.parse(link.base)
-        if (url.host == home.host && url.port == home.port) return false
+        if (sameOrigin(url, Uri.parse(link.base))) return false
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
         return true
     }
 
+    private fun sameOrigin(url: Uri, home: Uri): Boolean =
+        url.scheme == home.scheme && url.host == home.host && url.port == home.port
+
+    private fun awake(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else if (!listening) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     private fun answerWake() {
-        if (web == null || listening) return
-        script("window.raagWake && window.raagWake()")
+        val page = web
+        if (page == null || listening) {
+            WakeService.send(this, WakeService.ACTION_RESUME)
+            return
+        }
+        page.evaluateJavascript("!!window.raagWake && (window.raagWake(), true)") { ran ->
+            if (ran != "true") WakeService.send(this, WakeService.ACTION_RESUME)
+        }
     }
 
     private fun listen(language: String) {
         val link = Prefs.link(this) ?: return
         if (listening) return
         listening = true
-        WakeService.send(this, WakeService.ACTION_PAUSE)
+        awake(true)
+        WakeService.releaseMic(this)
         script("document.querySelector('#mic')?.classList.add('on')")
         worker.execute {
             val audio = CommandRecorder.record()
             val text = audio?.let { RaagApi.hear(link, language, it) }
             runOnUiThread {
                 listening = false
+                awake(false)
                 script("document.querySelector('#mic')?.classList.remove('on')")
                 WakeService.send(this, WakeService.ACTION_RESUME)
                 if (text != null) script("window.raagHeard && window.raagHeard(${JSONObject.quote(text)})")
@@ -198,6 +228,7 @@ class MainActivity : Activity() {
         val engine = tts
         if (engine == null || !ttsReady) return
         engine.language = Locale.forLanguageTag(language)
+        awake(true)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "raag-${System.nanoTime()}")
     }
 
@@ -226,16 +257,19 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun speak(text: String, language: String) {
+            if (!trusted) return
             runOnUiThread { say(text, language) }
         }
 
         @JavascriptInterface
         fun stopSpeaking() {
+            if (!trusted) return
             runOnUiThread { tts?.stop() }
         }
 
         @JavascriptInterface
         fun listen(language: String) {
+            if (!trusted) return
             runOnUiThread {
                 Prefs.saveLanguage(this@MainActivity, language)
                 listen(language)
@@ -244,11 +278,13 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setLanguage(language: String) {
+            if (!trusted) return
             Prefs.saveLanguage(this@MainActivity, language)
         }
 
         @JavascriptInterface
         fun changeLink() {
+            if (!trusted) return
             runOnUiThread {
                 Prefs.clearLink(this@MainActivity)
                 setup(null)

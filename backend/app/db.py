@@ -2,6 +2,7 @@ import os
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, create_engine, event, inspect, text
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.types import TypeDecorator
@@ -43,7 +44,8 @@ def make_engine(url: str | None = None) -> Engine:
         if directory:
             os.makedirs(directory, exist_ok=True)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    engine = create_engine(url, connect_args=connect_args)
+    pool = {"poolclass": StaticPool} if url.startswith("sqlite:///:memory:") else {}
+    engine = create_engine(url, connect_args=connect_args, **pool)
     if url.startswith("sqlite"):
 
         @event.listens_for(engine, "connect")

@@ -18,7 +18,7 @@ from app.models import (
     ReminderKind,
     Role,
 )
-from app.policy import blocked_reason, window_for
+from app.policy import LIFTABLE, blocked_reason, window_for
 from app.reminders import schedule as sched
 from app.reminders.call_policy import Item, deliver_time, plan_day
 from app.timeutil import ist_at, ist_date, parse_hhmm
@@ -150,6 +150,28 @@ def plan_calls(session: Session, member: Member, day: date, now: datetime) -> li
         calls.append(call)
     session.flush()
     return calls
+
+
+def reopen_lifted(session: Session, member: Member, now: datetime) -> None:
+    skipped = session.scalars(
+        select(ReminderEvent)
+        .join(Reminder)
+        .where(
+            Reminder.reminded_member_id == member.id,
+            ReminderEvent.status == EventStatus.SKIPPED,
+            ReminderEvent.skip_reason.in_(LIFTABLE),
+            ReminderEvent.deliver_at > now,
+        )
+    ).all()
+    days = set()
+    for event in skipped:
+        day = ist_date(event.deliver_at)
+        if blocked_reason(member, event.reminder.channel, day) is None:
+            event.status, event.skip_reason, event.resolved_at = EventStatus.PENDING, None, None
+            if event.reminder.channel == Channel.CALL:
+                days.add(day)
+    session.flush()
+    plan_touched(session, {(member.id, day) for day in days}, now)
 
 
 def plan_touched(session: Session, touched: set[tuple[int, date]], now: datetime) -> None:

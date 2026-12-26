@@ -30,6 +30,13 @@ class PostcardIn(BaseModel):
     recorded_by_id: int | None = None
 
 
+class MilestoneIn(BaseModel):
+    from_member_id: int
+    to_member_id: int
+    about_child_id: int
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class CallIn(BaseModel):
     member_id: int
 
@@ -77,6 +84,20 @@ def add_postcard(family_id: int, body: PostcardIn, session: Session = Depends(ge
     recorder = member_in_family(session, family_id, body.recorded_by_id) if body.recorded_by_id else None
     try:
         card = service.send_postcard(session, sender, recipient, body.text, now, recorder)
+    except service.ClosenessError as error:
+        raise _refuse(error) from error
+    session.commit()
+    return service.postcard_out(card, service.names_of(session, family_id))
+
+
+@router.post("/v1/families/{family_id}/milestones", status_code=201)
+def add_milestone(family_id: int, body: MilestoneIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    family_or_404(session, family_id)
+    sender = member_in_family(session, family_id, body.from_member_id)
+    recipient = member_in_family(session, family_id, body.to_member_id)
+    child = member_in_family(session, family_id, body.about_child_id)
+    try:
+        card = service.send_milestone(session, sender, recipient, child, body.text, now)
     except service.ClosenessError as error:
         raise _refuse(error) from error
     session.commit()

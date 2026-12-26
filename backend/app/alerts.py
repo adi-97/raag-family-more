@@ -1,7 +1,15 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Alert
+from app.models import Alert, RotaEntry
+
+CARE_AREA = "care"
+ORDERS_AREA = "orders"
+BILLS_AREA = "bills"
+
+
+def rota_owner(session: Session, family_id: int, area: str) -> int | None:
+    return session.scalar(select(RotaEntry.member_id).where(RotaEntry.family_id == family_id, RotaEntry.area == area))
 
 
 def create_alert(
@@ -16,7 +24,15 @@ def create_alert(
     existing = session.scalar(select(Alert).where(Alert.dedupe_key == dedupe_key))
     if existing:
         return existing
-    alert = Alert(family_id=family_id, member_id=member_id, level=level, kind=kind, text=text, dedupe_key=dedupe_key)
+    alert = Alert(
+        family_id=family_id,
+        member_id=member_id,
+        level=level,
+        kind=kind,
+        text=text,
+        dedupe_key=dedupe_key,
+        assigned_to_id=rota_owner(session, family_id, CARE_AREA),
+    )
     session.add(alert)
     session.flush()
     return alert

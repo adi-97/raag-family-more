@@ -3,6 +3,8 @@ from datetime import date
 from app.models import Channel, ConsentStatus, Member, MemberStatus, Role
 from app.reminders.call_policy import Window
 
+LIFTABLE = frozenset({"paused", "opted_out", "no_consent"})
+
 
 def stopped_reason(member: Member, day: date) -> str | None:
     if member.role == Role.CHILD:

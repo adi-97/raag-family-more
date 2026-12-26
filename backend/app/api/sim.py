@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_now, get_session
 from app.calls.registry import CallResult, ToolCall
-from app.calls.service import address_of, record_call_result
+from app.calls.service import address_of, call_language, record_call_result
 from app.languages import Language
 from app.model_log import work_slip
 from app.models import Call, CallStatus, Member, Role
@@ -88,7 +88,7 @@ def _open_call(session: Session, request: Request, call_id: int) -> tuple[Call, 
     if call.status != CallStatus.IN_PROGRESS:
         raise HTTPException(409, "call is not live")
     member = session.get(Member, call.member_id)
-    return call, member, (call.script or {}).get("language") or member.language
+    return call, member, call_language(call, member)
 
 
 @router.post("/calls/{call_id}/speak")

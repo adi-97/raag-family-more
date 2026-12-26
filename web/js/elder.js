@@ -7,6 +7,7 @@ import { mountVoiceNotes, playVoice } from "./elder-voice.js";
 import { helpButton, tour } from "./tour.js";
 import { ELDER_TOUR } from "./tours.js";
 import { applyTheme, setThemeDefaults } from "./themes.js";
+import { watchCalls } from "./ring.js";
 
 wireMenus();
 
@@ -128,11 +129,19 @@ function renderContacts() {
   }
 }
 
+function greetingItems() {
+  return (state.data?.greetings ?? []).flatMap((day) =>
+    day.greetings.map((g) => ({ mark: "🎉", from: localName(state.lang, g.from), text: localMessage(state.lang, g.text) })),
+  );
+}
+
 function messageItems() {
   return [
+    ...greetingItems(),
     ...state.postcards.map((p) => ({
+      mark: p.kind === "milestone" ? "🌟" : "",
       from: localName(state.lang, p.from),
-      text: p.audio_seconds && p.original_text === "🎤" ? `🎙️ ${p.audio_seconds}s` : localMessage(state.lang, p.text || p.original_text),
+      text: (p.audio_seconds && p.original_text === "🎤" ? `🎙️ ${p.audio_seconds}s` : localMessage(state.lang, p.text || p.original_text)),
       voice: p.audio_seconds ? p.id : null,
       heard: Boolean(p.audio_seconds && p.original_text && p.original_text !== "🎤"),
     })),
@@ -147,13 +156,13 @@ function renderMessages() {
   const items = messageItems();
   const box = $("#messages");
   box.hidden = !items.length;
-  $("#messages-heading").textContent = `💌 ${state.t.messages}`;
+  $("#messages-heading").textContent = greetingItems().length ? `🎉 ${pick(GREETINGS_TODAY, state.lang)}` : `💌 ${state.t.messages}`;
   $("#messages-list").innerHTML = join(
     items.map(
       (m, i) => html`
         <div class="message">
           <div class="text">
-            <div class="from">${m.from}</div>
+            <div class="from">${m.mark ? html`<span aria-hidden="true">${m.mark}</span> ` : ""}${m.from}</div>
             <div class="msg-body">${m.text}</div>
           </div>
           <button type="button" class="play-btn" data-play="${i}" aria-label="${state.t.play}">
@@ -179,6 +188,7 @@ function mountSneham() {
   return sneham;
 }
 
+const GREETINGS_TODAY = ["Greetings for you today", "இன்று உங்களுக்கான வாழ்த்துகள்", "आज आपके लिए शुभकामनाएँ", "ഇന്ന് നിങ്ങൾക്കുള്ള ആശംസകൾ", "আজ আপনার জন্য শুভেচ্ছা", "આજે તમારા માટે શુભેચ્છાઓ", "ಇಂದು ನಿಮಗಾಗಿ ಶುಭಾಶಯಗಳು", "आज तुमच्यासाठी शुभेच्छा", "ଆଜି ଆପଣଙ୍କ ପାଇଁ ଶୁଭେଚ୍ଛା", "ਅੱਜ ਤੁਹਾਡੇ ਲਈ ਵਧਾਈਆਂ", "ఈ రోజు మీ కోసం శుభాకాంక్షలు"];
 const IN_MY_LANGUAGE = ["In my language", "என் மொழியில்", "मेरी भाषा में", "എന്റെ ഭാഷയിൽ", "আমার ভাষায়", "મારી ભાષામાં", "ನನ್ನ ಭಾಷೆಯಲ್ಲಿ", "माझ्या भाषेत", "ମୋ ଭାଷାରେ", "ਮੇਰੀ ਭਾਸ਼ਾ ਵਿੱਚ", "నా భాషలో"];
 const GAMES_LABEL = ["Games", "விளையாட்டு", "खेल", "കളികൾ", "গেমস", "રમતો", "ಆಟಗಳು", "खेळ", "ଖେଳଗୁଡ଼ିକ", "ਖੇਡਾਂ", "ఆటలు"];
 
@@ -280,6 +290,7 @@ async function load() {
   }
   setConnectedState(true);
   setVoiceToken(state.token);
+  watchCalls(state.token, () => state.lang);
   localStorage.setItem("elderName", state.data.name);
   setThemeDefaults(state.data.themes);
   applyTheme("elder");

@@ -21,7 +21,8 @@ export const ELDER_THEMES = {
 const KEYS = { family: "raag.theme.family", elder: "raag.theme.elder" };
 const SETS = { family: FAMILY_THEMES, elder: ELDER_THEMES };
 
-export const themeName = (themes, id, lang) => pick(themes[id].names, UI_LANGS.find((l) => l.startsWith(String(lang).slice(0, 2))));
+const uiLang = (lang) => UI_LANGS.find((l) => l.startsWith(String(lang).slice(0, 2)));
+export const themeName = (themes, id, lang) => pick(themes[id].names, uiLang(lang));
 
 const familyDefaults = {};
 
@@ -46,10 +47,14 @@ export function chooseTheme(scope, id) {
   return applyTheme(scope, id);
 }
 
+const THEME_WORD = ["Theme", "தீம்", "थीम", "തീം", "থিম", "થીમ", "ಥೀಮ್", "थीम", "ଥିମ୍", "ਥੀਮ", "థీమ్"];
+
+export const themeLabel = (themes, id, lang) => `${pick(THEME_WORD, uiLang(lang))}: ${themeName(themes, id, lang)}`;
+
 export function fillPicker(select, scope, lang) {
   const themes = SETS[scope];
   const id = currentTheme(scope);
-  select.innerHTML = Object.keys(themes).map((t) => `<option value="${t}"${t === id ? " selected" : ""}>${themeName(themes, t, lang)}</option>`).join("");
+  select.innerHTML = Object.keys(themes).map((t) => `<option value="${t}"${t === id ? " selected" : ""}>${themeLabel(themes, t, lang)}</option>`).join("");
 }
 
 export function nextTheme(scope) {

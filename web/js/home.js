@@ -2,7 +2,7 @@ import { $, AUTH_TOKEN_KEY, api, html, istDate, join, toast, wireMenus } from ".
 import { helpButton, tour } from "./tour.js";
 import { HOME_TOUR } from "./tours.js";
 import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "./themes.js";
-import { brandName, storedLanguage } from "./languages.js";
+import { brandName, pickerOptions, storedLanguage } from "./languages.js";
 import { localName, localize, strings } from "./i18n.js";
 
 const WORDS = {
@@ -139,8 +139,19 @@ async function boot() {
   fillPicker($("#theme"), "family", LANG);
 }
 
+function chooseLanguage(lang) {
+  if (lang === LANG) return;
+  localStorage.setItem("familyLang", lang);
+  location.reload();
+}
+
 function paintStatic() {
   document.documentElement.lang = LANG.slice(0, 2);
+  for (const id of ["#home-lang", "#gate-lang"]) {
+    $(id).innerHTML = pickerOptions(LANG);
+    $(id).setAttribute("aria-label", strings(LANG).language ?? "Language");
+    $(id).addEventListener("change", (ev) => chooseLanguage(ev.target.value));
+  }
   const menu = $(".menu-btn");
   menu.setAttribute("aria-label", strings(LANG).menu);
   menu.title = strings(LANG).menu;

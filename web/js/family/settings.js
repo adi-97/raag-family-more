@@ -20,6 +20,7 @@ function elderFields(ctx, elder, prefs) {
     <fieldset class="field full"><legend>${elder.name}</legend>
       <label class="field">${ctx.tr("What her children call her")}<input name="nick-${elder.id}" value="${elder.form_of_address ?? ""}" maxlength="24" placeholder="${prefs.elder_nickname}" list="nickname-ideas"></label>
       <label class="field">${ctx.tr("What the grandkids call her")}<input name="kids-${elder.id}" value="${own.grandkids_call ?? ""}" maxlength="24" placeholder="${prefs.grandkids_defaults[elder.language] ?? ""}" list="nickname-ideas"></label>
+      <label class="field check"><input type="checkbox" name="ring-${elder.id}" ${own.ring_app ? "checked" : ""}> ${ctx.tr("Ring her in Raag instead of a phone call")}</label>
       <label class="field">${ctx.tr("Her town, for the weather")}<input name="city-${elder.id}" value="${own.city ?? ""}" maxlength="60" placeholder="${prefs.weather_city ?? ""}"></label>
     </fieldset>`;
 }
@@ -49,7 +50,7 @@ export default {
         assistant_name: text("assistant_name") || null,
         hub_title: text("hub_title") || null,
         themes: Object.fromEntries(Object.keys(ctx.prefs().theme_choices).map((s) => [s, f.get(`theme-${s}`)])),
-        elders: Object.fromEntries(elders.map((e) => [e.id, { grandkids_call: text(`kids-${e.id}`) || null, city: text(`city-${e.id}`) || null }])),
+        elders: Object.fromEntries(elders.map((e) => [e.id, { grandkids_call: text(`kids-${e.id}`) || null, city: text(`city-${e.id}`) || null, ring_app: f.get(`ring-${e.id}`) === "on" }])),
       };
       ctx.run(async () => {
         await ctx.api(`/v1/families/${ctx.familyId}/settings`, { method: "PUT", body });

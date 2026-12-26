@@ -325,15 +325,17 @@ def card_text(session: Session, story: Story, kid: Kid, now: datetime) -> str:
     if cached:
         return cached
     plain = _plain_card(session, story, kid.child)
-    try:
-        rewritten = _valid(get_rewriter().rewrite(plain, kid.child.language))
-    except Exception:
-        rewritten = None
-    if rewritten is None:
+    rewriter = get_rewriter()
+    if isinstance(rewriter, NullRewriter):
         return _capped(plain.strip())
-    session.add(KidCard(family_id=story.family_id, story_id=story.id, child_id=kid.child.id, text=rewritten, created_at=now))
+    try:
+        rewritten = _valid(rewriter.rewrite(plain, kid.child.language))
+    except Exception:
+        return _capped(plain.strip())
+    card = rewritten or _capped(plain.strip())
+    session.add(KidCard(family_id=story.family_id, story_id=story.id, child_id=kid.child.id, text=card, created_at=now))
     session.flush()
-    return rewritten
+    return card
 
 
 def cards(session: Session, kid: Kid, now: datetime) -> list[dict]:

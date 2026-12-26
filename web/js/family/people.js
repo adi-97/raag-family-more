@@ -58,6 +58,22 @@ function stories(ctx) {
 
 const list = (v) => (Array.isArray(v) ? v : v?.items ?? v?.postcards ?? v?.stories ?? []);
 
+const CLIP_KINDS = [["medicine_time", "Medicine time"], ["good_morning", "Good morning"]];
+
+function clipsCard(ctx) {
+  if (!ctx.members("elder").length) return "";
+  const voices = [...ctx.members("child"), ...ctx.members("me", "adult")];
+  const clips = ctx.data.clips ?? [];
+  return html`<div class="card"><h2>💬 ${ctx.tr("Grandkids' messages for her calls")} <small>${ctx.tr("{elder} hears one at the start of her medicine calls")}</small></h2>
+    ${clips.length ? html`<ul class="rows">${join(clips.map((c) => html`<li class="row"><div class="main"><strong>${c.by ?? ""}</strong><small>${c.text}</small></div></li>`))}</ul>` : ""}
+    <form class="form" data-form="clip-add">
+      <label class="field">${ctx.tr("From")}<select name="from">${join(voices.map((m) => html`<option value="${m.id}">${m.name}</option>`))}</select></label>
+      <label class="field">${ctx.tr("When")}<select name="purpose">${join(CLIP_KINDS.map(([k, label]) => html`<option value="${k}">${ctx.tr(label)}</option>`))}</select></label>
+      <label class="field full">${ctx.tr("Message")}<input name="text" maxlength="200" required placeholder="${ctx.tr("Paati, medicine time! Love you!")}"></label>
+      <div class="actions"><button class="btn primary">${ctx.tr("Save")}</button></div>
+    </form></div>`;
+}
+
 export default {
   id: "family",
   label: "Family",
@@ -67,24 +83,34 @@ export default {
   }),
   render(ctx) {
     const people = ctx.members("me", "adult", "elder", "child");
+    const kids = ctx.members("child");
     return html`
       <div class="cols">
         <div class="grid">
           ${membersCard(ctx)}
+          ${clipsCard(ctx)}
           ${joysCard(ctx)}
           ${favouritesCard(ctx)}
           <div class="card"><h2>${ctx.tr("Stories, memories & recipes")} <small>${ctx.tr("Paati's voice, for the family")}</small></h2>${stories(ctx)}</div>
         </div>
         <div class="grid">
           <div class="card"><h2>${ctx.tr("Send a voice postcard")} <small>${ctx.tr("Type it, record it, or both. {elder} hears it on her page")}</small></h2>
-            <form class="form" data-form="postcard">
-              <label class="field">${ctx.tr("From")}<select name="from">${join(people.map((m) => html`<option value="${m.id}">${m.name}</option>`))}</select></label>
-              <label class="field">${ctx.tr("To")}<select name="to">${join(ctx.members("me", "adult", "elder").map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
+            ${people.length < 2 ? html`<p class="muted">${ctx.tr("Add {elder} under Family first, then send her a postcard.")}</p>` : html`<form class="form" data-form="postcard">
+              <label class="field">${ctx.tr("From")}<select name="from">${join(people.map((m) => html`<option value="${m.id}" ${m.id === ctx.owner()?.id ? "selected" : ""}>${m.name}</option>`))}</select></label>
+              <label class="field">${ctx.tr("To")}<select name="to">${join(ctx.members("elder", "me", "adult").map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
               <label class="field full">${ctx.tr("Message")}<input name="text" placeholder="${ctx.tr("Paati, I won the quiz today!")}"></label>
               ${voiceButton(ctx)}
               <div class="actions"><button class="btn primary">${ctx.tr("Send")}</button></div>
-            </form>
+            </form>`}
           </div>
+          ${kids.length ? html`<div class="card"><h2>🌟 ${ctx.tr("Share a milestone")} <small>${ctx.tr("{elder} hears it on her page and on her next call")}</small></h2>
+            <form class="form" data-form="milestone">
+              <label class="field">${ctx.tr("About")}<select name="child">${join(kids.map((m) => html`<option value="${m.id}">${m.name}</option>`))}</select></label>
+              <label class="field">${ctx.tr("To")}<select name="to">${join(ctx.members("elder").map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
+              <label class="field full">${ctx.tr("What happened?")}<input name="text" placeholder="${ctx.tr("Took her first steps today!")}"></label>
+              <div class="actions"><button class="btn primary">${ctx.tr("Send")}</button></div>
+            </form>
+          </div>` : ""}
           <div class="card"><h2>${ctx.tr("Postcards")}</h2>${postcards(ctx)}</div>
         </div>
       </div>`;
@@ -126,12 +152,28 @@ export default {
   forms: {
     ...memberForms,
     ...favouriteForms,
+    milestone(ctx, f, form) {
+      const text = (f.get("text") ?? "").trim();
+      if (!text) return form.querySelector('[name="text"]').focus();
+      const body = { from_member_id: ctx.owner().id, to_member_id: Number(f.get("to")), about_child_id: Number(f.get("child")), text };
+      ctx.run(async () => {
+        await ctx.api(`/v1/families/${ctx.familyId}/milestones`, { method: "POST", body });
+        form.reset();
+      }, ctx.tr("Milestone shared."));
+    },
+    "clip-add"(ctx, f, form) {
+      ctx.run(async () => {
+        await ctx.api(`/v1/families/${ctx.familyId}/clips`, { method: "POST", body: { recorded_by_id: Number(f.get("from")), purpose: f.get("purpose"), text: String(f.get("text")).trim() } });
+        form.reset();
+      }, ctx.tr("Saved. It plays at the start of her next medicine call."));
+    },
     postcard(ctx, f, form) {
       const from = ctx.members().find((m) => m.id === Number(f.get("from")));
       if (voice.live) return;
       const text = (f.get("text") ?? "").trim();
       const clip = voice.clip;
       if (!text && !clip) return form.querySelector('[name="text"]').focus();
+      if (from.id === Number(f.get("to"))) return ctx.toast(ctx.tr("Pick someone else to send it to."));
       const body = { from_member_id: from.id, to_member_id: Number(f.get("to")), text: text || VOICE_ONLY };
       if (from.role === "child") body.recorded_by_id = ctx.owner().id;
       ctx.run(async () => {

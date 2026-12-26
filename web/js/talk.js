@@ -123,7 +123,12 @@ function record() {
     const began = performance.now();
     let heard = 0;
     let lastLoud = 0;
+    let ended = false;
     const finish = () => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(cap);
+      node.onaudioprocess = null;
       node.disconnect();
       source.disconnect();
       stream.getTracks().forEach((t) => t.stop());
@@ -141,13 +146,12 @@ function record() {
         lastLoud = now;
       }
       const done = now - began > MAX_MS || (!heard && now - began > WAIT_MS) || (heard && now - lastLoud > QUIET_MS);
-      if (done) {
-        node.onaudioprocess = null;
-        finish();
-      }
+      if (done) finish();
     };
+    const cap = setTimeout(finish, MAX_MS + 1000);
     source.connect(node);
     node.connect(ctx.destination);
+    ctx.resume?.().catch(finish);
   }));
 }
 

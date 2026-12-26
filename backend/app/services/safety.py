@@ -8,7 +8,7 @@ from app.alerts import create_alert, is_handled
 from app.calls.registry import CallResult, register_answer_hook, register_purpose, register_script_hook
 from app.calls.service import address_of, caregiver, new_call
 from app.languages import Language
-from app.models import Alert, AlertLevel, Call, Medicine, Member, MemberStatus, ReminderEvent, Role
+from app.models import ADULT_ROLES, Alert, AlertLevel, Call, Medicine, Member, MemberStatus, ReminderEvent
 from app.notifications import notify
 from app.policy import helper_name, stopped_reason, window_for
 from app.reminders.acks import _normalise
@@ -362,7 +362,7 @@ class EmergencyCallback(SimplePurpose):
         if reply:
             message += " " + text["said"].format(reply=reply)
         for relative in session.scalars(
-            select(Member).where(Member.family_id == call.family_id, Member.role.in_((Role.ME, Role.ADULT)))
+            select(Member).where(Member.family_id == call.family_id, Member.role.in_(ADULT_ROLES))
         ):
             notify(session, call.family_id, relative.id, message, now)
 

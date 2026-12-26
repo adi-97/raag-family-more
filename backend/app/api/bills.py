@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session, member_in_family
-from app.models import Bill, BillCategory, BillFrequency
+from app.alerts import BILLS_AREA, rota_owner
+from app.models import ADULT_ROLES, Bill, BillCategory, BillFrequency, Member, Role
 from app.reminders import schedule as sched
 from app.reminders.engine import ReminderRuleError
 from app.services import bills as svc
@@ -19,7 +20,7 @@ NULLABLE = {"provider", "amount_paise", "pay_app", "pay_url"}
 
 class BillIn(BaseModel):
     home_member_id: int
-    payer_id: int
+    payer_id: int | None = None
     name: str = Field(min_length=1, max_length=120)
     category: BillCategory
     provider: str | None = Field(default=None, max_length=120)
@@ -77,12 +78,19 @@ def list_bills(family_id: int, session: Session = Depends(get_session), now: dat
     return svc.summary(list(bills), ist_date(now))
 
 
+def _caregiver_id(session: Session, family_id: int) -> int | None:
+    return session.scalar(select(Member.id).where(Member.family_id == family_id, Member.role == Role.ME).order_by(Member.id).limit(1))
+
+
 @router.post("/{family_id}/bills", status_code=201)
 def create_bill(family_id: int, body: BillIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family_or_404(session, family_id)
     member_in_family(session, family_id, body.home_member_id)
-    member_in_family(session, family_id, body.payer_id)
-    bill = Bill(family_id=family_id, **body.model_dump())
+    payer_id = body.payer_id or rota_owner(session, family_id, BILLS_AREA) or _caregiver_id(session, family_id)
+    if payer_id is None:
+        raise HTTPException(422, "the payer must be an adult")
+    member_in_family(session, family_id, payer_id)
+    bill = Bill(family_id=family_id, **(body.model_dump() | {"payer_id": payer_id}))
     _commit(session, lambda: svc.create_bill(session, bill, now))
     return svc.bill_out(bill, ist_date(now))
 
@@ -120,7 +128,7 @@ def pay_bill(
     family_or_404(session, family_id)
     bill = _bill(session, family_id, bill_id)
     member = member_in_family(session, family_id, body.member_id)
-    if member.role not in svc.PAYER_ROLES:
+    if member.role not in ADULT_ROLES:
         raise HTTPException(422, "the payer must be an adult")
     amount = body.amount_paise if body.amount_paise is not None else bill.amount_paise
     if amount is None:

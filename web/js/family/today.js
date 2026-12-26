@@ -1,10 +1,15 @@
 import { html, istDate, join, rupees } from "../lib.js";
-import { chip, clock, dayText, empty, monthName, weekdayName } from "./ui.js";
+import { agoText, chip, clock, dayText, empty, monthName, weekdayName } from "./ui.js";
 import { KIND } from "./reminders.js";
 
 const LEVEL = { urgent: "Urgent", action: "Needs action", info: "Good to know" };
 const INTAKE_TONE = { saved_shared: "ok", saved_private: "warn", escalated: "bad", dropped: "mute" };
 const intakeWords = (ctx) => ({ saved_shared: ctx.t.badgeSaved, saved_private: ctx.t.badgePrivate, escalated: ctx.t.badgeEscalated, dropped: ctx.t.badgeIgnored });
+
+function unreachable(ctx, elder, today) {
+  const calls = (ctx.data.calls ?? []).filter((c) => c.member_id === elder.id && istDate(c.at_ist) === today && ["completed", "no_answer", "failed"].includes(c.status));
+  return calls.length > 0 && calls.every((c) => c.status !== "completed");
+}
 
 function elderStatus(ctx, elder) {
   const today = ctx.todayIst();
@@ -14,6 +19,7 @@ function elderStatus(ctx, elder) {
   let word = ctx.tr("Okay");
   if (open.some((a) => a.level === "urgent")) [tone, word] = ["red", ctx.tr("Needs you")];
   else if (open.some((a) => a.level === "action") || meds.some((m) => ["missed", "declined"].includes(m.status))) [tone, word] = ["amber", ctx.tr("Check in")];
+  else if (unreachable(ctx, elder, today)) [tone, word] = ["amber", ctx.tr("Couldn't reach")];
   if (elder.status !== "active") [tone, word] = ["amber", elder.status === "paused" ? ctx.tr("Paused") : ctx.tr("Calls stopped")];
   const lines = meds.map((m) => (m.status === "done" ? ctx.tr("{title} taken", { title: m.title }) : ["missed", "declined"].includes(m.status) ? ctx.tr("{title} not confirmed", { title: m.title }) : ctx.tr("{title} at {time}", { title: m.title, time: clock(m.at_ist) })));
   const care = (ctx.data.care ?? []).find((c) => c.member_id === elder.id);
@@ -21,7 +27,20 @@ function elderStatus(ctx, elder) {
   if (mood) lines.push(ctx.tr("mood {score}/5", { score: mood.score }));
   const bp = care?.readings?.find((r) => r.kind === "bp");
   if (bp) lines.push(bp.label);
+  const close = (ctx.data.closeness ?? []).find((c) => c.elder_id === elder.id);
+  if (close) lines.push(ctx.tr("Last real conversation: {when}", { when: agoText(close.last_real_conversation_days) }));
   return html`<div class="status ${tone}"><span class="dot" aria-hidden="true"></span><span class="word">${word}</span><span><strong>${elder.form_of_address || elder.name}</strong> · ${lines.join(" · ") || ctx.tr("nothing due today")}</span></div>`;
+}
+
+const siteLink = (site) => html`<a href="https://${site}" target="_blank" rel="noopener">${site}</a>`;
+
+function helpLines(ctx) {
+  const rows = ctx.data.resources ?? [];
+  if (!rows.length) return "";
+  return html`<div class="card"><h2>📞 ${ctx.tr("Help lines")}</h2><ul class="rows compact">${join(rows.map((r) => html`
+    <li class="row"><div class="main"><strong>${r.name}</strong><small>${ctx.tr(r.about)}</small>${r.site ? html`<small>${siteLink(r.site)}</small>` : ""}</div>
+    <div class="side">${r.number ? html`<a class="btn sm" href="tel:${r.number}">${r.number}</a>` : ""}</div></li>`))}</ul>
+    <small class="muted">${ctx.tr("Check numbers and hours on the official sites")}</small></div>`;
 }
 
 function alerts(ctx) {
@@ -30,8 +49,8 @@ function alerts(ctx) {
   const me = ctx.owner();
   return html`<ul class="rows">${join(rows.map((a) => html`
     <li class="row alert ${a.level} ${a.handled_by ? "done" : ""}">
-      <div class="main"><strong>${ctx.tr(LEVEL[a.level] ?? a.level)}</strong> · <span class="muted">${clock(a.created_at_ist)}</span><small style="color:var(--ink)">${a.text}</small></div>
-      <div class="side">${a.handled_by ? html`<small class="muted">${ctx.tr("{name} has it", { name: a.handled_by })}</small>` : html`<button class="btn sm" data-action="handle" data-id="${a.id}" data-by="${me?.id}">${ctx.tr("I'll handle it")}</button>`}</div>
+      <div class="main"><strong>${ctx.tr(LEVEL[a.level] ?? a.level)}</strong> · <span class="muted">${clock(a.created_at_ist)}</span><small style="color:var(--ink)">${a.text}</small>${a.assigned_to && !a.handled_by ? html`<small class="muted">${ctx.tr("For {name}", { name: a.assigned_to })}</small>` : ""}</div>
+      <div class="side">${a.handled_by ? html`<small class="muted">${ctx.tr("{name} has it", { name: a.handled_by })}</small>` : html`${a.resource?.number ? html`<a class="btn sm" href="tel:${a.resource.number}" aria-label="${ctx.tr("Call {name}", { name: a.resource.name })}">📞 ${a.resource.number}</a>` : ""}<button class="btn sm" data-action="handle" data-id="${a.id}" data-by="${me?.id}">${ctx.tr("I'll handle it")}</button>`}</div>
     </li>`))}</ul>`;
 }
 
@@ -81,7 +100,7 @@ function cell(ctx, cal, day, data) {
 
 function agenda(ctx, cal, data) {
   const items = visible(cal, data.days?.[cal.day]);
-  return html`<div class="cal-agenda"><h3>${dayText(cal.day, ctx.todayIst())} <small>${items.length ? (items.length === 1 ? ctx.tr("{n} item", { n: 1 }) : ctx.tr("{n} items", { n: items.length })) : ""}</small></h3>
+  return html`<div class="cal-agenda"><h3>${dayText(cal.day, ctx.todayIst())} <small>${items.length ? ctx.count(items.length, "{n} item", "{n} items") : ""}</small></h3>
     ${items.length ? html`<ul class="rows compact">${join(items.map((e) => html`<li class="row"><div class="main"><strong>${KIND[e.kind] ?? "📌"} ${clock(e.at_ist)} · ${e.title}${e.amount_paise != null ? ` · ${rupees(e.amount_paise)}` : ""}</strong>
       <small>${ctx.tr("For {for} → {to}", { for: ctx.memberName(e.for_member_id), to: ctx.memberName(e.reminded_member_id) })}</small></div>
       <div class="side">${e.status === "scheduled" ? "" : chip(e.status)}</div></li>`))}</ul>` : empty(ctx.tr("Nothing planned for this day."))}</div>`;
@@ -183,6 +202,7 @@ export default {
         <div class="grid">
           <div class="card"><h2>${ctx.tr("Alerts")}</h2>${alerts(ctx)}</div>
           <div class="card"><h2>${ctx.tr("Latest updates")}</h2>${latestNotes(ctx)}</div>
+          ${helpLines(ctx)}
         </div>
       </div>
       <div class="card calendar-card wide-card"><h2>📅 ${ctx.tr("Family calendar")} <small>${ctx.tr("Every reminder, bill and appointment")}</small></h2>${calendar(ctx)}</div>`;

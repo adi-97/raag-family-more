@@ -85,3 +85,39 @@ def test_web_pages_are_served(client):
     assert "family/app.js" in client.get("/family").text
     assert "family/app.js" in client.get("/family/bills").text
     assert client.get("/static/js/lib.js").status_code == 200
+
+
+def test_grandkids_message_opens_every_medicine_call(client):
+    set_clock(client, "2026-12-25T08:00:00+05:30")
+    fam, owner = new_family(client)
+    amma = client.post(f"/v1/families/{fam}/members", json={"role": "elder", "name": "Kamala", "language": "ta-IN", "phone": "+91 98400 12345"}).json()["id"]
+    client.post(f"/v1/families/{fam}/members/{amma}/consent_call")
+    client.post("/v1/tick")
+    consent = client.get(f"/v1/sim/calls?family_id={fam}").json()[0]["id"]
+    client.post(f"/v1/sim/calls/{consent}/answer", json={"tools": [{"name": "consent", "args": {"answer": "yes"}}]})
+    client.post(f"/v1/families/{fam}/medicines", json={"member_id": amma, "name": "BP tablet", "times": ["09:00"]})
+    kid = add_child(client, fam, owner, "Arjun", "2017-06-01").json()["id"]
+    client.post(f"/v1/families/{fam}/clips", json={"recorded_by_id": kid, "text": "Paati, medicine time!"})
+    client.post(f"/v1/families/{fam}/medicines", json={"member_id": amma, "name": "Sugar tablet", "times": ["09:00"]})
+    client.post("/v1/tick")
+    set_clock(client, "2026-12-25T09:00:00+05:30")
+    client.post("/v1/tick")
+    calls = client.get(f"/v1/sim/calls?family_id={fam}").json()
+    reminder = next(c for c in calls if c["purpose"] == "reminders")
+    assert reminder["script"]["family_message"]["text"] == "Arjun says: Paati, medicine time!"
+    assert client.post(f"/v1/families/{fam}/clips", json={"recorded_by_id": kid, "purpose": "other", "text": "x"}).status_code == 422
+
+
+def test_doses_planned_before_consent_come_back_once_she_agrees(client):
+    set_clock(client, "2026-12-25T10:00:00+05:30")
+    fam, owner = new_family(client)
+    amma = client.post(f"/v1/families/{fam}/members", json={"role": "elder", "name": "Kamala", "language": "ta-IN", "phone": "+91 98400 12345"}).json()["id"]
+    client.post(f"/v1/families/{fam}/medicines", json={"member_id": amma, "name": "BP tablet", "times": ["09:00"]})
+    client.post("/v1/tick")
+    statuses = lambda: {u["status"] for u in client.get(f"/v1/families/{fam}/dashboard").json()["upcoming"]}
+    assert "skipped" in statuses()
+    client.post(f"/v1/families/{fam}/members/{amma}/consent_call")
+    client.post("/v1/tick")
+    consent = client.get(f"/v1/sim/calls?family_id={fam}").json()[0]["id"]
+    client.post(f"/v1/sim/calls/{consent}/answer", json={"tools": [{"name": "consent", "args": {"answer": "yes"}}]})
+    assert "skipped" not in statuses()

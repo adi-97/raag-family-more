@@ -171,3 +171,44 @@ def test_signing_up_with_an_invite_joins_without_making_a_second_family(client):
     code = client.post(f"/v1/families/{fam}/invites", json={"role": "caregiver"}, headers=auth_headers(owner["token"])).json()["code"]
     rahul = _signup(client, "Rahul", "rahul@example.com", invite_code=code)
     assert [(f["family_id"], f["role"]) for f in rahul["user"]["families"]] == [(fam, "caregiver")]
+
+
+def _claimed_with(client, role):
+    fam_id = client.post("/v1/demo/seed").json()["id"]
+    owner = _signup(client, "Priya", "owner2@example.com", claim_family_id=fam_id)
+    code = client.post(f"/v1/families/{fam_id}/invites", headers=auth_headers(owner["token"]), json={"role": role}).json()["code"]
+    other = _signup(client, "Rahul", "other2@example.com", invite_code=code)
+    return fam_id, owner, other
+
+
+def test_only_admins_see_invite_codes_and_her_page_links(client):
+    fam_id, owner, viewer = _claimed_with(client, "viewer")
+    client.post(f"/v1/families/{fam_id}/invites", headers=auth_headers(owner["token"]), json={"role": "admin"})
+    seen = client.get(f"/v1/families/{fam_id}/users", headers=auth_headers(viewer["token"])).json()
+    assert seen["invites"] == [] and seen["elder_links"] == [] and len(seen["users"]) == 2
+    full = client.get(f"/v1/families/{fam_id}/users", headers=auth_headers(owner["token"])).json()
+    assert full["invites"] and full["elder_links"]
+
+
+def test_a_viewer_can_leave_but_not_change_anything(client):
+    fam_id, _, viewer = _claimed_with(client, "viewer")
+    headers = auth_headers(viewer["token"])
+    assert client.put(f"/v1/families/{fam_id}/settings", headers=headers, json={}).status_code == 403
+    assert client.delete(f"/v1/families/{fam_id}/users/{viewer['user']['id']}", headers=headers).status_code == 204
+
+
+def test_the_simulator_needs_a_member_of_a_claimed_family(client):
+    fam_id, owner, _ = _claimed_with(client, "caregiver")
+    assert client.get(f"/v1/sim/calls?family_id={fam_id}").status_code == 401
+    assert client.post("/v1/sim/calls/1/no_answer").status_code in (401, 404)
+    assert client.get(f"/v1/sim/calls?family_id={fam_id}", headers=auth_headers(owner["token"])).status_code == 200
+
+
+def test_deleting_the_owner_hands_the_family_on_or_removes_it(client):
+    fam_id, owner, caregiver = _claimed_with(client, "caregiver")
+    assert client.delete("/v1/auth/me", headers=auth_headers(owner["token"])).status_code == 204
+    assert client.get(f"/v1/families/{fam_id}/dashboard").status_code == 401
+    listing = client.get(f"/v1/families/{fam_id}/users", headers=auth_headers(caregiver["token"])).json()
+    assert listing["users"][0]["role"] == "owner"
+    assert client.delete("/v1/auth/me", headers=auth_headers(caregiver["token"])).status_code == 204
+    assert client.get(f"/v1/families/{fam_id}/dashboard").status_code == 404

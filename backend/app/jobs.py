@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Job, JobStatus
@@ -34,8 +35,15 @@ def enqueue(
         family_id=family_id,
         max_attempts=max_attempts,
     )
-    session.add(job)
-    session.flush()
+    if not dedupe_key:
+        session.add(job)
+        session.flush()
+        return job
+    try:
+        with session.begin_nested():
+            session.add(job)
+    except IntegrityError:
+        return session.scalar(select(Job).where(Job.dedupe_key == dedupe_key))
     return job
 
 

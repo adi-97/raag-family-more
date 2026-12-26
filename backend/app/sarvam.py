@@ -10,6 +10,7 @@ from app.services.agent import NullDecider, NullPlanner, ToolCall, parse_call, s
 from app.services.hearing import NullSpeaker, NullTranscriber, audio_kind, set_speaker, set_transcriber
 from app.services.kids_corner import NullRewriter, set_rewriter
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
+from app.services.setup_talk import NullReader, set_reader
 from app.services.translation import NullIdentifier, NullTranslator, set_identifier, set_translator
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
@@ -21,6 +22,17 @@ TRANSLATE_CACHE = 256
 TTS_MODEL = "bulbul:v4-flash"
 TTS_PACE = 0.85
 TTS_VOICE = "chaitra_kn_conversation"
+TTS_VOICES = {
+    "en-IN": "aparna_en_companion",
+    "hi-IN": "roopa_hi_companion",
+    "bn-IN": "roopa_bn_conversational",
+    "gu-IN": "pooja_gu_conversational",
+    "kn-IN": "chaitra_kn_conversation",
+    "mr-IN": "ishita_mr_conversational",
+    "pa-IN": "anand_pa_conversation",
+    "te-IN": "kavitha_te_conversation",
+}
+NO_RETRY = {"max_retries": 0}
 TIMEOUT_SECONDS = 8.0
 CARD_TOOL = [
     {
@@ -32,6 +44,10 @@ CARD_TOOL = [
         },
     }
 ]
+
+
+def voice_for(language: str) -> str:
+    return TTS_VOICES.get(language, TTS_VOICE)
 
 
 def load_env(path: Path | None = None) -> None:
@@ -62,6 +78,7 @@ class SarvamPlanner:
                 tool_choice="required",
                 reasoning_effort="low",
                 max_tokens=1200,
+                request_options=NO_RETRY,
             )
         calls = response.choices[0].message.tool_calls or []
         call = parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
@@ -85,6 +102,7 @@ class SarvamTranscriber:
                 model=self.model,
                 mode=mode,
                 language_code=language,
+                request_options=NO_RETRY,
             )
         if not (response.transcript or "").strip():
             record(self.model, "transcribe", "empty", language=language, audio_bytes=len(audio))
@@ -104,7 +122,8 @@ class SarvamSpeaker:
     def speak(self, text: str, language: str) -> bytes | None:
         with watched(self.model, "speak", language=language, text=text):
             response = self.client.text_to_speech.convert(
-                text=text, language_code=language, model=self.model, speaker=TTS_VOICE, pace=TTS_PACE
+                text=text, language_code=language, model=self.model, speaker=voice_for(language), pace=TTS_PACE,
+                request_options=NO_RETRY,
             )
         if not response.audios:
             record(self.model, "speak", "empty", language=language, text=text)
@@ -127,12 +146,42 @@ class SarvamExtractor:
                 tool_choice="required",
                 reasoning_effort="low",
                 max_tokens=500,
+                request_options=NO_RETRY,
             )
         calls = response.choices[0].message.tool_calls or []
         result = parse_extraction(calls[0].function.name, calls[0].function.arguments) if calls else None
         if result is None:
             record(self.model, "extract", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
         return result
+
+
+class SarvamSetupReader:
+    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS * 2):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        self.model = model
+
+    def read(self, system: str, text: str, tool: dict) -> dict | None:
+        with watched(self.model, "setup", said=text):
+            response = self.client.chat.completions(
+                model=self.model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+                tools=[tool],
+                tool_choice="required",
+                reasoning_effort="low",
+                max_tokens=1200,
+                request_options=NO_RETRY,
+            )
+        calls = response.choices[0].message.tool_calls or []
+        try:
+            args = json.loads(calls[0].function.arguments or "{}") if calls else None
+        except ValueError:
+            args = None
+        if not isinstance(args, dict):
+            record(self.model, "setup", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
+            return None
+        return args
 
 
 SCHEMA_LEAK = re.compile(r"""^\s*\{.*['"]enum['"]\s*:\s*\[\s*['"](.+?)['"]\s*[\],]""", re.S)
@@ -161,7 +210,8 @@ class SarvamTranslator:
         try:
             with watched(self.model, "translate", said=text, source=source, target=target):
                 response = self.client.text.translate(
-                    input=text, source_language_code=source, target_language_code=target, model=self.model
+                    input=text, source_language_code=source, target_language_code=target, model=self.model,
+                    request_options=NO_RETRY,
                 )
         except Exception:
             return None
@@ -185,7 +235,9 @@ class SarvamDecider:
     def decide(self, state: str, questions: dict) -> dict[str, tuple[str, float]] | None:
         try:
             with watched(self.model, "decide", said=state):
-                response = self.client.decisions.create(model=self.model, state=state, questions=questions)
+                response = self.client.decisions.create(
+                    model=self.model, state=state, questions=questions, request_options=NO_RETRY
+                )
         except Exception:
             return None
         return {key: (answer.choice, float(answer.confidence)) for key, answer in (response.answers or {}).items() if getattr(answer, "choice", None)}
@@ -203,7 +255,9 @@ class SarvamIdentifier:
             return self.cache[text]
         try:
             with watched("sarvam-lid", "identify", said=text):
-                found = self.client.text.identify_language(input=text[:500]).language_code
+                found = self.client.text.identify_language(
+                    input=text[:500], request_options=NO_RETRY
+                ).language_code
         except Exception:
             return None
         self.cache[text] = found
@@ -232,7 +286,8 @@ class SarvamRewriter:
                 tools=CARD_TOOL,
                 tool_choice="required",
                 reasoning_effort="low",
-                max_tokens=600,
+                max_tokens=1600,
+                request_options=NO_RETRY,
             )
         calls = response.choices[0].message.tool_calls or []
         try:
@@ -256,4 +311,5 @@ def configure() -> bool:
     set_extractor(SarvamExtractor(key) if enabled else NullExtractor())
     set_translator(SarvamTranslator(key) if enabled else NullTranslator())
     set_rewriter(SarvamRewriter(key) if enabled else NullRewriter())
+    set_reader(SarvamSetupReader(key) if enabled else NullReader())
     return enabled

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import features, jobs, scheduler
 from app.models import Call, CallStatus, Job, Member, ReminderEvent
 from app.notifications import deliver_event
-from app.providers import CallProvider, SimulatorProvider
+from app.providers import CallProvider, RoutingProvider
 from app.timeutil import utcnow
 
 log = logging.getLogger("worker")
@@ -42,8 +42,9 @@ def place_call(session: Session, job: Job, now: datetime, provider: CallProvider
     if call is None or call.status != CallStatus.QUEUED:
         return
     member = session.get(Member, call.member_id)
-    call.provider = provider.name
-    call.provider_attempt_id = provider.start_call(call, member)
+    chosen = provider.pick(session, call, member) if hasattr(provider, "pick") else provider
+    call.provider = chosen.name
+    call.provider_attempt_id = chosen.start_call(call, member)
     call.status = CallStatus.IN_PROGRESS
     session.flush()
 
@@ -114,7 +115,7 @@ def main() -> None:
     db_engine = make_engine()
     init_db(db_engine)
     factory = make_session_factory(db_engine)
-    clock, provider = Clock(), SimulatorProvider()
+    clock, provider = Clock(), RoutingProvider()
     worker_id = f"worker-{uuid.uuid4().hex[:8]}"
     interval = float(os.environ.get("WORKER_INTERVAL", "5"))
     while True:

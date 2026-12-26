@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.alerts import create_alert
+from app.alerts import ORDERS_AREA, create_alert, rota_owner
 from app.models import AlertLevel, Member, Need
 
 
@@ -25,6 +25,7 @@ def create_need(
         call_id=call_id,
         shared=shared,
         created_at=now,
+        assigned_to_id=rota_owner(session, member.family_id, ORDERS_AREA),
     )
     session.add(need)
     session.flush()

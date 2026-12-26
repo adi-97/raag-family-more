@@ -109,8 +109,6 @@ def test_kid_postcard_is_translated_for_amma_and_masks_secrets(client, demo):
 
 def test_call_request_notifies_parent_and_never_dials(client, demo):
     fam, members = demo
-    with client.app.state.factory() as s:
-        calls_before = s.execute(select(Notification.id)).all()
     assert client.post(url(fam, members, "Arjun", "/call-request")).json()["parent"] == "Priya"
     client.post(url(fam, members, "Arjun", "/call-request"))
     with client.app.state.factory() as s:
@@ -213,12 +211,14 @@ def test_card_is_rewritten_once_and_cached(client, demo):
     assert fake.calls == len(first) == 1
 
 
-@pytest.mark.parametrize("result", [None, "", "   ", "x" * 500, RuntimeError("down")])
-def test_card_falls_back_to_plain_story_when_model_fails(client, demo, result):
+@pytest.mark.parametrize(
+    "result, calls", [(None, 1), ("", 1), ("   ", 1), ("x" * 500, 1), (RuntimeError("down"), 2)]
+)
+def test_card_falls_back_to_plain_story_when_model_fails(client, demo, result, calls):
     fam, members = demo
     fake = Fake(result)
     kids_corner.set_rewriter(fake)
     card = client.get(url(fam, members, "Arjun", "/cards")).json()["cards"][0]["text"]
     assert card.startswith("When I was little I played gilli-danda")
     client.get(url(fam, members, "Arjun", "/cards"))
-    assert fake.calls == 2
+    assert fake.calls == calls
