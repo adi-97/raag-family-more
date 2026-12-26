@@ -18,12 +18,13 @@ import people from "./people.js";
 import applinks from "./applinks.js";
 import users from "./users.js";
 import kids from "./kids.js";
+import pets from "./pets.js";
 import settings from "./settings.js";
 import { mountAssist } from "./assist.js";
 import { askOnce, checkUrgent } from "./alarm.js";
 import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes.js";
 
-const TABS = [activity, home, today, calls, reminders, medical, records, bills, expenses, orders, people, applinks, users, kids, settings];
+const TABS = [activity, home, today, calls, reminders, medical, records, bills, expenses, orders, people, applinks, users, kids, pets, settings];
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 15000;
 const ENTER_MS = 1400;
@@ -42,6 +43,7 @@ const TAB_ICONS = {
   applinks: "🔗",
   users: "🔐",
   kids: "🧒",
+  pets: "🐾",
   settings: "⚙️",
 };
 const TAB_DESC = {
@@ -57,9 +59,10 @@ const TAB_DESC = {
   family: "Family members, call pause controls, voice postcards & bedtime stories",
   applinks: "Preferred apps and websites for bill payments and doctor bookings",
   users: "Account sign-in, caregiver invites, role permissions & active sessions",
+  pets: "Feeding, walks, vet visits and watering, with reminders for whoever looks after them",
 };
 const PILLARS = [
-  { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders] },
+  { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders, pets] },
   { id: "health", key: "groupHealth", tabs: [medical, records] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
   { id: "family", key: "family", tabs: [people, kids, users, settings] },

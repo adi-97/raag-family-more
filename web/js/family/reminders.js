@@ -5,7 +5,7 @@ import { deleteGreeting, greetingActions, greetingForms, greetingsCard, isGreeti
 
 export const KIND = {
   medicine: "💊", check_in: "☎️", vaccine: "💉", appointment: "🩺", fee: "🏫", bill: "🧾", school: "🎒", brief: "📝", greeting: "🎉",
-  video_call: "📹", renewal: "🛡️", household: "🏠", habit: "🌱", other: "📌",
+  video_call: "📹", renewal: "🛡️", household: "🏠", habit: "🌱", pet: "🐾", plant: "🪴", festival: "🪔", birthday: "🎂", other: "📌",
 };
 const ADDABLE = [
   ["appointment", "Doctor appointment"], ["other", "Task or errand"], ["household", "Home chore or repair"], ["renewal", "Renewal (insurance, licence)"], ["vaccine", "Vaccine"],

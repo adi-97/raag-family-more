@@ -250,23 +250,23 @@ body.elder .news-item strong { display: block; font-size: 1.1rem; line-height: 1
 body.elder .news-item small { display: block; margin-top: 2px; opacity: .7; }
 body.elder .news-say { flex: none; width: 48px; height: 48px; font-size: 1.3rem; }
 body.elder .news-site { display: block; text-align: center; text-decoration: none; }
-body.elder .today-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 18px; }
+body.elder .today-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; margin-bottom: 18px; }
 body.elder .today-clock { display: grid; align-content: center; padding: 16px 18px; border-radius: 18px; background: var(--chip, rgba(0, 0, 0, 0.04)); }
 body.elder .today-clock strong { font-size: 2.6rem; line-height: 1.1; color: var(--ink); }
 body.elder .today-clock span { font-size: 1.1rem; opacity: .8; }
 body.elder .today-weather { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--chip, rgba(0, 0, 0, 0.04)); }
 body.elder .today-icon { font-size: 2.6rem; }
-body.elder .today-temp { flex: 1; display: grid; }
+body.elder .today-temp { flex: 1; min-width: 0; display: grid; }
 body.elder .today-temp strong { font-size: 2rem; line-height: 1.1; color: var(--ink); }
 body.elder .today-temp span { font-size: 1.1rem; font-weight: 600; }
 body.elder .today-temp small { opacity: .7; }
 body.elder .today-tip { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 14px; background: #fff4d6; font-weight: 600; }
 body.elder .today-sub { margin: 4px 0 10px; font-size: 1.25rem; }
 body.elder .todo-list { display: grid; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
-body.elder .todo-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--chip, rgba(0, 0, 0, 0.04)); }
+body.elder .todo-item { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--chip, rgba(0, 0, 0, 0.04)); }
 body.elder .todo-tick { flex: none; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; color: #fff; font: 700 1.4rem/1 sans-serif; cursor: pointer; }
 body.elder .todo-item.done .todo-tick { background: #2f7d4f; border-color: #2f7d4f; }
-body.elder .todo-text { flex: 1; min-width: 0; font-size: 1.15rem; line-height: 1.4; }
+body.elder .todo-text { flex: 1; min-width: 0; font-size: 1.15rem; line-height: 1.4; overflow-wrap: anywhere; }
 body.elder .todo-text small { display: block; opacity: .65; font-size: .85rem; }
 body.elder .todo-item.done .todo-text { text-decoration: line-through; opacity: .6; }
 body.elder .todo-say, body.elder .todo-remove { flex: none; width: 44px; height: 44px; font-size: 1.1rem; }

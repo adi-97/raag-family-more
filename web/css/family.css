@@ -179,6 +179,9 @@ details.add[open] summary { margin-bottom: 10px; }
 .row.bill .main { flex: 1; }
 .row.bill.overdue { border-color: #f1b9b4; background: #fff7f6; }
 .row.bill.due_soon { border-color: #f0d48a; background: #fffbef; }
+.row.pet, .row.plant { align-items: flex-start; }
+.row.pet .main, .row.plant .main, .pets-hero .row .main, .coming-up .row .main { flex: 1; }
+.pets-hero h2 { margin-top: 4px; }
 form.pay { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-top: 8px; }
 form.pay .field { min-width: 120px; }
 
@@ -368,7 +371,7 @@ details.add summary { font-size: 17px; padding: 8px 0; }
 .mini-pillar strong { font-size: 14.5px; }
 .mini-pillar small { font-size: 13px; color: var(--ink-3); }
 
-.calendar-card { --health: #2f8a63; --bills: #c9891a; --kids: #3d68b8; --family: #c2547a; --other: #6b5d40; }
+.calendar-card { --health: #2f8a63; --bills: #c9891a; --kids: #3d68b8; --family: #c2547a; --pets: #4f8a2b; --occasions: #8a4fc2; --other: #6b5d40; }
 .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .cal-nav { display: flex; align-items: center; gap: 8px; }
 .cal-title { font-size: 20px; min-width: 150px; text-align: center; }
@@ -380,6 +383,8 @@ details.add summary { font-size: 17px; padding: 8px 0; }
 .cal-filter[aria-pressed="true"].bills { border-color: var(--bills); }
 .cal-filter[aria-pressed="true"].kids { border-color: var(--kids); }
 .cal-filter[aria-pressed="true"].family { border-color: var(--family); }
+.cal-filter[aria-pressed="true"].pets { border-color: var(--pets); }
+.cal-filter[aria-pressed="true"].occasions { border-color: var(--occasions); }
 .cal-filter[aria-pressed="true"].routine { background: var(--gold-soft); border-color: #e7c66d; }
 
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -400,6 +405,8 @@ details.add summary { font-size: 17px; padding: 8px 0; }
 .cal-pill.bills { border-color: var(--bills); background: #fdf3dc; }
 .cal-pill.kids { border-color: var(--kids); background: #eaf0fb; }
 .cal-pill.family { border-color: var(--family); background: #fbeaf1; }
+.cal-pill.pets { border-color: var(--pets); background: #eef6e6; }
+.cal-pill.occasions { border-color: var(--occasions); background: #f3ebfb; font-weight: 700; }
 .cal-more, .cal-routine { font-size: 12px; font-weight: 700; color: var(--ink-3); }
 .cal-agenda { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
 .cal-agenda h3 { font-size: 18px; margin-bottom: 10px; }
@@ -412,6 +419,8 @@ details.add summary { font-size: 17px; padding: 8px 0; }
   .cal-pill.bills { background: var(--bills); }
   .cal-pill.kids { background: var(--kids); }
   .cal-pill.family { background: var(--family); }
+  .cal-pill.pets { background: var(--pets); }
+  .cal-pill.occasions { background: var(--occasions); }
   .cal-routine { font-size: 11px; }
 }
 .wide-card { margin-top: 16px; }

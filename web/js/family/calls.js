@@ -4,7 +4,7 @@ import { callButton, closenessFor, nudgeActions, starterText } from "./nudge.js"
 import { collectAnswer, renderPhone } from "./phone.js";
 import { agoText, chip, clock, dayText, tr } from "./ui.js";
 
-const STATUS = { planned: "warn", queued: "warn", in_progress: "warn", completed: "ok", no_answer: "bad", failed: "bad", cancelled: "mute" };
+const STATUS = { planned: "warn", queued: "warn", in_progress: "warn", completed: "ok", no_answer: "bad", failed: "bad", cancelled: "mute", unknown: "bad" };
 const PURPOSE = { reminders: "Reminders", consent: "Consent", practice: "Practice", emergency_callback: "Safety callback", order_confirm: "Order check", shop_order: "Shop", order_update: "Order update", delivery_followup: "Delivery check" };
 
 const TONE = { saved_shared: "ok", saved_private: "warn", escalated: "bad", dropped: "mute" };

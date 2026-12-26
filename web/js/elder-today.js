@@ -34,12 +34,20 @@ const WORDS = {
   missed: ["Missed", "தவறியது", "छूट गई", "വിട്ടുപോയി", "বাদ পড়েছে", "ચૂકી ગયા", "ತಪ್ಪಿಹೋಯಿತು", "चुकले", "ଛାଡ଼ିଗଲା", "ਖੁੰਝ ਗਈ", "మిస్ అయింది"],
   later: ["Later", "பிறகு", "बाद में", "പിന്നീട്", "পরে", "પછી", "ನಂತರ", "नंतर", "ପରେ", "ਬਾਅਦ ਵਿੱਚ", "తర్వాత"],
   weather: ["Weather", "வானிலை", "मौसम", "കാലാവസ്ഥ", "আবহাওয়া", "હવામાન", "ಹವಾಮಾನ", "हवामान", "ପାଣିପାଗ", "ਮੌਸਮ", "వాతావరణం"],
+  care: ["Pets and plants", "செல்லப்பிராணிகளும் செடிகளும்", "पालतू जानवर और पौधे", "വളർത്തുമൃഗങ്ങളും ചെടികളും", "পোষা প্রাণী ও গাছ", "પાલતુ પ્રાણીઓ અને છોડ", "ಸಾಕುಪ್ರಾಣಿಗಳು ಮತ್ತು ಗಿಡಗಳು", "पाळीव प्राणी आणि झाडे", "ପୋଷା ପ୍ରାଣୀ ଓ ଗଛ", "ਪਾਲਤੂ ਜਾਨਵਰ ਅਤੇ ਪੌਦੇ", "పెంపుడు జంతువులు, మొక్కలు"],
+  feed: ["Feed {name}", "{name}-க்கு உணவு கொடுங்கள்", "{name} को खाना दें", "{name}-ന് ഭക്ഷണം കൊടുക്കൂ", "{name}-কে খাবার দিন", "{name}ને ખવડાવો", "{name}ಗೆ ಊಟ ಕೊಡಿ", "{name}ला खायला द्या", "{name}କୁ ଖାଇବାକୁ ଦିଅନ୍ତୁ", "{name} ਨੂੰ ਖਾਣਾ ਦਿਓ", "{name}కి ఆహారం పెట్టండి"],
+  walk: ["Take {name} for a walk", "{name}-ஐ நடைக்கு அழைத்துச் செல்லுங்கள்", "{name} को टहलाने ले जाएँ", "{name}-നെ നടക്കാൻ കൊണ്ടുപോകൂ", "{name}-কে হাঁটাতে নিয়ে যান", "{name}ને ફરવા લઈ જાઓ", "{name}ನನ್ನು ವಾಕ್‌ಗೆ ಕರೆದುಕೊಂಡು ಹೋಗಿ", "{name}ला फिरायला न्या", "{name}କୁ ବୁଲାଇ ନିଅନ୍ତୁ", "{name} ਨੂੰ ਸੈਰ ਕਰਾਓ", "{name}ని నడకకు తీసుకెళ్లండి"],
+  water: ["Water the {name}", "{name}-க்கு தண்ணீர் ஊற்றுங்கள்", "{name} में पानी डालें", "{name}-ന് വെള്ളമൊഴിക്കൂ", "{name}-এ জল দিন", "{name}ને પાણી પાઓ", "{name}ಗೆ ನೀರು ಹಾಕಿ", "{name}ला पाणी घाला", "{name}ରେ ପାଣି ଦିଅନ୍ତୁ", "{name} ਨੂੰ ਪਾਣੀ ਦਿਓ", "{name}కి నీళ్లు పోయండి"],
+  didIt: ["Done", "செய்தாயிற்று", "हो गया", "ചെയ്തു", "হয়ে গেছে", "થઈ ગયું", "ಆಯಿತು", "झाले", "ହୋଇଗଲା", "ਹੋ ਗਿਆ", "అయిపోయింది"],
+  bark: ["Bow bow!", "லொள் லொள்!", "भौं भौं!", "ബൗ ബൗ!", "ঘেউ ঘেউ!", "ભૌ ભૌ!", "ಬೌ ಬೌ!", "भू भू!", "ଭୁଉ ଭୁଉ!", "ਭੌਂ ਭੌਂ!", "భౌ భౌ!"],
+  meow: ["Meow!", "மியாவ்!", "म्याऊँ!", "മ്യാവൂ!", "মিয়াও!", "મ્યાઉં!", "ಮಿಯಾಂವ್!", "म्याँव!", "ମିଆଉଁ!", "ਮਿਆਊਂ!", "మియావ్!"],
 };
+const DOODLE = { dog: ["/static/img/pet-dog.gif", "bark"], cat: ["/static/img/pet-cat.gif", "meow"], plant: ["/static/img/plant.svg", null] };
 const KIND_WORD = { clear: "clear", partly: "partly", cloudy: "cloudy", fog: "fog", rain: "wet", snow: "snow", storm: "storm" };
 const CLOCK_MS = 15 * 1000;
 const REFRESH_MS = 10 * 60 * 1000;
 
-const state = { token: null, weather: null, todos: [], doses: [], busy: false };
+const state = { token: null, weather: null, todos: [], doses: [], care: [], busy: false };
 const language = () => localStorage.getItem("elderLang") ?? "ta-IN";
 const words = () => localize(WORDS, language());
 const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
@@ -113,6 +121,31 @@ function pillBlock(t) {
       </li>`))}</ul>`;
 }
 
+const careTime = (iso) => new Date(iso).toLocaleTimeString(speechCode(language()), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+
+function careDoodles(t) {
+  const kinds = [...new Set(state.care.map((c) => c.species).filter((s) => DOODLE[s]))];
+  return html`<div class="pet-doodles">${join(kinds.map((k) => {
+    const [src, sound] = DOODLE[k];
+    return sound
+      ? html`<button type="button" class="pet-doodle" data-pet-sound="1" aria-label="${t[sound]}"><img src="${src}" alt="" width="110" height="110"><span class="pet-say">${t[sound]}</span></button>`
+      : html`<span class="pet-doodle plant-doodle"><img src="${src}" alt="" width="110" height="110"></span>`;
+  }))}</div>`;
+}
+
+function careBlock(t) {
+  if (!state.care.length) return "";
+  return html`
+    <h3 class="today-sub">🐾 ${t.care}</h3>
+    ${careDoodles(t)}
+    <ul class="pill-list">${join(state.care.map((c) => html`
+      <li class="pill-item${c.done ? " done" : ""}">
+        <span class="pill-at">${careTime(c.at)}</span>
+        <span class="pill-name">${c.icon} ${t[c.what].replace("{name}", c.name)}</span>
+        ${c.done ? html`<span class="pill-state ok">✓ ${t.didIt}</span>` : html`<button type="button" class="btn primary pill-take" data-care-done="${c.reminder_id}" data-care-at="${c.at}">✓ ${t.didIt}</button>`}
+      </li>`))}</ul>`;
+}
+
 function paintClock() {
   const el = $("#today-clock");
   if (!el) return;
@@ -132,6 +165,7 @@ function paint() {
       ${weatherBlock(t)}
     </div>
     ${pillBlock(t)}
+    ${careBlock(t)}
     <h3 class="today-sub">📝 ${t.todo}</h3>
     ${list}
     <form class="todo-add">
@@ -167,15 +201,28 @@ async function loadDoses() {
 
 const takeDose = (id) => send(`/doses/${id}/taken`, { method: "POST" }, loadDoses);
 
+async function loadCare() {
+  state.care = await api(`${base()}/pets`).catch(() => state.care);
+  paint();
+}
+
+const careDone = (id, at) => send("/pets/done", { method: "POST", body: { reminder_id: id, at } }, loadCare);
+
 async function loadWeather() {
   state.weather = (await api(`${base()}/weather`).catch(() => null))?.weather ?? state.weather;
   paint();
 }
 
 document.addEventListener("click", (ev) => {
-  const target = ev.target.closest("[data-todo-done], [data-todo-remove], [data-todo-say], [data-today-say], [data-dose-take]");
+  const target = ev.target.closest("[data-todo-done], [data-todo-remove], [data-todo-say], [data-today-say], [data-dose-take], [data-care-done], [data-pet-sound]");
   if (!target || !state.token) return;
   if (target.dataset.doseTake) return takeDose(Number(target.dataset.doseTake));
+  if (target.dataset.careDone) return careDone(Number(target.dataset.careDone), target.dataset.careAt);
+  if (target.dataset.petSound) {
+    target.classList.remove("speaking");
+    void target.offsetWidth;
+    return target.classList.add("speaking");
+  }
   const { todoDone, todoRemove, todoSay, todaySay } = target.dataset;
   const row = state.todos.find((r) => String(r.id) === (todoDone ?? todoRemove ?? todoSay));
   if (todaySay && state.weather) speak(weatherLine(state.weather, words()), language());
@@ -195,6 +242,7 @@ document.addEventListener("submit", (ev) => {
 function refresh() {
   loadTodos();
   loadDoses();
+  loadCare();
   loadWeather();
 }
 
