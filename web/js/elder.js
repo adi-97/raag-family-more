@@ -87,7 +87,8 @@ async function ask(text) {
     if (contact) {
       callBubble(contact, res.action.tel ?? `tel:${contact.phone}`, pending);
     } else if (res.joy) {
-      pending.innerHTML = html`${res.reply}${res.link ? html`<a class="call-now joy-link" href="${res.link.url}" ${res.link.url.startsWith("/") ? "" : raw('target="_blank" rel="noopener"')}>▶ ${res.link.label}</a>` : ""}`.__html;
+      const link = res.link && (!res.link.url.startsWith("#") || document.getElementById(res.link.url.slice(1))?.hidden === false) ? res.link : null;
+      pending.innerHTML = html`${res.reply}${link ? html`<a class="call-now joy-link" href="${link.url}" ${/^[/#]/.test(link.url) ? "" : raw('target="_blank" rel="noopener"')}>▶ ${link.label}</a>` : ""}`.__html;
       speak(res.reply, res.language);
     } else if (res.reply && !res.choices) {
       pending.textContent = res.reply;

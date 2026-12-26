@@ -34,6 +34,7 @@ from app.timeutil import ist_date
 NUDGE_AFTER = timedelta(days=7)
 CONVERSATION_KINDS = ("call", "video")
 STORY_KINDS = ("story", "bedtime", "memory", "recipe")
+STORY_REPEAT = timedelta(minutes=10)
 STORY_WORDS = {"story": "a new story", "memory": "a memory", "recipe": "a recipe"}
 CHAT_HANDLERS: list = []
 CHAT_FALLBACKS: list = []
@@ -308,6 +309,9 @@ def save_story(
     session: Session, elder: Member, text: str, kind: str, now: datetime, child_id: int | None = None, question: str | None = None, call_id: int | None = None
 ) -> Story:
     child = _story_child(session, elder, kind, child_id)
+    same = session.scalars(select(Story).where(Story.elder_id == elder.id, Story.text == text, Story.created_at >= now - STORY_REPEAT)).first()
+    if same is not None:
+        return same
     owner = caregiver(session, elder.family_id)
     translation = translate(text, elder.language, owner.language if owner else Language.ENGLISH)
     story = Story(

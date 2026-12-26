@@ -72,6 +72,14 @@ nav.addEventListener("click", (event) => {
   if (tab) show(tab.dataset.page);
 });
 
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  const id = link?.getAttribute("href").slice(1);
+  if (!id || !PAGES.some((p) => p.id === id)) return;
+  event.preventDefault();
+  show(id);
+});
+
 let touchX = null;
 app.addEventListener("touchstart", (event) => {
   touchX = event.target.closest("input, select, .composer") ? null : event.touches[0].clientX;
