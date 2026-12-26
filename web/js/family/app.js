@@ -24,6 +24,7 @@ import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes
 
 const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users, kids, settings];
 const POLL_MS = 3000;
+const IDLE_POLL_MS = 15000;
 const ENTER_MS = 1400;
 const TAB_ICONS = {
   activity: "💬",
@@ -42,6 +43,7 @@ const TAB_ICONS = {
   settings: "⚙️",
 };
 const TAB_DESC = {
+  activity: "Calls, updates and requests from the whole family, newest first",
   today: "Wellbeing status, unhandled alerts, approvals & upcoming calendar",
   calls: "Interactive phone simulator, call history & weekly family call tracker",
   reminders: "Health, bills, kids & family schedules across phone calls and notifications",
@@ -505,7 +507,10 @@ renderChrome();
 renderSectionBanner();
 const checkReturns = watchReturns(ctx);
 refresh(true).then(checkReturns);
-setInterval(() => {
-  if (!document.hidden) refresh();
-}, POLL_MS);
+(function poll() {
+  setTimeout(() => {
+    if (!document.hidden) refresh();
+    poll();
+  }, ctx.tab === calls ? POLL_MS : IDLE_POLL_MS);
+})();
 document.addEventListener("click", askOnce, { once: true });

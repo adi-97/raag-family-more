@@ -119,12 +119,14 @@ async function speakStep(step) {
   const said = res?.ok ? decodeURIComponent(res.headers.get("X-Said") ?? "") || step.text : step.text;
   showStep(step, said);
   if (!res?.ok) return bounded(speak(said, lang), said);
-  const audio = new Audio(URL.createObjectURL(await res.blob()));
+  const url = URL.createObjectURL(await res.blob());
+  const audio = new Audio(url);
   live.audio = audio;
   await new Promise((done) => {
     audio.onended = audio.onerror = done;
     audio.play().catch(done);
   });
+  URL.revokeObjectURL(url);
 }
 
 const bounded = (playing, text) => Promise.race([playing, new Promise((done) => setTimeout(done, Math.max(4000, text.length * 90)))]);
@@ -232,6 +234,7 @@ export function watchCalls(token, lang) {
   live.token = token;
   live.lang = lang;
   poll();
-  setInterval(poll, POLL_MS);
+  if (live.watching) return;
+  live.watching = setInterval(poll, POLL_MS);
   document.addEventListener("visibilitychange", poll);
 }

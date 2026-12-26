@@ -3,16 +3,18 @@ import hmac
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.core import Family, FamilySettings, Member, Role
+from app.models.core import Family, FamilySettings, Job, Member, Role
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
 
 PBKDF2_ITERS = 210_000
 SESSION_DAYS = 30
 INVITE_DAYS = 7
 ADMIN_ROLES = {AccountRole.OWNER, AccountRole.ADMIN}
+SEEN_EVERY = timedelta(minutes=5)
+SUCCESSION = (AccountRole.ADMIN, AccountRole.CAREGIVER, AccountRole.VIEWER)
 
 
 class AccountError(ValueError):
@@ -27,6 +29,9 @@ def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), PBKDF2_ITERS)
     return f"pbkdf2_sha256${PBKDF2_ITERS}${salt}${digest.hex()}"
+
+
+DUMMY_HASH = hash_password(secrets.token_hex(16))
 
 
 def verify_password(password: str, stored: str) -> bool:
@@ -69,7 +74,8 @@ def resolve_session(session: Session, raw_token: str, now: datetime) -> tuple[Us
     user = session.get(UserAccount, row.user_id)
     if user is None or not user.active:
         return None
-    row.last_seen_at = now
+    if row.last_seen_at is None or now - row.last_seen_at >= SEEN_EVERY:
+        row.last_seen_at = now
     return user, row
 
 
@@ -234,3 +240,22 @@ def accept_invite(session: Session, *, code: str, user: UserAccount, now: dateti
 def rotate_elder_token(member: Member) -> str:
     member.link_token = secrets.token_urlsafe(16)
     return member.link_token
+
+
+def purge_family(session: Session, family_id: int) -> None:
+    session.execute(delete(Job).where(Job.family_id == family_id))
+    session.execute(delete(Family).where(Family.id == family_id))
+
+
+def hand_over(session: Session, user_id: int) -> None:
+    owned = session.scalars(select(FamilyMembership).where(FamilyMembership.user_id == user_id, FamilyMembership.role == AccountRole.OWNER)).all()
+    for mine in owned:
+        others = session.scalars(
+            select(FamilyMembership).where(FamilyMembership.family_id == mine.family_id, FamilyMembership.user_id != user_id).order_by(FamilyMembership.id)
+        ).all()
+        heir = min(others, key=lambda m: SUCCESSION.index(m.role) if m.role in SUCCESSION else len(SUCCESSION), default=None)
+        if heir is None:
+            purge_family(session, mine.family_id)
+        else:
+            heir.role = AccountRole.OWNER
+    session.flush()

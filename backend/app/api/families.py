@@ -20,7 +20,6 @@ from app.models import (
     EventStatus,
     Family,
     FamilySettings,
-    Job,
     Medicine,
     Member,
     MemberStatus,
@@ -32,7 +31,7 @@ from app.models import (
 )
 from app.reminders import manage, schedule as sched
 from app.reminders.engine import ReminderRuleError, reopen_lifted, validate_reminder
-from app.services import dashboard, prefs, refills, reminder_admin
+from app.services import dashboard, prefs, refills, reminder_admin, users
 from app.timeutil import parse_hhmm, to_ist
 
 router = APIRouter(prefix="/v1/families", tags=["families"])
@@ -176,8 +175,7 @@ def create_family(owner: OwnerIn, session: Session = Depends(get_session)):
 @router.delete("/{family_id}", status_code=204)
 def delete_family(family_id: int, session: Session = Depends(get_session)):
     family_or_404(session, family_id)
-    session.execute(delete(Job).where(Job.family_id == family_id))
-    session.execute(delete(Family).where(Family.id == family_id))
+    users.purge_family(session, family_id)
     session.commit()
 
 

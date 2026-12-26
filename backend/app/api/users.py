@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session, member_in_family
 from app.languages import Language
-from app.models.core import Member, Role
+from app.models.core import Family, Member, Role
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
 from app.services import users as svc
 
@@ -133,7 +133,8 @@ def register(body: RegisterIn, request: Request, session: Session = Depends(get_
 @router.post("/v1/auth/login")
 def login(body: LoginIn, request: Request, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     user = session.scalar(select(UserAccount).where(UserAccount.email == svc.normalize_email(body.email)))
-    if user is None or not user.active or not svc.verify_password(body.password, user.password_hash):
+    matches = svc.verify_password(body.password, user.password_hash if user else svc.DUMMY_HASH)
+    if user is None or not user.active or not matches:
         raise HTTPException(401, "invalid email or password")
     label = body.device_label or request.headers.get("user-agent", "Web browser")[:80]
     token, sess = svc.issue_session(session, user, now, label)
@@ -173,6 +174,7 @@ def patch_me(body: ProfilePatch, auth: tuple[UserAccount, UserSession] = Depends
 @router.delete("/v1/auth/me", status_code=204)
 def delete_me(auth: tuple[UserAccount, UserSession] = Depends(require_auth), session: Session = Depends(get_session)):
     user, _ = auth
+    svc.hand_over(session, user.id)
     session.execute(delete(UserAccount).where(UserAccount.id == user.id))
     session.commit()
 
@@ -209,6 +211,7 @@ def revoke_session(session_id: int, auth: tuple[UserAccount, UserSession] = Depe
 @router.post("/v1/auth/families/{family_id}/claim")
 def claim_family(family_id: int, auth: tuple[UserAccount, UserSession] = Depends(require_auth), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family_or_404(session, family_id)
+    session.get(Family, family_id, with_for_update=True)
     user, _ = auth
     if svc.is_claimed(session, family_id):
         mine = svc.membership_for(session, family_id, user.id)
@@ -229,10 +232,12 @@ def list_family_users(
 ):
     family_or_404(session, family_id)
     memberships = session.scalars(select(FamilyMembership).where(FamilyMembership.family_id == family_id).order_by(FamilyMembership.id)).all()
+    mine = None
     if memberships:
         if auth is None:
             raise HTTPException(401, "sign in required to see family access")
-        if svc.membership_for(session, family_id, auth[0].id) is None:
+        mine = svc.membership_for(session, family_id, auth[0].id)
+        if mine is None:
             raise HTTPException(403, "not a member of this family")
 
     users_list = []
@@ -254,6 +259,9 @@ def list_family_users(
                 "last_login_at": u.last_login_at,
             }
         )
+
+    if mine is not None and mine.role not in svc.ADMIN_ROLES:
+        return {"claimed": True, "users": users_list, "invites": [], "elder_links": []}
 
     invites = session.scalars(
         select(FamilyInvite)

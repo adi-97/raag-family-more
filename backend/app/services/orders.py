@@ -58,6 +58,7 @@ TRANSITIONS: dict[str, set[str]] = {
 }
 
 NEED_AFTER = {OrderState.DELIVERED: NeedStatus.HANDLED}
+MAX_LISTED = 50
 
 
 class OrderError(Exception):
@@ -660,7 +661,11 @@ def family_needs(session: Session, family_id: int) -> list[dict]:
 
 
 def family_orders(session: Session, family_id: int) -> list[dict]:
-    rows = session.scalars(select(Order).where(Order.family_id == family_id).order_by(Order.id.desc()))
+    rows = session.scalars(select(Order).where(Order.family_id == family_id).order_by(Order.id.desc()).limit(MAX_LISTED)).all()
+    session.scalars(select(Shop).where(Shop.family_id == family_id)).all()
+    approvals = [o.approval_id for o in rows if o.approval_id]
+    if approvals:
+        session.scalars(select(Approval).where(Approval.id.in_(approvals))).all()
     return [order_out(session, o) for o in rows]
 
 

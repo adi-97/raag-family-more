@@ -18,10 +18,14 @@ ROUTERS = [system.router, families.router, link.router]
 DEMO_ROUTERS = [system.demo_router, sim.router]
 
 
+CACHE_RULES = (("/fonts/", "public, max-age=31536000, immutable"), ("/img/", "public, max-age=86400"))
+
+
 class RevalidatedStatic(StaticFiles):
-    def file_response(self, *args, **kwargs):
-        response = super().file_response(*args, **kwargs)
-        response.headers["Cache-Control"] = "no-cache"
+    def file_response(self, full_path, *args, **kwargs):
+        response = super().file_response(full_path, *args, **kwargs)
+        where = str(full_path).replace("\\", "/")
+        response.headers["Cache-Control"] = next((rule for part, rule in CACHE_RULES if part in where), "no-cache")
         return response
 
 

@@ -10,7 +10,7 @@ const say = (row) => pick(row, language());
 if (bridge) {
   document.documentElement.classList.add("in-app");
 
-  if (!("speechSynthesis" in window)) {
+  if (bridge.speak) {
     window.SpeechSynthesisUtterance = class {
       constructor(text) {
         this.text = text;
@@ -18,13 +18,16 @@ if (bridge) {
         this.rate = 1;
       }
     };
-    window.speechSynthesis = {
-      cancel: () => bridge.stopSpeaking(),
-      speak: (u) => {
-        bridge.speak(u.text, u.lang);
-        setTimeout(() => u.onend?.(), Math.min(15000, 600 + u.text.length * 90));
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        cancel: () => bridge.stopSpeaking(),
+        speak: (u) => {
+          bridge.speak(u.text, u.lang);
+          setTimeout(() => u.onend?.(), Math.min(15000, 600 + u.text.length * 90));
+        },
       },
-    };
+    });
   }
 
   window.raagHeard = (text) => {

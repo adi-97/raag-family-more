@@ -111,3 +111,16 @@ def test_tamil_timing_words_and_gaps_filled_from_her_words(reader):
 def test_known_parent_is_not_asked_about_again():
     d = setup_talk.draft("Thyroid tablet at 7 am.", TODAY, {"name": "Kamala", "language": "ta-IN", "phone": "+91 98400 12345"})
     assert d["questions"] == [] and d["medicines"][0]["times"] == ["07:00"]
+
+
+@pytest.mark.parametrize(
+    "said, expected",
+    [("paune ek raat", ["00:45"]), ("paune barah dopahar", ["11:45"]), ("25 pm", []), ("raat 9 baje", ["21:00"]), ("dopahar 1 baje", ["13:00"])],
+)
+def test_hindi_times_land_on_the_right_half_of_the_day(said, expected):
+    assert setup_talk.times_in(said) == expected
+
+
+def test_a_two_word_city_is_kept_and_a_language_is_not_a_city():
+    assert setup_talk.from_rules("My mother Kamala lives in New Delhi.")["elder"]["city"] == "New Delhi"
+    assert "city" not in setup_talk.from_rules("My mother Kamala speaks in Tamil.")["elder"]

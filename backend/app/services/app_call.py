@@ -12,6 +12,7 @@ from app.scheduler import register_periodic
 from app.services.dashboard import register_section
 
 RING_TIMEOUT = timedelta(minutes=3)
+TALK_TIMEOUT = timedelta(minutes=15)
 YES_NO = ("yes", "no")
 SAY, REPLY, CHOICE, CHECK_IN = "say", "reply", "choice", "check_in"
 
@@ -147,6 +148,8 @@ def ring_timeout(session: Session, now: datetime) -> None:
     for call in rows:
         own = state(call)
         if own.get("answered_at"):
+            if now - datetime.fromisoformat(own["answered_at"]) >= TALK_TIMEOUT:
+                finish(session, call, now)
             continue
         if not own.get("rang_at"):
             _save(call, {"rang_at": now.isoformat()})

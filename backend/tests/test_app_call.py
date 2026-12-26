@@ -88,3 +88,17 @@ def test_consent_steps_become_yes_no_choices():
     choice = found[3]
     assert app_call.choice_of(choice, "yes") == "yes"
     assert app_call.choice_of(choice, "no thank you") == "no"
+
+
+def test_an_answered_call_left_open_is_closed_with_what_she_said(client):
+    fam, amma = ring_amma(client)
+    token = token_of(client, fam, amma["id"])
+    call = client.get(f"/v1/link/{token}/call").json()["call"]
+    medicine = next(s for s in call["steps"] if s["kind"] == "reply")
+    client.post(f"/v1/link/{token}/call/{call['id']}/answer")
+    client.post(f"/v1/link/{token}/call/{call['id']}/reply", json={"i": medicine["i"], "text": "seri, eduthutten"})
+    client.post("/v1/clock", json={"at": "2026-12-25T09:20:00+05:30"})
+    client.post("/v1/tick")
+    assert client.get(f"/v1/link/{token}/call").json()["call"] is None
+    dash = client.get(f"/v1/families/{fam}/dashboard").json()
+    assert next(u for u in dash["upcoming"] if u["event_id"] == medicine["key"])["status"] == "done"

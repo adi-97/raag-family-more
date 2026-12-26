@@ -112,7 +112,10 @@ CLOCK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", re.I)
 TWENTY_FOUR = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 HINDI_FRACTION = re.compile(r"\b(saade|sava|paune)\s+" + NUM + r"\b", re.I)
 BARE_HOUR = re.compile(r"\b(?:at\s+|baje\s*)?" + NUM + r"\s*(?:o'?clock|baje)\b", re.I)
-PM_WORDS = re.compile(r"\b(evening|night|shaam|sham|raat|rathri|raathiri|ratri|dinner|afternoon|dopahar|maalai|iravu|sanje|pm)\b", re.I)
+NIGHT_WORDS = re.compile(r"\b(night|raat|rathri|raathiri|ratri|dinner|iravu)\b", re.I)
+EVENING_WORDS = re.compile(r"\b(evening|shaam|sham|maalai|sanje|pm)\b", re.I)
+AFTERNOON_WORDS = re.compile(r"\b(afternoon|dopahar|dopehar|madhyanam|madhiyam|mathiyam|lunch)\b", re.I)
+MORNING_WORDS = re.compile(r"\b(am|morning|subah|kaalai|kalai)\b", re.I)
 
 
 def _hour(token: str) -> int | None:
@@ -122,9 +125,13 @@ def _hour(token: str) -> int | None:
 
 
 def _with_period(hour: int, minute: int, phrase: str) -> str:
-    if hour < 12 and PM_WORDS.search(phrase) and hour != 0:
+    if hour == 12:
+        hour = 0 if NIGHT_WORDS.search(phrase) else 12
+    elif NIGHT_WORDS.search(phrase):
+        hour += 12 if hour >= 6 else 0
+    elif EVENING_WORDS.search(phrase) or (AFTERNOON_WORDS.search(phrase) and hour <= 6):
         hour += 12
-    elif hour <= 6 and not re.search(r"\b(am|morning|subah)\b", phrase, re.I):
+    elif hour <= 6 and not MORNING_WORDS.search(phrase):
         hour += 12
     return f"{hour % 24:02d}:{minute:02d}"
 
@@ -133,6 +140,8 @@ def times_in(phrase: str) -> list[str]:
     found: list[str] = []
     text = phrase.lower()
     for m in CLOCK.finditer(text):
+        if not 1 <= int(m.group(1)) <= 12:
+            continue
         hour, minute = int(m.group(1)) % 12, int(m.group(2) or 0)
         if m.group(3).startswith("p"):
             hour += 12
@@ -144,7 +153,7 @@ def times_in(phrase: str) -> list[str]:
         hour = _hour(token)
         if hour is None:
             continue
-        hour, minute = {"saade": (hour, 30), "sava": (hour, 15), "paune": (hour - 1, 45)}[kind.lower()]
+        hour, minute = {"saade": (hour, 30), "sava": (hour, 15), "paune": (hour - 1 or 12, 45)}[kind.lower()]
         found.append(_with_period(hour, minute, text))
     if not found:
         for token in BARE_HOUR.findall(text):
@@ -200,7 +209,7 @@ AMOUNT = re.compile(r"(?:₹|rs\.?|inr)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:rupees|rs\b
 RELATIONS = r"mother|mom|mum|amma|father|dad|appa|grandmother|grandma|paati|ajji|nani|dadi|grandfather|thatha|ajja|nana|dada|mother-in-law|father-in-law"
 FAMILY_WORDS = {"amma", "appa", "paati", "ajji", "nani", "dadi", "thatha", "ajja", "nana", "dada"}
 WHO = re.compile(r"\b(?i:my\s+)?((?i:" + RELATIONS + r"))\s*,?\s+(?i:is\s+|named\s+|called\s+)?([A-Z][a-zA-Z]+)")
-CITY = re.compile(r"\b(?:lives in|stays in|living in|from|in)\s+([A-Z][a-zA-Z]+)")
+CITY = re.compile(r"\b(?:lives in|stays in|living in|from|in)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)")
 TIMING_START = re.compile(r"\b(after|before|at|in the|every|morning|night|daily|twice|once|subah|raat|shaam|empty|khali|dopahar|kaalai|kalai|maalai|raathiri|rathri|iravu|tiffin|madhiyam|belagge|sanje|ratri|udayam)\b", re.I)
 
 
@@ -231,9 +240,11 @@ def from_rules(text: str) -> dict:
         elder["relation"], elder["name"] = who.group(1).lower(), who.group(2)
         if elder["relation"] in FAMILY_WORDS:
             elder["called"] = who.group(1).title()
-    city = CITY.search(text)
-    if city and city.group(1) != elder.get("name"):
-        elder["city"] = city.group(1)
+    for city in CITY.finditer(text):
+        place = city.group(1)
+        if place != elder.get("name") and place.split()[0].lower() not in LANGUAGE_WORDS:
+            elder["city"] = place
+            break
     if "city" not in elder and elder.get("name"):
         after = re.search(re.escape(elder["name"]) + r"\s*,\s*([A-Z][a-zA-Z]+)\s*,", text)
         if after and after.group(1).lower() not in LANGUAGE_WORDS:
