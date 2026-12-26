@@ -3,11 +3,13 @@ import { HELLO, floatingSneham } from "./sneham.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
 import { brandName, dateText, pick, pickerOptions, storedLanguage } from "./languages.js";
 import { canHear, hear, setVoiceToken, speak as talk } from "./talk.js";
-import { mountVoiceNotes, playVoice } from "./elder-voice.js";
+import { REPLY_ROLES, mountVoiceNotes, playVoice, replyTo } from "./elder-voice.js";
+import { mountHelp } from "./elder-help.js";
 import { helpButton, tour } from "./tour.js";
 import { ELDER_TOUR } from "./tours.js";
 import { applyTheme, setThemeDefaults } from "./themes.js";
 import { watchCalls } from "./ring.js";
+import { watchPlay } from "./elder-play.js";
 
 wireMenus();
 
@@ -107,7 +109,7 @@ function renderContacts() {
       const rel = localRelation(state.lang, c.relation);
       return html`
         <button class="contact" type="button" data-id="${c.id}" aria-label="${state.t.call} ${dName}" style="--i:${i}">
-          <span class="avatar" style="background:${COLORS[i % COLORS.length]}">${dName.slice(0, 1)}</span>
+          ${c.photo_url ? html`<img class="avatar" src="${c.photo_url}" alt="">` : html`<span class="avatar" style="background:${COLORS[i % COLORS.length]}">${dName.slice(0, 1)}</span>`}
           <span class="contact-info">
             <strong class="contact-name">${dName}</strong>
             ${rel ? html`<span class="contact-rel">${rel}</span>` : ""}
@@ -139,10 +141,11 @@ function messageItems() {
   return [
     ...greetingItems(),
     ...state.postcards.map((p) => ({
-      mark: p.kind === "milestone" ? "🌟" : "",
+      mark: p.kind === "milestone" ? "🌟" : p.kind === "health" ? "🩺" : "",
       from: localName(state.lang, p.from),
       text: (p.audio_seconds && p.original_text === "🎤" ? `🎙️ ${p.audio_seconds}s` : localMessage(state.lang, p.text || p.original_text)),
       voice: p.audio_seconds ? p.id : null,
+      replyTo: p.from_member_id,
       heard: Boolean(p.audio_seconds && p.original_text && p.original_text !== "🎤"),
     })),
     ...(state.data?.messages ?? []).map((m) => ({
@@ -168,6 +171,7 @@ function renderMessages() {
           <button type="button" class="play-btn" data-play="${i}" aria-label="${state.t.play}">
             <span aria-hidden="true">${m.voice ? "▶️" : "🔊"}</span> <span>${state.t.play}</span>
           </button>
+          ${m.replyTo && canReply(m.replyTo) ? html`<button type="button" class="play-btn reply-btn" data-reply="${m.replyTo}"><span aria-hidden="true">↩️</span> <span>${pick(REPLY, state.lang)}</span></button>` : ""}
           ${m.heard ? html`<button type="button" class="play-btn" data-say-text="${i}"><span aria-hidden="true">🔊</span> <span>${pick(IN_MY_LANGUAGE, state.lang)}</span></button>` : ""}
         </div>`,
     ),
@@ -190,6 +194,8 @@ function mountSneham() {
 
 const GREETINGS_TODAY = ["Greetings for you today", "இன்று உங்களுக்கான வாழ்த்துகள்", "आज आपके लिए शुभकामनाएँ", "ഇന്ന് നിങ്ങൾക്കുള്ള ആശംസകൾ", "আজ আপনার জন্য শুভেচ্ছা", "આજે તમારા માટે શુભેચ્છાઓ", "ಇಂದು ನಿಮಗಾಗಿ ಶುಭಾಶಯಗಳು", "आज तुमच्यासाठी शुभेच्छा", "ଆଜି ଆପଣଙ୍କ ପାଇଁ ଶୁଭେଚ୍ଛା", "ਅੱਜ ਤੁਹਾਡੇ ਲਈ ਵਧਾਈਆਂ", "ఈ రోజు మీ కోసం శుభాకాంక్షలు"];
 const IN_MY_LANGUAGE = ["In my language", "என் மொழியில்", "मेरी भाषा में", "എന്റെ ഭാഷയിൽ", "আমার ভাষায়", "મારી ભાષામાં", "ನನ್ನ ಭಾಷೆಯಲ್ಲಿ", "माझ्या भाषेत", "ମୋ ଭାଷାରେ", "ਮੇਰੀ ਭਾਸ਼ਾ ਵਿੱਚ", "నా భాషలో"];
+const REPLY = ["Reply", "பதில் சொல்", "जवाब दें", "മറുപടി", "উত্তর দিন", "જવાબ આપો", "ಉತ್ತರಿಸಿ", "उत्तर द्या", "ଉତ୍ତର ଦିଅନ୍ତୁ", "ਜਵਾਬ ਦਿਓ", "జవాబు ఇవ్వండి"];
+const canReply = (id) => (state.data?.contacts ?? []).some((c) => c.id === id && REPLY_ROLES.includes(c.role));
 const GAMES_LABEL = ["Games", "விளையாட்டு", "खेल", "കളികൾ", "গেমস", "રમતો", "ಆಟಗಳು", "खेळ", "ଖେଳଗୁଡ଼ିକ", "ਖੇਡਾਂ", "ఆటలు"];
 
 const tourNames = () => ({ assistant: state.data?.assistant ?? "", elder: state.data ? localName(state.lang, state.data.name) : "" });
@@ -291,6 +297,8 @@ async function load() {
   setConnectedState(true);
   setVoiceToken(state.token);
   watchCalls(state.token, () => state.lang);
+  watchPlay(state.token, () => state.lang);
+  mountHelp(state.token, () => state.lang);
   localStorage.setItem("elderName", state.data.name);
   setThemeDefaults(state.data.themes);
   applyTheme("elder");
@@ -365,6 +373,8 @@ $("#quick-asks")?.addEventListener("click", (ev) => {
 });
 
 $("#messages").addEventListener("click", (ev) => {
+  const reply = ev.target.closest("[data-reply]");
+  if (reply) return replyTo(Number(reply.dataset.reply));
   const said = ev.target.closest("[data-say-text]");
   if (said) return speak(messageItems()[Number(said.dataset.sayText)].text, state.lang);
   const b = ev.target.closest("[data-play]");

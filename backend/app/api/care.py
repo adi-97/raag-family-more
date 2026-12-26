@@ -9,7 +9,8 @@ from app.api.deps import adult_member, family_or_404, get_now, get_session, memb
 from app.timeutil import ist_iso
 from app.calls.service import new_call
 from app.models import Call, CallStatus, ConsentStatus, Expense, Mood, Reading, Reminder, ReminderEvent, ReminderKind, Role
-from app.services.check_in import MAX_PAISE, current_month, month_bounds, reading_out, shared_expenses
+from app.services.check_in import MAX_PAISE, current_month, month_bounds, shared_expenses
+from app.services.medical import reading_out
 from app.services.consent import CONSENT
 
 router = APIRouter(prefix="/v1/families", tags=["care"])

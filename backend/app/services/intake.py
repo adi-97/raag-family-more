@@ -34,7 +34,7 @@ from app.models import (
 from app.notifications import rupees
 from app.reminders import schedule as sched
 from app.reminders.acks import _normalise
-from app.services import check_in, closeness, dashboard, refills, safety
+from app.services import check_in, closeness, dashboard, medical, refills, safety
 from app.services.lines import line
 from app.services.needs import create_need
 from app.timeutil import ist_at, ist_date, ist_iso
@@ -639,10 +639,8 @@ def _apply_proposal(
             return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "out_of_range_or_invalid", now)
         if _is_duplicate_reading(session, elder.id, reading_kind, fields, now):
             return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "duplicate", now)
-        row = Reading(family_id=elder.family_id, member_id=elder.id, kind=reading_kind, call_id=call_id, shared=shared, at=now, **fields)
-        session.add(row)
-        session.flush()
-        summary = check_in.reading_label(row) if shared else private_summary
+        row = medical.record_reading(session, elder.family_id, elder.id, reading_kind, fields, now, call_id=call_id, shared=shared)
+        summary = medical.reading_label(row) if shared else private_summary
         return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "readings", row.id, summary)
 
     if kind == "mood":

@@ -57,7 +57,7 @@ class WakeService : Service(), RecognitionListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_PAUSE -> pause()
+            ACTION_PAUSE -> pause(intent.getLongExtra(EXTRA_HOLD_MS, SAFETY_RESUME_MS))
             ACTION_RESUME -> resume()
         }
         return START_NOT_STICKY
@@ -82,12 +82,12 @@ class WakeService : Service(), RecognitionListener {
         }
     }
 
-    private fun pause() {
+    private fun pause(holdMs: Long = SAFETY_RESUME_MS) {
         paused = true
         speech?.shutdown()
         speech = null
         handler.removeCallbacks(safetyResume)
-        handler.postDelayed(safetyResume, SAFETY_RESUME_MS)
+        handler.postDelayed(safetyResume, holdMs)
     }
 
     private fun resume() {
@@ -162,6 +162,8 @@ class WakeService : Service(), RecognitionListener {
     companion object {
         const val ACTION_PAUSE = "app.raag.PAUSE"
         const val ACTION_RESUME = "app.raag.RESUME"
+        const val EXTRA_HOLD_MS = "hold_ms"
+        const val PAGE_RECORDING_HOLD_MS = 200_000L
         private const val MODEL_ASSET = "model-en-in"
         private const val LISTENING_CHANNEL = "listening"
         private const val ALERT_CHANNEL = "alert"
@@ -185,9 +187,10 @@ class WakeService : Service(), RecognitionListener {
             context.startForegroundService(Intent(context, WakeService::class.java))
         }
 
-        fun releaseMic(context: Context) {
+        fun releaseMic(context: Context, holdMs: Long = SAFETY_RESUME_MS) {
             val running = instance
-            if (running != null) running.pause() else send(context, ACTION_PAUSE)
+            if (running != null) running.pause(holdMs)
+            else context.startService(Intent(context, WakeService::class.java).setAction(ACTION_PAUSE).putExtra(EXTRA_HOLD_MS, holdMs))
         }
 
         fun send(context: Context, action: String) {

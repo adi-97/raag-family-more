@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.calls.service import address_of
@@ -40,6 +40,7 @@ from app.timeutil import ist_at, ist_date, ist_iso, parse_hhmm
 LITTLE_UNDER = 5
 SIMPLE_UNDER = 13
 CARD_CHARS = 400
+VOICE_ONLY = "🎙️"
 CARD_STORIES = 5
 CARD_KINDS = ("memory", "story", "recipe")
 TASK_KINDS = (ReminderKind.HABIT, ReminderKind.OTHER)
@@ -341,7 +342,13 @@ def card_text(session: Session, story: Story, kid: Kid, now: datetime) -> str:
 def cards(session: Session, kid: Kid, now: datetime) -> list[dict]:
     stories = session.scalars(
         select(Story)
-        .where(Story.family_id == kid.child.family_id, Story.kind.in_(CARD_KINDS))
+        .where(
+            Story.family_id == kid.child.family_id,
+            Story.kind.in_(CARD_KINDS),
+            Story.text != VOICE_ONLY,
+            Story.question.is_(None),
+            or_(Story.for_child_id.is_(None), Story.for_child_id == kid.child.id),
+        )
         .order_by(Story.created_at.desc(), Story.id.desc())
         .limit(CARD_STORIES)
     )

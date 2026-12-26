@@ -3,11 +3,12 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Medicine, MedicalProfile, MedicalRecord, Reading, RecordKind
-from app.services.check_in import reading_out
+from app.alerts import create_alert
+from app.calls.service import address_of
+from app.models import Alert, AlertLevel, Medicine, MedicalProfile, MedicalRecord, Member, Reading, RecordKind
 from app.services.demo import DemoFamily, register_seeder
 from app.services.reminder_admin import medicine_out
-from app.timeutil import to_ist
+from app.timeutil import ist_date, to_ist
 
 READINGS_LIMIT = 30
 PROFILE_FIELDS = ("blood_group", "allergies", "conditions", "doctor_name", "doctor_phone", "hospital", "emergency_notes", "booking_app", "booking_url")
@@ -21,6 +22,59 @@ SCALAR_READINGS = {
 READING_KINDS = ("bp", *SCALAR_READINGS)
 SYSTOLIC_RANGE = (60, 260)
 DIASTOLIC_RANGE = (30, 160)
+
+URGENT, ACTION = AlertLevel.URGENT, AlertLevel.ACTION
+VITAL_NAMES = {"bp": "BP", "sugar": "blood sugar", "spo2": "oxygen (SpO₂)", "pulse": "pulse", "temperature": "temperature"}
+VITAL_RULES = {
+    "bp": ((URGENT, "very high", lambda s, d: s >= 180 or d >= 110), (ACTION, "high", lambda s, d: s >= 160 or d >= 100), (ACTION, "low", lambda s, d: s < 90)),
+    "sugar": ((URGENT, "very low", lambda v: v < 70), (URGENT, "very high", lambda v: v >= 250), (ACTION, "high", lambda v: v >= 180)),
+    "spo2": ((URGENT, "very low", lambda v: v < 90), (ACTION, "low", lambda v: v < 94)),
+    "pulse": ((URGENT, "very low", lambda v: v < 45), (URGENT, "very high", lambda v: v > 130), (ACTION, "low", lambda v: v < 50), (ACTION, "high", lambda v: v > 110)),
+    "temperature": ((URGENT, "high fever", lambda f: f >= 103), (URGENT, "very low", lambda f: f < 95), (ACTION, "fever", lambda f: f >= 100.4)),
+}
+ASK = {URGENT: "Please call {name} now.", ACTION: "Please check on {name}."}
+FLAG_BY_LEVEL = {URGENT: "urgent", ACTION: "warn"}
+
+
+def reading_label(reading: Reading) -> str:
+    if reading.kind == "bp":
+        return f"BP {reading.systolic}/{reading.diastolic}"
+    return f"{reading.kind} {reading.value:g} {reading.unit}"
+
+
+def _measures(reading: Reading) -> tuple | None:
+    if reading.kind == "bp":
+        return (reading.systolic, reading.diastolic) if reading.systolic is not None and reading.diastolic is not None else None
+    if reading.value is None:
+        return None
+    return (reading.value * 9 / 5 + 32 if reading.unit == "C" else reading.value,)
+
+
+def _vital_breach(reading: Reading) -> tuple[AlertLevel, str] | None:
+    measures = _measures(reading)
+    for level, word, hit in VITAL_RULES.get(reading.kind, ()) if measures else ():
+        if hit(*measures):
+            return level, f"{{name}}'s {VITAL_NAMES[reading.kind]} is {{value}}, {word}. {ASK[level]}"
+    return None
+
+
+def reading_flag(reading: Reading) -> str | None:
+    breach = _vital_breach(reading)
+    return FLAG_BY_LEVEL.get(breach[0]) if breach else None
+
+
+def reading_out(reading: Reading) -> dict:
+    return {
+        "id": reading.id,
+        "kind": reading.kind,
+        "label": reading_label(reading),
+        "systolic": reading.systolic,
+        "diastolic": reading.diastolic,
+        "value": reading.value,
+        "unit": reading.unit,
+        "flag": reading_flag(reading),
+        "at_ist": to_ist(reading.at).isoformat(),
+    }
 
 
 def profile_out(profile: MedicalProfile | None) -> dict:
@@ -60,9 +114,48 @@ def medical_view(session: Session, member_id: int) -> dict:
     }
 
 
-def add_reading(session: Session, family_id: int, member_id: int, kind: str, fields: dict, at: datetime) -> Reading:
-    reading = Reading(family_id=family_id, member_id=member_id, kind=kind, shared=True, at=at, **fields)
+def _formatted_value(reading: Reading) -> tuple[str, str]:
+    if reading.kind == "bp":
+        value = f"{reading.systolic}/{reading.diastolic}"
+        return value, value
+    unit = reading.unit or SCALAR_READINGS.get(reading.kind, ("",))[0]
+    number = f"{reading.value:g}"
+    shown = {"%": f"{number}%", "F": f"{number}°F", "C": f"{number}°C"}.get(unit, f"{number} {unit}".strip())
+    return shown, f"{number}C" if unit == "C" else number
+
+
+def check_vital_alert(session: Session, reading: Reading) -> Alert | None:
+    breach = _vital_breach(reading)
+    if breach is None:
+        return None
+    level, template = breach
+    member = session.get(Member, reading.member_id)
+    name = address_of(member) if member else "Elder"
+    value, sig = _formatted_value(reading)
+    key = f"vital:{reading.member_id}:{reading.kind}:{sig}:{ist_date(reading.at)}"
+    return create_alert(session, reading.family_id, reading.member_id, level, "vital", template.format(name=name, value=value), key)
+
+
+def record_reading(
+    session: Session,
+    family_id: int,
+    member_id: int,
+    kind: str,
+    fields: dict,
+    at: datetime,
+    *,
+    call_id: int | None = None,
+    shared: bool = True,
+) -> Reading:
+    reading = Reading(family_id=family_id, member_id=member_id, kind=kind, call_id=call_id, shared=shared, at=at, **fields)
     session.add(reading)
+    session.flush()
+    check_vital_alert(session, reading)
+    return reading
+
+
+def add_reading(session: Session, family_id: int, member_id: int, kind: str, fields: dict, at: datetime) -> Reading:
+    reading = record_reading(session, family_id, member_id, kind, fields, at)
     session.commit()
     return reading
 

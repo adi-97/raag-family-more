@@ -217,6 +217,7 @@ class Medicine(Base):
     tablets_left: Mapped[int | None] = mapped_column(Integer)
     low_warned_on: Mapped[date | None] = mapped_column(Date)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("medical_documents.id", ondelete="SET NULL"), index=True)
 
 
 class Reminder(Base):

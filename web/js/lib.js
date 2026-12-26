@@ -14,11 +14,20 @@ export const join = (items) => raw(items.map(part).join(""));
 
 export const AUTH_TOKEN_KEY = "raagAuthToken";
 
-export async function api(path, { method = "GET", body } = {}) {
-  const headers = {};
-  if (body) headers["Content-Type"] = "application/json";
+function authHeaders() {
   const token = localStorage.getItem(AUTH_TOKEN_KEY);
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export async function blobUrl(path) {
+  const res = await fetch(path, { headers: authHeaders() });
+  if (!res.ok) throw new Error(res.statusText);
+  return URL.createObjectURL(await res.blob());
+}
+
+export async function api(path, { method = "GET", body } = {}) {
+  const headers = authHeaders();
+  if (body) headers["Content-Type"] = "application/json";
   const res = await fetch(path, {
     method,
     headers,

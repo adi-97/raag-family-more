@@ -15,6 +15,11 @@ class Language(StrEnum):
     TELUGU = "te-IN"
 
 
+ROW_ORDER = (
+    Language.ENGLISH, Language.TAMIL, Language.HINDI, Language.MALAYALAM, Language.BENGALI, Language.GUJARATI,
+    Language.KANNADA, Language.MARATHI, Language.ODIA, Language.PUNJABI, Language.TELUGU,
+)
+
 LANGUAGE_NAMES = {
     Language.ENGLISH: "English",
     Language.HINDI: "Hindi",

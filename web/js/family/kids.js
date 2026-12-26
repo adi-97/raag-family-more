@@ -1,5 +1,7 @@
 import { fill, html, join } from "../lib.js";
 import { canHear, hear, speak } from "../talk.js";
+import { playActions, playCard, watchPlay } from "./play.js";
+import { questionActions, questionCards } from "./questions.js";
 import { empty, nameOf } from "./ui.js";
 
 const BURST = 6;
@@ -185,6 +187,7 @@ export default {
     state.kidId = kid.id;
     const screen = await ctx.api(base(ctx, kid.id)).catch(() => null);
     if (screen) loadCards(ctx, kid);
+    if (screen?.grandparent) watchPlay(ctx, kid);
     return { screen };
   },
   render(ctx) {
@@ -200,6 +203,8 @@ export default {
         ${switcher(ctx, kid)}
         ${stats(screen)}
         ${g ? section(fill(ctx.t.kidTalk, { name: g.word }), html`${inbox(ctx, screen)}${talk(ctx, screen, mode)}`) : ""}
+        ${g ? playCard(ctx, screen) : ""}
+        ${g ? questionCards(ctx, screen) : ""}
         ${mode === "little" ? "" : section(ctx.t.kidDay, tasks(ctx, screen, mode))}
         ${mode === "little" || !g ? "" : section(ctx.t.kidWord, word(ctx, screen))}
         ${mode === "little" || !g ? "" : section(ctx.t.kidRiddle, riddle(ctx, screen))}
@@ -237,6 +242,8 @@ export default {
     },
   },
   actions: {
+    ...playActions,
+    ...questionActions,
     theme(ctx, d) {
       const kid = current(ctx);
       if (!kid || !THEMES[d.theme]) return;

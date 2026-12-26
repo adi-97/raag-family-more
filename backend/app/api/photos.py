@@ -1,5 +1,3 @@
-import base64
-import binascii
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -7,13 +5,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_now, get_session, member_in_family, member_out
+from app.files import from_data_url, image_kind
 from app.models import MemberPhoto
 from app.timeutil import ist_date
 
 router = APIRouter(prefix="/v1/families", tags=["photos"])
 
 MAX_BYTES = 400_000
-SIGNATURES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
 
 
 class PhotoIn(BaseModel):
@@ -22,17 +20,15 @@ class PhotoIn(BaseModel):
 
 def _decode(image: str) -> tuple[bytes, str]:
     try:
-        data = base64.b64decode(image.partition("base64,")[2] or image, validate=True)
-    except (binascii.Error, ValueError) as exc:
+        data = from_data_url(image)
+    except ValueError as exc:
         raise HTTPException(422, "the photo could not be read") from exc
     if len(data) > MAX_BYTES:
         raise HTTPException(422, "the photo is too large")
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return data, "image/webp"
-    for signature, kind in SIGNATURES.items():
-        if data.startswith(signature):
-            return data, kind
-    raise HTTPException(422, "use a JPEG, PNG or WebP photo")
+    kind = image_kind(data)
+    if kind is None:
+        raise HTTPException(422, "use a JPEG, PNG or WebP photo")
+    return data, kind
 
 
 @router.put("/{family_id}/members/{member_id}/photo")

@@ -6,13 +6,14 @@ import { handOff, registerHandoff } from "./handoff.js";
 
 const RECORD_KINDS = [["visit", "🩺 Doctor visit"], ["report", "🧪 Test report"], ["prescription", "📄 Prescription"], ["vaccination", "💉 Vaccination"], ["surgery", "🏥 Surgery / admission"], ["other", "📌 Other"]];
 const RECORD_ICON = Object.fromEntries(RECORD_KINDS.map(([k, label]) => [k, label.split(" ")[0]]));
+const value1 = (cls = "sys") => [{ key: "value", cls }];
 const READINGS = {
-  bp: { label: "Blood pressure", unit: "mmHg" },
-  sugar: { label: "Blood sugar", unit: "mg/dL" },
-  pulse: { label: "Pulse", unit: "bpm" },
-  spo2: { label: "Oxygen (SpO₂)", unit: "%" },
-  weight: { label: "Weight", unit: "kg" },
-  temperature: { label: "Temperature", unit: "°F" },
+  bp: { label: "Blood pressure", unit: "mmHg", lo: 60, hi: 190, band: [90, 140], series: [{ key: "systolic", cls: "sys", label: "Upper" }, { key: "diastolic", cls: "dia", label: "Lower" }] },
+  sugar: { label: "Blood sugar", unit: "mg/dL", lo: 50, hi: 280, band: [70, 180], series: value1() },
+  pulse: { label: "Pulse", unit: "bpm", lo: 40, hi: 140, band: [60, 100], series: value1() },
+  spo2: { label: "Oxygen (SpO₂)", unit: "%", lo: 85, hi: 100, band: [94, 100], series: value1("dia") },
+  weight: { label: "Weight", unit: "kg", lo: 35, hi: 110, band: (pts) => [Math.max(20, Math.round(pts[0].value - 3)), Math.round(pts[0].value + 3)], series: value1() },
+  temperature: { label: "Temperature", unit: "°F", lo: 94, hi: 104, band: [97, 99.5], series: value1() },
 };
 const PROFILE = [
   ["blood_group", "Blood group", "B+"], ["allergies", "Allergies", "Penicillin"], ["conditions", "Conditions", "High BP, diabetes"],
@@ -72,9 +73,12 @@ function medicineRow(ctx, m) {
       ${editActions()}
     </form></li>`;
   }
+  const buttons = m.active
+    ? html`<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, "Stop")}`
+    : html`<button class="btn sm" data-action="restart-medicine" data-id="${m.id}">${ctx.tr("Restart")}</button>${deleteButton(ctx, `purge:${m.id}`, "Delete for good")}`;
   return html`<li class="row ${m.active ? "" : "paused"}">
     <div class="main"><strong>💊 ${m.name}</strong><small>${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}${m.active ? "" : ` · ${ctx.tr("stopped")}`}</small>${m.active ? stock(ctx, m) : ""}</div>
-    <div class="side wrap">${m.active ? html`<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, ctx.tr("Stop"))}` : ""}</div>
+    <div class="side wrap">${buttons}</div>
   </li>`;
 }
 
@@ -93,27 +97,86 @@ function medicinesCard(ctx, data, member) {
     </details>`;
 }
 
-function trend(ctx, readings) {
-  const bp = readings.filter((r) => r.kind === "bp").slice(0, 14).reverse();
-  if (bp.length < 2) return "";
-  const w = 320, h = 90, lo = 60, hi = 180;
-  const x = (i) => Math.round((i / (bp.length - 1)) * (w - 20)) + 10;
-  const y = (v) => Math.round(h - ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * (h - 10)) - 5;
-  const line = (k) => bp.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
-  return html`<svg class="trend" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.tr("Blood pressure trend")}">
-    <rect x="0" y="${y(140)}" width="${w}" height="${y(90) - y(140)}" class="band"></rect>
-    <polyline points="${line("systolic")}" class="sys"></polyline><polyline points="${line("diastolic")}" class="dia"></polyline>
-  </svg><p class="legend"><span class="sys">● ${ctx.tr("Upper")}</span> <span class="dia">● ${ctx.tr("Lower")}</span> <span class="muted">${ctx.tr("shaded = 90–140")}</span></p>`;
+function vitalChart(ctx, kind, readings) {
+  const cfg = READINGS[kind];
+  const rows = readings.filter((r) => r.kind === kind);
+  const pts = rows.slice(0, 14).reverse();
+  if (!pts.length) return "";
+  const [bandLo, bandHi] = typeof cfg.band === "function" ? cfg.band(pts) : cfg.band;
+  const nums = pts.flatMap((r) => cfg.series.map((s) => Number(r[s.key])));
+  const lo = Math.min(cfg.lo, bandLo, ...nums);
+  const hi = Math.max(cfg.hi, bandHi, ...nums);
+  const span = Math.max(hi - lo, 1);
+  const w = 320, h = 90;
+  const x = (i) => (pts.length === 1 ? Math.round(w / 2) : Math.round((i / (pts.length - 1)) * (w - 20)) + 10);
+  const y = (v) => Math.round(h - ((Math.min(Math.max(v, lo), hi) - lo) / span) * (h - 14)) - 7;
+  const line = (k) => pts.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
+  const bandTop = y(bandHi);
+  const bandHeight = Math.max(y(bandLo) - bandTop, 2);
+  const primary = cfg.series[0];
+  const flagged = pts.some((r) => r.flag);
+  const singleDots = pts.length === 1
+    ? cfg.series
+        .filter((s) => s !== primary || !pts[0].flag)
+        .map((s) => html`<circle cx="${x(0)}" cy="${y(pts[0][s.key])}" r="3.5" class="point-dot ${s.cls}"></circle>`)
+    : [];
+  const flagDots = pts
+    .map((r, i) => (r.flag ? html`<circle cx="${x(i)}" cy="${y(r[primary.key])}" r="4.5" class="threshold-dot ${r.flag}"><title>${value(r)} ${cfg.unit}</title></circle>` : ""))
+    .filter(Boolean);
+  return html`<div class="trend-block" data-vital="${kind}">
+    <div class="trend-head">
+      <strong>${ctx.tr(cfg.label)}</strong>
+      <span class="trend-latest">${ctx.tr("Latest: {value}", { value: `${value(rows[0])} ${cfg.unit}` })}</span>
+    </div>
+    <svg class="trend" viewBox="0 0 ${w} ${h}" role="img" aria-label="${ctx.tr("{vital} trend", { vital: ctx.tr(cfg.label) })}">
+      <rect x="0" y="${bandTop}" width="${w}" height="${bandHeight}" class="band"></rect>
+      ${pts.length > 1 ? join(cfg.series.map((s) => html`<polyline points="${line(s.key)}" class="${s.cls}"></polyline>`)) : ""}
+      ${join([...singleDots, ...flagDots])}
+    </svg>
+    <p class="legend">
+      ${join(cfg.series.filter((s) => s.label).map((s) => html`<span class="${s.cls}">● ${ctx.tr(s.label)}</span>`))}
+      <span class="muted">${ctx.tr("normal {low}–{high} {unit}", { low: bandLo, high: bandHi, unit: cfg.unit })}</span>
+      ${flagged ? html`<span class="flag-key">● ${ctx.tr("Alert threshold")}</span>` : ""}
+    </p>
+  </div>`;
+}
+
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+function downloadReadingsCsv(ctx) {
+  const rows = ctx.extra.medical?.readings ?? [];
+  if (!rows.length) return;
+  const member = selected(ctx);
+  const header = ["at_ist", "kind", "reading", "systolic", "diastolic", "value", "unit"];
+  const lines = [
+    header.join(","),
+    ...rows.map((r) => [r.at_ist, r.kind, value(r), r.systolic ?? "", r.diastolic ?? "", r.value ?? "", r.unit ?? READINGS[r.kind]?.unit ?? ""].map(csvCell).join(",")),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join("\r\n")}\r\n`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const slug = (member ? nameOf(member) : "member").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
+  link.href = url;
+  link.download = `readings-${slug}-${ctx.todayIst()}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  ctx.toast(ctx.tr("CSV downloaded."));
 }
 
 function readingsCard(ctx, data) {
   const readings = data.readings ?? [];
   const latest = Object.keys(READINGS).map((k) => readings.find((r) => r.kind === k)).filter(Boolean);
+  const charts = Object.keys(READINGS).map((k) => vitalChart(ctx, k, readings)).filter(Boolean);
   const today = ctx.todayIst();
   return html`
     ${latest.length ? html`<div class="stats">${join(latest.map((r) => html`<div class="stat"><div class="v">${value(r)}<small> ${READINGS[r.kind].unit}</small></div><div class="k">${ctx.tr(READINGS[r.kind].label)} · ${dayLabel(istDate(r.at_ist), today)}</div></div>`))}</div>` : empty(ctx.tr("No readings yet. {elder} can say them on her evening call, or add one here."))}
-    ${trend(ctx, readings)}
-    ${readings.length ? html`<details class="add"><summary>${ctx.tr("All readings ({n})", { n: readings.length })}</summary><ul class="rows compact">${join(readings.map((r) => html`<li class="row"><div class="main"><strong>${READINGS[r.kind] ? ctx.tr(READINGS[r.kind].label) : r.kind}: ${value(r)} ${READINGS[r.kind]?.unit ?? r.unit ?? ""}</strong><small>${dayLabel(istDate(r.at_ist), today)}, ${time12(r.at_ist)}</small></div></li>`))}</ul></details>` : ""}
+    ${charts.length ? html`<div class="trend-list">${join(charts)}</div>` : ""}
+    ${readings.length ? html`<details class="add"><summary>${ctx.tr("All readings")} · ${ctx.count(readings.length, "{n} reading", "{n} readings")}</summary><ul class="rows compact">${join(readings.map((r) => html`<li class="row"><div class="main"><strong>${READINGS[r.kind] ? ctx.tr(READINGS[r.kind].label) : r.kind}: ${value(r)} ${READINGS[r.kind]?.unit ?? r.unit ?? ""}</strong><small>${dayLabel(istDate(r.at_ist), today)}, ${time12(r.at_ist)}</small></div></li>`))}</ul></details>` : ""}
     <details class="add"><summary>+ ${ctx.tr("Add a reading")}</summary>
       <form class="form" data-form="reading" data-kind="bp">
         <label class="field">${ctx.tr("Type")}<select name="kind" data-sets="kind">${join(Object.entries(READINGS).map(([k, r]) => html`<option value="${k}">${ctx.tr(r.label)}</option>`))}</select></label>
@@ -173,7 +236,7 @@ export default {
       <div class="cols">
         <div class="grid">
           <div class="card"><h2>🩺 ${ctx.tr("Health profile")} <small>${nameOf(member)}</small></h2>${profileCard(ctx, data)}</div>
-          <div class="card"><h2>📈 ${ctx.tr("Readings")}</h2>${readingsCard(ctx, data)}</div>
+          <div class="card"><h2>📈 ${ctx.tr("Readings")} ${(data.readings ?? []).length ? html`<button class="btn sm" type="button" data-action="download-csv">⬇ ${ctx.tr("Download CSV")}</button>` : ""}</h2>${readingsCard(ctx, data)}</div>
           <div class="card"><h2>🗂️ ${ctx.tr("Visits, reports & prescriptions")}</h2>${recordsCard(ctx, data)}</div>
         </div>
         <div class="grid sticky">
@@ -199,11 +262,23 @@ export default {
       ctx.render();
       ctx.refresh();
     },
+    "download-csv"(ctx) {
+      downloadReadingsCsv(ctx);
+    },
+    "restart-medicine"(ctx, d, b) {
+      ctx.confirming = null;
+      ctx.run(() => ctx.api(`${base(ctx)}/medicines/${d.id}`, { method: "PATCH", body: { active: true } }), ctx.tr("Medicine restarted. Reminders are active again."), b);
+    },
     delete(ctx, d, b) {
       const [kind, id] = d.key.split(":");
-      const path = kind === "medicine" ? `medicines/${id}` : `medical/records/${id}`;
+      const path = kind === "medicine" ? `medicines/${id}` : kind === "purge" ? `medicines/${id}/purge` : `medical/records/${id}`;
+      const msg = kind === "medicine"
+        ? "Medicine stopped. No more reminders for it."
+        : kind === "purge"
+          ? "Medicine deleted."
+          : "Record removed.";
       ctx.confirming = null;
-      ctx.run(() => ctx.api(`${base(ctx)}/${path}`, { method: "DELETE" }), ctx.tr(kind === "medicine" ? "Medicine stopped. No more reminders for it." : "Record removed."), b);
+      ctx.run(() => ctx.api(`${base(ctx)}/${path}`, { method: "DELETE" }), ctx.tr(msg), b);
     },
   },
   forms: {

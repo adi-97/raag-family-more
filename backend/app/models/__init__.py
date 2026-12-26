@@ -6,6 +6,8 @@ from app.models.favourites import Favourite
 from app.models.joys import JoyLog, JoySession
 from app.models.kids import KidCard, KidStar
 from app.models.photos import MemberPhoto
+from app.models.play import PlayGame
+from app.models.questions import KidQuestion, StoryClip
 from app.models.rota import RotaEntry
 from app.models.greetings import Greeting, Occasion
 from app.models.todos import Todo
@@ -39,6 +41,7 @@ from app.models.core import (
     Role,
     age_band_for,
 )
+from app.models.documents import MedicalDocument
 from app.models.medical import MedicalProfile, MedicalRecord, RecordKind
 from app.models.orders import Approval, ApprovalStatus, Order, OrderState, Shop
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
@@ -54,13 +57,16 @@ __all__ = [
     "KidStar",
     "JoySession",
     "MemberPhoto",
+    "PlayGame",
+    "KidQuestion",
+    "StoryClip",
     "RotaEntry",
     "Todo",
     "Greeting",
     "Occasion",
     "Bill", "BillCategory", "BillFrequency",
     "CaptureDecision", "CaptureVerdict",
-    "MedicalProfile", "MedicalRecord", "RecordKind",
+    "MedicalDocument", "MedicalProfile", "MedicalRecord", "RecordKind",
     "AgeBand", "Alert", "ElderPrefs", "AlertLevel", "Approval", "ApprovalStatus", "Call", "CallStatus", "Channel", "Clip",
     "ConsentStatus", "Conversation", "DeviceType", "DoneRule", "EventStatus", "Expense", "Family", "FamilySettings",
     "Job", "JobStatus", "Medicine", "Member", "MemberStatus", "Mood", "Need", "NeedStatus", "Notification", "Order",

@@ -3,7 +3,7 @@ import { stopSpeaking } from "./talk.js";
 import { localName, localize } from "./i18n.js";
 import { canRecord, clock, record } from "./recorder.js";
 
-const WORDS = {
+export const VOICE_WORDS = {
   title: ["🎙️ Send a voice message", "🎙️ குரல் செய்தி அனுப்ப", "🎙️ आवाज़ में संदेश भेजें", "🎙️ ശബ്ദസന്ദേശം അയയ്ക്കാൻ", "🎙️ একটি ভয়েস মেসেজ পাঠান", "🎙️ વૉઇસ મેસેજ મોકલો", "ಧ್ವನಿ ಸಂದೇಶವನ್ನು ಕಳುಹಿಸಿ", "🎙️ आवाज संदेश पाठवा", "🎙️ ଏକ ଭଏସ୍ ମେସେଜ୍ ପଠାନ୍ତୁ", "🎙️ ਆਵਾਜ਼ ਸੁਨੇਹਾ ਭੇਜੋ", "🎙️ వాయిస్ మెసేజ్ పంపండి"],
   send: ["Send", "அனுப்பு", "भेजें", "അയയ്ക്കുക", "প্রেরণ করুন", "મોકલો", "ಕಳುಹಿಸಿ", "पाठवा", "ପଠାନ୍ତୁ", "ਭੇਜੋ", "పంపండి"],
   cancel: ["Cancel", "வேண்டாம்", "रहने दें", "വേണ്ട", "বাতিল করুন", "રદ કરો", "ರದ್ದುಮಾಡು", "रद्द करा", "ବାତିଲ୍ କରନ୍ତୁ", "ਰੱਦ ਕਰੋ", "రద్దు చేయి"],
@@ -12,10 +12,10 @@ const WORDS = {
   noMic: ["Please allow the microphone to record.", "பதிவு செய்ய மைக்கை அனுமதிக்கவும்.", "रिकॉर्ड करने के लिए माइक की अनुमति दें।", "റെക്കോർഡ് ചെയ്യാൻ മൈക്ക് അനുവദിക്കുക.", "অনুগ্রহ করে মাইক্রোফোনটিকে রেকর্ড করার অনুমতি দিন।", "કૃપા કરીને માઇક્રોફોનને રેકોર્ડ કરવાની મંજૂરી આપો.", "ದಯವಿಟ್ಟು ಮೈಕ್ರೊಫೋನ್ ರೆಕಾರ್ಡ್ ಮಾಡಲು ಅನುಮತಿಸಿ.", "कृपया मायक्रोफोन रेकॉर्ड करण्याची परवानगी द्या.", "ଦୟାକରି ମାଇକ୍ରୋଫୋନ୍ ରେକର୍ଡ଼ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।", "ਕਿਰਪਾ ਕਰਕੇ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਨੂੰ ਰਿਕਾਰਡ ਕਰਨ ਦਿਓ।", "దయచేసి మైక్రోఫోన్ రికార్డ్ చేయడానికి అనుమతించండి."],
 };
 
-const REPLY_ROLES = ["me", "adult"];
+export const REPLY_ROLES = ["me", "adult"];
 const view = { token: null, lang: "en-IN", contacts: [], live: null, target: null, sent: null };
 
-const words = () => localize(WORDS, view.lang);
+const words = () => localize(VOICE_WORDS, view.lang);
 
 function card() {
   let el = document.getElementById("voice-notes");
@@ -89,6 +89,13 @@ export function mountVoiceNotes(token, data, lang) {
   view.lang = lang;
   view.contacts = (data?.contacts ?? []).filter((c) => REPLY_ROLES.includes(c.role));
   paint();
+}
+
+export function replyTo(memberId) {
+  if (view.live || !view.contacts.some((c) => c.id === memberId)) return;
+  document.querySelector('.book-tab[data-page="voice-notes"]')?.click();
+  card().scrollIntoView({ block: "center", behavior: "smooth" });
+  start(memberId);
 }
 
 export function playVoice(token, postcardId) {
