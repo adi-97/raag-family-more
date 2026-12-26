@@ -122,6 +122,88 @@ Every product below is called live by the running app. Nothing on this list is p
 
 ---
 
+## Run it locally
+
+**You need:** Python 3.11 or newer, and a Sarvam API key from [dashboard.sarvam.ai](https://dashboard.sarvam.ai). Without a key the app still runs, using offline rules instead of Sarvam.
+
+### Quick start (Windows)
+
+Double-click `start-windows.bat`. The first run creates `backend/.venv`, installs everything, copies `backend/.env.example` to `backend/.env` and opens the app at http://127.0.0.1:8765/. Then put your key in `backend/.env` (see below) and run it again.
+
+### Step by step (Windows, macOS, Linux)
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -e ".[dev]"      # macOS/Linux: .venv/bin/python
+cp .env.example .env                                      # Windows cmd: copy .env.example .env
+```
+
+Open `backend/.env` and set `SARVAM_API_KEY=` to your key. Then start the app (API and background worker in one process):
+
+```bash
+.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --port 8765
+```
+
+### Try the demo
+
+1. Open http://127.0.0.1:8765/family and press **Start demo family**. This creates Kamala ("Amma"), her children Priya and Rahul, three grandchildren, medicines, pets and plants.
+2. Open **Amma's screen** from the family home. Tap the 🎤 mic or type, in Tamil, Tanglish or any of the 11 languages.
+3. To see Document AI, go to **Health → Records & insights** and upload a prescription photo or PDF.
+
+The demo clock, the "tick" button and the call simulator are only there while `DEMO_MODE=1`.
+
+### Settings (`backend/.env`)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SARVAM_API_KEY` | empty | Your Sarvam key. Empty means offline rules only |
+| `SARVAM_AGENT` | `1` | `0` turns off the Sarvam-105B agent (useful for tests) |
+| `DATABASE_URL` | `sqlite:///./data/app.db` | SQLite for the demo; a `postgresql+psycopg://…` URL for Postgres |
+| `DEMO_MODE` | `1` | Mounts the demo clock, tick, seed and call-simulator routes |
+| `RUN_WORKER` | `1` | Runs the background worker inside the API. Set `0` and run `python -m app.worker` separately |
+| `WORKER_INTERVAL` | `5` | Seconds between worker passes |
+| `SARVAM_DAILY_CAP` | unset | Development guard: the most live Sarvam calls per day. Leave unset in the app |
+| `SARVAM_LOG` | `backend/data/sarvam.log` | Where rejected or failed model calls are logged |
+
+### Use it from a phone on the same Wi-Fi
+
+Start the server with `--host 0.0.0.0` and open `http://<your-PC's-IP>:8765/` on the phone. Browsers only allow the microphone over HTTPS (or on localhost), so for voice on a phone run it with a certificate:
+
+```bash
+.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8443 \
+  --ssl-certfile certs/dev-cert.pem --ssl-keyfile certs/dev-key.pem
+```
+
+Make your own `certs/dev-cert.pem` and `certs/dev-key.pem`, for example with `mkcert <your-PC's-IP>`. They are git-ignored.
+
+### Tests
+
+```bash
+cd backend
+SARVAM_AGENT=0 SARVAM_API_KEY= .venv/Scripts/python.exe -m pytest -q
+```
+
+Clearing the key keeps the tests offline, so they never spend Sarvam credits. On Windows PowerShell: `$env:SARVAM_AGENT="0"; $env:SARVAM_API_KEY=""; .venv\Scripts\python.exe -m pytest -q`.
+
+### Postgres with Docker
+
+```bash
+docker compose up --build
+```
+
+This starts Postgres 16, the API on http://127.0.0.1:8000 and a separate worker. Migrations run on startup. Add `SARVAM_API_KEY` to the `api` and `worker` environments in `docker-compose.yml` to use Sarvam there.
+
+### Android app
+
+The app in `mobile/android/` is a thin WebView around Amma's page, with an offline "Hey Raag" wake word.
+
+1. Run `mobile/android/fetch-model.ps1` once. It downloads the small Vosk English-India model into the app's assets.
+2. Open `mobile/android` in Android Studio and run it on a phone.
+3. On first launch, paste Amma's link from the family app (for example `http://192.168.1.10:8765/link/…`).
+
+---
+
 ## Three promises
 
 1. **Code checks money and doses.** Sarvam understands her words; Python decides what is saved, paid or called. A booking needs a matching family approval and a price under the limit.
