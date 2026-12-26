@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -272,3 +274,95 @@ def test_reply_language_follows_her_script(home):
     finally:
         translation.set_identifier(translation.NullIdentifier())
     assert "language" not in say("I am fine today")
+
+
+def stories(client):
+    return client.get("/v1/families/1/stories").json()
+
+
+def test_she_can_ask_to_tell_a_story_and_it_is_saved_once(client, home):
+    say, _ = home
+    use(ToolCall("start_activity", {"kind": "story"}))
+    first = say("எனக்கு ஒரு புது கதை சொல்லணும், உதவி பண்ணு")
+    assert first["joy"] == {"activity": "story", "open": True}
+    assert first["link"]["url"] == "#stories" and "112" not in first["reply"]
+    use(ToolCall("continue_activity", {}))
+    tale = "ஒரு காலத்தில் எங்கள் ஊரில் ஒரு பெரிய ஆலமரம் இருந்தது, அதன் கீழே நாங்கள் விளையாடுவோம்"
+    done = say(tale)
+    assert done["joy"] == {"activity": "story", "open": False}
+    saved = [s for s in stories(client) if s["kind"] == "story" and s["text"] == tale]
+    assert len(saved) == 1
+
+
+def test_a_story_told_in_the_same_breath_is_saved_right_away(client, home):
+    say, _ = home
+    tale = "நான் சின்ன வயசுல எங்க பாட்டி வீட்டுல மாம்பழம் பறிக்கப் போனேன்"
+    use(ToolCall("start_activity", {"kind": "story", "detail": tale}))
+    assert say("ஒரு கதை சொல்றேன்: " + tale)["joy"]["open"] is False
+    assert any(s["text"] == tale for s in stories(client))
+
+
+def test_sarvam_names_the_song(home):
+    say, _ = home
+    use(ToolCall("start_activity", {"kind": "song", "detail": "Enakku nenjam undu"}))
+    r = say("பாட்டு கேட்கணும் போல இருக்கு. எனக்கு நெஞ்சம் உண்டு, போட்டு காமி")
+    assert "Enakku+nenjam+undu" in r["link"]["url"]
+
+
+def test_asking_for_help_with_a_task_is_not_an_emergency(home):
+    say, _ = home
+    use(ToolCall("reply", {"text": "சரி அம்மாச்சி, சொல்லுங்க."}))
+    assert "112" not in say("டீ போட கொஞ்சம் உதவி பண்ணு, சர்க்கரை எங்கே இருக்கு")["reply"]
+    assert "112" in say("உதவி!")["reply"]
+    assert "112" in say("நெஞ்சு வலி, உதவி பண்ணு")["reply"]
+
+
+def test_sarvam_can_raise_an_emergency_from_her_words(client, home):
+    say, _ = home
+    use(ToolCall("emergency", {"her_words": "என் கால் சுளுக்கிடுச்சு எழுந்திருக்க முடியல"}))
+    r = say("என் கால் சுளுக்கிடுச்சு எழுந்திருக்க முடியல")
+    assert "112" in r["reply"]
+    use(ToolCall("emergency", {"her_words": "made up"}))
+    assert "112" not in say("இன்னிக்கு நல்ல வெயில்")["reply"]
+
+
+def test_parse_call_keeps_the_detail_sarvam_fills_in():
+    assert parse_call("start_song", '{"song": "Kurai Ondrum Illai"}') == ToolCall("start_activity", {"kind": "song", "detail": "Kurai Ondrum Illai"})
+    assert parse_call("start_story", '{"story": ""}') == ToolCall("start_activity", {"kind": "story"})
+
+
+def test_tool_markup_leaking_into_the_reply_is_cut_off():
+    said = "உங்களுக்கு ஸ்பெஷலா எதுவும் வேணுமா?"
+    assert parse_call("reply", json.dumps({"text": said + "</arg_value>r>"}, ensure_ascii=False)).args["text"] == said
+    assert parse_call("reply", json.dumps({"text": said + "<tool_call>reply<arg_key>text"}, ensure_ascii=False)).args["text"] == said
+    assert parse_call("reply", json.dumps({"text": said + " <|tool_call_end|>"}, ensure_ascii=False)).args["text"] == said
+    assert parse_call("reply", json.dumps({"text": "2 < 3, call Priya"})).args["text"] == "2 < 3, call Priya"
+
+
+def test_she_is_told_the_time():
+    from datetime import datetime, timezone
+    from app.models import Member
+    prompt = agent.system_prompt(Member(name="Amma", language="ta-IN"), [], "ta-IN", now=datetime(2026, 12, 26, 9, 30, tzinfo=timezone.utc))
+    assert "3:00 PM on Saturday, 26 December 2026" in prompt
+
+
+def test_a_story_is_not_saved_twice_as_a_memory(client, home):
+    from app.services import intake
+    from app.services.intake import Proposal, ExtractionResult
+    say, _ = home
+    tale = "நான் சின்ன வயசுல ஆலமரத்தடியில தோழிகளோட பல்லாங்குழி விளையாடுவேன்"
+
+    class Extracts:
+        def extract(self, system, text, tools):
+            return ExtractionResult([Proposal("story", {"text": text, "kind": "memory", "her_words": text})], set(), False)
+
+    old = intake.get_extractor()
+    intake.set_extractor(Extracts())
+    try:
+        use(ToolCall("start_activity", {"kind": "story"}))
+        say("ஒரு கதை சொல்லணும்")
+        use(ToolCall("continue_activity", {}))
+        say(tale)
+    finally:
+        intake.set_extractor(old)
+    assert [s["kind"] for s in stories(client) if "பல்லாங்குழி" in s["text"]] == ["story"]

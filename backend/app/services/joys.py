@@ -14,6 +14,7 @@ from app.services.translation import get_translator
 SESSION_TTL = timedelta(minutes=10)
 CALL_LENGTH = 6
 SPOKEN_NEWS = 3
+STORY_WORDS = 6
 SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक", "একটি", "একটা", "আমাকে", "એક", "મને", "ಒಂದು", "ನನಗೆ", "मला", "ଗୋଟିଏ", "ମୋତେ", "ਇੱਕ", "ਮੈਨੂੰ", "ఒక", "నాకు"}
 SONG_STEMS = ("hear", "listen", "play", "kelk", "kelu", "podu", "suna", "suno", "baja", "கேட்க", "கேள", "போடு", "பாடு", "सुन", "बजा", "गा", "കേൾ", "ഇട", "പാട", "কেল", "শুন", "শোন", "বাজা", "গাও", "સાંભળ", "વગાડ", "ಕೇಳ", "ಹಾಕ", "ಹಾಡ", "ऐक", "लाव", "वाजव", "ଶୁଣ", "ବଜା", "ଲଗା", "ଗାଅ", "ਸੁਣ", "ਲਾ", "ਵਜਾ", "వినా", "వేయ", "పెట్ట", "పాడ")
 def _has(text: str, words) -> bool:
@@ -92,7 +93,7 @@ def _end(session: Session, elder: Member) -> None:
         session.delete(row)
 
 
-def _start_riddle(session, elder, text, language, now):
+def _start_riddle(session, elder, text, language, now, detail=""):
     start = _count(session, elder, "riddle")
     _log(session, elder, "riddle", now)
     _keep(session, elder, "riddle", {"index": start, "asked": 1, "tries": 0, "more": False}, now)
@@ -129,7 +130,7 @@ def _finish(session: Session, elder: Member) -> None:
         row.finished = True
 
 
-def _start_memory(session, elder, text, language, now):
+def _start_memory(session, elder, text, language, now, detail=""):
     index = session.scalar(select(func.count()).select_from(Story).where(Story.elder_id == elder.id, Story.kind == "memory")) or 0
     question = _local(MEMORY_QUESTIONS[index % len(MEMORY_QUESTIONS)], language)
     _log(session, elder, "memory", now)
@@ -144,7 +145,33 @@ def _answer_memory(session, elder, state, text, language, now):
     return _turn(say("memory_thanks", language), "memory", False)
 
 
-def _start_recipe(session, elder, text, language, now):
+def _story_link(language: str) -> dict:
+    return {"url": "#stories", "label": say("story_record", language)}
+
+
+def _save_story(session, elder, text, language, now):
+    closeness.save_story(session, elder, text.strip(), "story", now)
+    _finish(session, elder)
+    _end(session, elder)
+    return _turn(say("story_thanks", language), "story", False, _story_link(language))
+
+
+def _start_story(session, elder, text, language, now, detail=""):
+    _log(session, elder, "story", now)
+    if len(detail.split()) >= STORY_WORDS:
+        return _save_story(session, elder, detail, language, now)
+    _keep(session, elder, "story", {}, now)
+    return _turn(say("story_go", language), "story", True, _story_link(language))
+
+
+def _answer_story(session, elder, state, text, language, now):
+    if len(text.split()) < STORY_WORDS:
+        _keep(session, elder, "story", state, now)
+        return _turn(say("story_go", language), "story", True, _story_link(language))
+    return _save_story(session, elder, text, language, now)
+
+
+def _start_recipe(session, elder, text, language, now, detail=""):
     _log(session, elder, "recipe", now)
     _keep(session, elder, "recipe", {"dish": None}, now)
     return _turn(say("recipe_name", language), "recipe", True)
@@ -166,7 +193,7 @@ def _news_link(language: str) -> dict:
     return {"url": f"https://news.google.com/?hl={hl}-IN&gl=IN&ceid=IN:{hl}", "label": say("open", language)}
 
 
-def _start_news(session, elder, text, language, now):
+def _start_news(session, elder, text, language, now, detail=""):
     _log(session, elder, "news", now, finished=True)
     told = " ".join(f"{i}. {h.title}." for i, h in enumerate(news.headlines(language)[:SPOKEN_NEWS], 1))
     return _turn(f"{say('news', language)} {told}".strip(), "news", False, _news_link(language))
@@ -187,8 +214,8 @@ def _play(session, elder, song: str, language: str, now: datetime) -> dict:
     return _turn(say("song_play", language, song=song), "song", False, {"url": url, "label": say("open", language)})
 
 
-def _start_song(session, elder, text, language, now):
-    song = _song_query(text)
+def _start_song(session, elder, text, language, now, detail=""):
+    song = detail.strip()[:80] or _song_query(text)
     if song:
         return _play(session, elder, song, language, now)
     _keep(session, elder, "song", {}, now)
@@ -200,7 +227,7 @@ def _answer_song(session, elder, state, text, language, now):
     return _play(session, elder, text.strip()[:80], language, now)
 
 
-def _start_game(session, elder, text, language, now):
+def _start_game(session, elder, text, language, now, detail=""):
     kind = game_of(text) or "tictactoe"
     _log(session, elder, "game", now)
     url = f"/games?g={kind}&t={elder.link_token}" if elder.link_token else f"/games?g={kind}"
@@ -215,6 +242,7 @@ FLOWS = {
     "game": (_start_game, None),
     "riddle": (_start_riddle, _answer_riddle),
     "memory": (_start_memory, _answer_memory),
+    "story": (_start_story, _answer_story),
     "recipe": (_start_recipe, _answer_recipe),
     "news": (_start_news, None),
     "song": (_start_song, _answer_song),
@@ -225,6 +253,8 @@ def _asked(row: JoySession, language: str) -> str:
     state = row.state or {}
     if row.activity == "memory":
         return state.get("question", "")
+    if row.activity == "story":
+        return say("story_go", language)
     if row.activity == "riddle":
         return say("another", language) if state.get("more") else _riddle(state["index"], language)[0]
     if row.activity == "recipe":

@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -9,14 +10,21 @@ from sqlalchemy.orm import Session
 from app.languages import LANGUAGE_NAMES
 from app.model_log import record
 from app.models import Member, Role
-from app.services import closeness, joys, prefs
+from app.services import closeness, intake, joys, prefs
 from app.services.kids import parent_of
 from app.services.lines import line
+from app.timeutil import IST
 
 REPLY_LIMIT = 300
+MARKUP = re.compile(r"</?\s*\|?[A-Za-z_]*(?:arg|tool|function|param|invoke|call)[A-Za-z_|]*.*", re.S)
+DETAILS = {
+    "song": ("song", "The song's name or singer she asked for, in her words, without words like play or listen. Empty if she named none."),
+    "story": ("story", "The story itself if she has already started telling it in this message. Empty if she only asks to tell one."),
+}
 ACTIVITY_TOOLS = {
     "riddle": "Tell her a riddle to guess (விடுகதை, पहेली, കടങ്കഥ).",
     "memory": "Ask her to share an old memory (நினைவு, याद, ഓർമ്മ).",
+    "story": "She wants to tell, share or record a story of her own for the family or the grandchildren (கதை சொல்லணும், கதை பதிவு செய்யணும், कहानी सुनानी है, കഥ പറയാം).",
     "recipe": "Record a recipe she says she wants to teach or save (சமையல் குறிப்பு சொல்றேன், रेसिपी बताती हूँ, പാചകക്കുറിപ്പ് പറയാം). Not for questions about what to eat.",
     "news": "Read her today's news (செய்தி, खबर, വാർത്ത).",
     "song": "Play her a song or music (பாட்டு, गाना, പാട്ട്).",
@@ -100,6 +108,10 @@ def set_planner(planner: Planner) -> None:
     _planner = planner
 
 
+def _unmarked(value):
+    return MARKUP.sub("", value).strip() if isinstance(value, str) else value
+
+
 def parse_call(name: str | None, arguments: str | None) -> ToolCall | None:
     if not name:
         return None
@@ -109,8 +121,12 @@ def parse_call(name: str | None, arguments: str | None) -> ToolCall | None:
         return None
     if not isinstance(args, dict):
         return None
+    args = {key: _unmarked(value) for key, value in args.items()}
     kind = name.removeprefix("start_")
-    return ToolCall("start_activity", {"kind": kind}) if kind in ACTIVITY_TOOLS else ToolCall(name, args)
+    if kind not in ACTIVITY_TOOLS:
+        return ToolCall(name, args)
+    detail = str(args.get(DETAILS[kind][0], "")).strip() if kind in DETAILS else ""
+    return ToolCall("start_activity", {"kind": kind, "detail": detail} if detail else {"kind": kind})
 
 
 def _tool(name: str, description: str, properties: dict) -> dict:
@@ -124,20 +140,30 @@ def _tool(name: str, description: str, properties: dict) -> dict:
     }
 
 
+def _detail(kind: str) -> dict:
+    if kind not in DETAILS:
+        return {}
+    key, description = DETAILS[kind]
+    return {key: {"type": "string", "description": description}}
+
+
+QUOTE = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
+
+
 def tools_for(contacts: list[Member], open_activity: dict | None = None) -> list[dict]:
     tools = [
         _tool("reply", "The usual choice. Talk with her like a caring companion: answer what she actually said (greetings, questions, feelings, worries, small talk) in one to three short, warm sentences in her language. If she is lonely or sad, comfort her and offer to call someone in her family.", {"text": {"type": "string"}}),
-    ] + [_tool(f"start_{kind}", f"Only when she asks for this herself: {description}", {}) for kind, description in ACTIVITY_TOOLS.items() if kind in joys.FLOWS]
+        _tool("emergency", "Only when she is hurt or in danger right now: she has fallen, has chest pain, cannot breathe, is bleeding, feels faint, or begs to be saved. Never for help with a task, a story, a call or a question.", {"her_words": QUOTE}),
+    ] + [_tool(f"start_{kind}", f"Only when she asks for this herself: {description}", _detail(kind)) for kind, description in ACTIVITY_TOOLS.items() if kind in joys.FLOWS]
     if contacts:
         people = {"type": "integer", "enum": [m.id for m in contacts]}
-        quote = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
         tools += [
             _tool(
                 "tell_family",
                 "Pass a message or request from her to one family member, for example asking them to order food, bring something or visit.",
-                {"member_id": people, "message": {"type": "string", "description": "What to tell them, written for them in her language."}, "reply": {"type": "string", "description": "A short, warm confirmation to say back to her."}, "her_words": quote},
+                {"member_id": people, "message": {"type": "string", "description": "What to tell them, written for them in her language."}, "reply": {"type": "string", "description": "A short, warm confirmation to say back to her."}, "her_words": QUOTE},
             ),
-            _tool("call_family", "Phone one family member, only when she asks to call, phone or talk to them now.", {"member_id": people, "her_words": quote}),
+            _tool("call_family", "Phone one family member, only when she asks to call, phone or talk to them now.", {"member_id": people, "her_words": QUOTE}),
         ]
     if open_activity:
         tools.append(_tool("continue_activity", f"Her words are her answer to your last question in the {open_activity['activity']}: \"{open_activity['asked']}\". Not for greetings, questions to you, or requests.", {}))
@@ -160,7 +186,14 @@ def kids_text(kids: list[tuple[Member, Member | None]]) -> str:
     )
 
 
-def system_prompt(elder: Member, contacts: list[Member], language: str, open_activity: dict | None = None, turns=(), kids=(), assistant: str = "Sneham") -> str:
+def _clock(now: datetime | None) -> str:
+    if now is None:
+        return ""
+    at = now.astimezone(IST)
+    return f"It is now {at.strftime('%I:%M %p').lstrip('0')} on {at.strftime('%A, %d %B %Y')} in India; tell her the time or date if she asks. "
+
+
+def system_prompt(elder: Member, contacts: list[Member], language: str, open_activity: dict | None = None, turns=(), kids=(), assistant: str = "Sneham", now: datetime | None = None) -> str:
     people = "; ".join(f"{m.id} = {m.name} ({m.relation or m.form_of_address or 'family'})" for m in contacts) or "none"
     name = elder.form_of_address or elder.name
     tongue = LANGUAGE_NAMES.get(language, "English")
@@ -177,6 +210,7 @@ def system_prompt(elder: Member, contacts: list[Member], language: str, open_act
             else ""
         )
         + history_text(turns, name)
+        + _clock(now)
         + "Understand what she means, then use exactly one tool. "
         "Most of what she says is conversation: answer it with reply, in your own words, never by repeating hers. "
         "Use family names exactly as listed and never invent a name. Do not restate what she said; respond to it. "
@@ -185,7 +219,7 @@ def system_prompt(elder: Member, contacts: list[Member], language: str, open_act
         "Use call_family only when she asks to call or talk to someone. "
         f"Always write to her in {tongue}, in simple words. "
         "For everyday questions, such as what to cook or eat, how to pass the time or a simple home tip, give a short, practical suggestion yourself, like a granddaughter would. "
-        "You cannot see the weather, the news, the time of her medicines or anything outside this chat: never guess them; say kindly that you don't know, and offer to ask family. "
+        "You cannot see the weather, the news, the time of her medicines or anything else outside this chat: never guess them; say kindly that you don't know, and offer to ask family. "
         "Never promise to pay, buy, book or send money yourself, never ask for money, OTPs or passwords, and never give medical advice beyond asking her to call family."
     )
 
@@ -226,7 +260,7 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
     quick = None if open_ else quick_call(elder, contacts, text, language)
     if quick is not None and (fast := act(session, elder, quick, contacts, text, now, language, family)) is not None:
         return fast
-    system = system_prompt(elder, contacts, language, open_, closeness.recent_turns(session, elder, now), kids, prefs.assistant_name(session, elder.family_id))
+    system = system_prompt(elder, contacts, language, open_, closeness.recent_turns(session, elder, now), kids, prefs.assistant_name(session, elder.family_id), now)
     try:
         call = get_planner().plan(system, text, tools_for(contacts, open_))
         if call is not None and call.name == "continue_activity" and open_:
@@ -260,9 +294,14 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         card = closeness.send_postcard(session, elder, member, message[:REPLY_LIMIT], now)
         reply = str(call.args.get("reply", "")).strip() or message
         return {"reply": reply[:REPLY_LIMIT], "told": {"member_id": member.id, "postcard_id": card.id}}
+    if call.name == "emergency":
+        if not closeness.said_in(call.args.get("her_words"), text):
+            return None
+        intake.escalate(session, elder, "emergency", text, now)
+        return {"reply": line("emergency", language)}
     if call.name == "start_activity":
         kind = call.args.get("kind")
-        return joys.FLOWS[kind][0](session, elder, text, language, now) if kind in joys.FLOWS else None
+        return joys.FLOWS[kind][0](session, elder, text, language, now, str(call.args.get("detail", ""))) if kind in joys.FLOWS else None
     if call.name == "reply":
         reply = str(call.args.get("text", "")).strip()
         return {"reply": reply[:REPLY_LIMIT]} if reply else None

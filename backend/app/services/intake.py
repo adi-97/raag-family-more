@@ -19,6 +19,7 @@ from app.models import (
     CaptureVerdict,
     EventStatus,
     Expense,
+    JoySession,
     Medicine,
     Member,
     MemberStatus,
@@ -467,33 +468,36 @@ def _record_decision(
 
 
 def _apply_safety(session: Session, elder: Member, raw_text: str, source: str, trace_id: str, utterance: str, now: datetime) -> list[CaptureDecision]:
-    decisions: list[CaptureDecision] = []
-    for signal in safety.detect([raw_text]):
-        level = AlertLevel.URGENT if signal in ("emergency", "scam") else (AlertLevel.ACTION if signal == "stop" else AlertLevel.INFO)
-        info = safety.emergency_info(session, elder) if signal == "emergency" else ""
-        alert_text = safety.TEXT["alerts"][signal].format(address=address_of(elder), info=info)
-        alert = create_alert(session, elder.family_id, elder.id, level, signal, alert_text, f"intake:{signal}:{elder.id}:{trace_id}")
-        if signal == "stop":
-            elder.status = MemberStatus.OPTED_OUT
-        elif signal == "emergency":
-            new_call(session, elder, safety.EMERGENCY_CALLBACK, now + safety.CALLBACK_DELAY, context={"alert_key": alert.dedupe_key}, trace_id=trace_id)
-        decisions.append(
-            _record_decision(
-                session,
-                elder,
-                source,
-                trace_id,
-                utterance,
-                "safety",
-                CaptureVerdict.ESCALATED,
-                signal,
-                now,
-                target_table="alerts",
-                target_id=alert.id,
-                summary=alert_text,
-            )
-        )
-    return decisions
+    return [_escalate(session, elder, signal, source, trace_id, utterance, now) for signal in safety.detect([raw_text])]
+
+
+def escalate(session: Session, elder: Member, signal: str, text: str, now: datetime) -> CaptureDecision:
+    return _escalate(session, elder, signal, "elder_voice", new_trace_id(), safety.mask_secrets(text)[:500], now)
+
+
+def _escalate(session: Session, elder: Member, signal: str, source: str, trace_id: str, utterance: str, now: datetime) -> CaptureDecision:
+    level = AlertLevel.URGENT if signal in ("emergency", "scam") else (AlertLevel.ACTION if signal == "stop" else AlertLevel.INFO)
+    info = safety.emergency_info(session, elder) if signal == "emergency" else ""
+    alert_text = safety.TEXT["alerts"][signal].format(address=address_of(elder), info=info)
+    alert = create_alert(session, elder.family_id, elder.id, level, signal, alert_text, f"intake:{signal}:{elder.id}:{trace_id}")
+    if signal == "stop":
+        elder.status = MemberStatus.OPTED_OUT
+    elif signal == "emergency":
+        new_call(session, elder, safety.EMERGENCY_CALLBACK, now + safety.CALLBACK_DELAY, context={"alert_key": alert.dedupe_key}, trace_id=trace_id)
+    return _record_decision(
+        session,
+        elder,
+        source,
+        trace_id,
+        utterance,
+        "safety",
+        CaptureVerdict.ESCALATED,
+        signal,
+        now,
+        target_table="alerts",
+        target_id=alert.id,
+        summary=alert_text,
+    )
 
 
 def _is_duplicate_reading(session: Session, elder_id: int, kind: str, fields: dict, now: datetime) -> bool:
@@ -862,6 +866,14 @@ def _grounded(proposal: Proposal, said: set[str], text: str, from_rules: bool) -
     return len(plausible) < len(values) or all(_spoken_forms(v) & said for v in plausible)
 
 
+STORY_ACTIVITIES = ("memory", "recipe", "story")
+
+
+def _collecting_story(session: Session, elder: Member) -> bool:
+    row = session.get(JoySession, elder.id)
+    return row is not None and row.activity in STORY_ACTIVITIES
+
+
 def orchestrate(
     session: Session,
     elder: Member,
@@ -898,9 +910,13 @@ def orchestrate(
 
     decisions = [] if by else _apply_safety(session, elder, text, source, trace, ledger_utterance, now)
     said = set(NUMBER_RE.findall(masked))
+    collecting = _collecting_story(session, elder)
     for proposal in extraction.proposals:
         if proposal.kind == "story" and masked.rstrip().endswith("?"):
             decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "a_question", now))
+            continue
+        if proposal.kind == "story" and collecting:
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "activity_saves_it", now))
             continue
         if by is not None and proposal.kind in ONLY_SHE_CONFIRMS:
             decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "only_she_confirms", now))

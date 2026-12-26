@@ -28,57 +28,57 @@ KEYWORDS: dict[str, dict[str, list[str]]] = {
         EN: [
             "fell down", "i fell", "i have fallen", "fallen down", "chest pain", "pain in my chest", "pain in chest",
             "can't breathe", "cannot breathe", "cant breathe", "can t breathe", "breathless", "breath less",
-            "short of breath", "help", "help me", "ambulance", "ambulence", "bleeding", "unconscious", "unconcious",
+            "short of breath", "ambulance", "ambulence", "bleeding", "unconscious", "unconcious",
             "fainted", "heart attack", "emergency",
         ],
         HI: [
             "गिर गई", "गिर गया", "गिर पड़ी", "गिर पड़ा", "सीने में दर्द", "छाती में दर्द", "सांस नहीं", "साँस नहीं",
-            "सांस लेने में तकलीफ", "बचाओ", "मदद", "एम्बुलेंस", "खून बह", "बेहोश", "दिल का दौरा",
+            "सांस लेने में तकलीफ", "बचाओ", "एम्बुलेंस", "खून बह", "बेहोश", "दिल का दौरा",
             "gir gayi", "gir gai", "gir gaya", "gir padi", "seene mein dard", "seene me dard", "chhati mein dard",
-            "saans nahi", "saans nahin", "sans nahi", "saans lene mein takleef", "madad", "bachao", "bachaao",
+            "saans nahi", "saans nahin", "sans nahi", "saans lene mein takleef", "bachao", "bachaao",
             "khoon beh", "khoon nikal", "behosh", "dil ka daura",
         ],
         TA: [
             "கீழே விழுந்த", "விழுந்துட்டேன்", "நெஞ்சு வலி", "நெஞ்சில் வலி", "மூச்சு விட முடியல", "மூச்சுத் திணறல்",
-            "உதவி", "காப்பாத்து", "ஆம்புலன்ஸ்", "ரத்தம் வருது", "மயக்கம்",
+            "காப்பாத்து", "ஆம்புலன்ஸ்", "ரத்தம் வருது", "மயக்கம்",
             "keezhe vizhundhen", "kelae vizhundhen", "vizhundhuttaen", "vizhundhutten", "nenju vali", "nenju valikkudhu",
-            "moochu vida mudiyala", "moochu vida mudiyalai", "moochu thinaral", "udhavi", "kaapathunga",
+            "moochu vida mudiyala", "moochu vida mudiyalai", "moochu thinaral", "kaapathunga",
             "rattham varudhu", "mayakkam",
         ],
         ML: [
-            "വീണു", "നെഞ്ചു വേദന", "നെഞ്ച് വേദന", "ശ്വാസം കിട്ടുന്നില്ല", "ശ്വാസം മുട്ട്", "സഹായിക്കണേ", "രക്ഷിക്കണേ",
+            "വീണു", "നെഞ്ചു വേദന", "നെഞ്ച് വേദന", "ശ്വാസം കിട്ടുന്നില്ല", "ശ്വാസം മുട്ട്", "രക്ഷിക്കണേ",
             "ആംബുലൻസ്", "രക്തം വരുന്നു", "ബോധം പോയി", "ബോധക്ഷയം",
             "veenu", "veenupoyi", "veenu poyi", "nenju vedana", "nenchu vedana", "shwasam kittunnilla",
-            "swasam kittunnilla", "swasam muttu", "sahayikkane", "rakshikkane", "raktham varunnu", "bodham poyi",
+            "swasam kittunnilla", "swasam muttu", "rakshikkane", "raktham varunnu", "bodham poyi",
             "bodham poi",
         ],
         BN: [
-            "পড়ে গেছি", "বুকে ব্যথা", "শ্বাস নিতে পারছি না", "বাঁচাও", "সাহায্য করো", "অ্যাম্বুলেন্স", "অজ্ঞান",
-            "pore gechi", "buke byatha", "shash nite parchi na", "bachao", "shahajjo koro", "ogyan",
+            "পড়ে গেছি", "বুকে ব্যথা", "শ্বাস নিতে পারছি না", "বাঁচাও", "অ্যাম্বুলেন্স", "অজ্ঞান",
+            "pore gechi", "buke byatha", "shash nite parchi na", "bachao", "ogyan",
         ],
         GU: [
-            "પડી ગઈ", "પડી ગયો", "છાતીમાં દુખાવો", "શ્વાસ નથી", "બચાવો", "મદદ કરો", "એમ્બ્યુલન્સ", "બેભાન",
-            "padi gayi", "padi gayo", "chhati ma dukhavo", "shwas nathi", "bachavo", "madad karo", "bebhan",
+            "પડી ગઈ", "પડી ગયો", "છાતીમાં દુખાવો", "શ્વાસ નથી", "બચાવો", "એમ્બ્યુલન્સ", "બેભાન",
+            "padi gayi", "padi gayo", "chhati ma dukhavo", "shwas nathi", "bachavo", "bebhan",
         ],
         KN: [
-            "ಬಿದ್ದೆ", "ಬಿದ್ದುಬಿಟ್ಟೆ", "ಎದೆ ನೋವು", "ಉಸಿರು ಕಟ್ಟ", "ಸಹಾಯ ಮಾಡಿ", "ಕಾಪಾಡಿ", "ಆಂಬ್ಯುಲೆನ್ಸ್", "ಪ್ರಜ್ಞೆ ತಪ್ಪಿ",
-            "bidde", "biddubitte", "ede novu", "usiru katti", "sahaya madi", "kapadi", "prajne tappi",
+            "ಬಿದ್ದೆ", "ಬಿದ್ದುಬಿಟ್ಟೆ", "ಎದೆ ನೋವು", "ಉಸಿರು ಕಟ್ಟ", "ಕಾಪಾಡಿ", "ಆಂಬ್ಯುಲೆನ್ಸ್", "ಪ್ರಜ್ಞೆ ತಪ್ಪಿ",
+            "bidde", "biddubitte", "ede novu", "usiru katti", "kapadi", "prajne tappi",
         ],
         MR: [
-            "पडले", "पडली", "छातीत दुखत", "श्वास घेता येत नाही", "वाचवा", "मदत करा", "रुग्णवाहिका", "बेशुद्ध",
-            "padle", "padli", "chhatit dukhat", "shwas gheta yet nahi", "vachva", "madat kara", "beshuddh",
+            "पडले", "पडली", "छातीत दुखत", "श्वास घेता येत नाही", "वाचवा", "रुग्णवाहिका", "बेशुद्ध",
+            "padle", "padli", "chhatit dukhat", "shwas gheta yet nahi", "vachva", "beshuddh",
         ],
         OD: [
-            "ପଡିଗଲି", "ଛାତି ବିନ୍ଧା", "ନିଶ୍ୱାସ ନେଇ ପାରୁନି", "ବଞ୍ଚାଅ", "ସାହାଯ୍ୟ କର", "ଆମ୍ବୁଲାନ୍ସ", "ଚେତା ହରାଇ",
-            "padigali", "chhati bindha", "nishwas nei paruni", "banchao", "sahajya kara", "cheta harai",
+            "ପଡିଗଲି", "ଛାତି ବିନ୍ଧା", "ନିଶ୍ୱାସ ନେଇ ପାରୁନି", "ବଞ୍ଚାଅ", "ଆମ୍ବୁଲାନ୍ସ", "ଚେତା ହରାଇ",
+            "padigali", "chhati bindha", "nishwas nei paruni", "banchao", "cheta harai",
         ],
         PA: [
-            "ਡਿੱਗ ਗਈ", "ਡਿੱਗ ਗਿਆ", "ਛਾਤੀ ਵਿੱਚ ਦਰਦ", "ਸਾਹ ਨਹੀਂ", "ਬਚਾਓ", "ਮਦਦ ਕਰੋ", "ਐਂਬੂਲੈਂਸ", "ਬੇਹੋਸ਼",
-            "dig gayi", "dig gaya", "chhati vich dard", "saah nahi", "madad karo",
+            "ਡਿੱਗ ਗਈ", "ਡਿੱਗ ਗਿਆ", "ਛਾਤੀ ਵਿੱਚ ਦਰਦ", "ਸਾਹ ਨਹੀਂ", "ਬਚਾਓ", "ਐਂਬੂਲੈਂਸ", "ਬੇਹੋਸ਼",
+            "dig gayi", "dig gaya", "chhati vich dard", "saah nahi",
         ],
         TE: [
-            "పడిపోయా", "ఛాతీ నొప్పి", "గుండె నొప్పి", "ఊపిరి ఆడటం లేదు", "కాపాడండి", "సహాయం చేయండి", "అంబులెన్స్", "స్పృహ తప్పి",
-            "padipoya", "chathi noppi", "gunde noppi", "oopiri adatam ledu", "kapadandi", "sahayam cheyandi", "spruha tappi",
+            "పడిపోయా", "ఛాతీ నొప్పి", "గుండె నొప్పి", "ఊపిరి ఆడటం లేదు", "కాపాడండి", "అంబులెన్స్", "స్పృహ తప్పి",
+            "padipoya", "chathi noppi", "gunde noppi", "oopiri adatam ledu", "kapadandi", "spruha tappi",
         ],
     },
     "scam": {
@@ -197,6 +197,12 @@ TEXT = {
     },
 }
 
+CRY_WORDS = [
+    "help", "help me", "please help", "मदद", "madad", "मदद करो", "madad karo", "உதவி", "udhavi", "உதவுங்க", "udhavunga",
+    "സഹായിക്കണേ", "sahayikkane", "সাহায্য করো", "shahajjo koro", "મદદ કરો", "ಸಹಾಯ ಮಾಡಿ", "sahaya madi", "मदत करा", "madat kara",
+    "ସାହାଯ୍ୟ କର", "sahajya kara", "ਮਦਦ ਕਰੋ", "సహాయం చేయండి", "sahayam cheyandi",
+]
+CRY_WORDS_MAX = 4
 SECRET_WORDS = [
     "otp", "pin", "code", "card", "account", "cvv", "password", "passcode",
     "ओटीपी", "पिन", "कार्ड", "अकाउंट", "ஓடிபி", "ഒടിപി", "കാർഡ്",
@@ -216,9 +222,20 @@ PHRASES = {
 }
 
 
+CRIES = [_norm(w) for w in CRY_WORDS]
+
+
+def _cries(text: str) -> bool:
+    said = _norm(text)
+    return len(said.split()) <= CRY_WORDS_MAX and any(w in said for w in CRIES)
+
+
 def detect(texts: list[str]) -> list[str]:
     haystack = " ".join(_norm(t) for t in texts)
-    return [signal for signal, phrases in PHRASES.items() if any(p in haystack for p in phrases)]
+    found = [signal for signal, phrases in PHRASES.items() if any(p in haystack for p in phrases)]
+    if "emergency" not in found and any(_cries(t) for t in texts):
+        found.insert(0, "emergency")
+    return found
 
 
 def mask_secrets(text: str) -> str:
