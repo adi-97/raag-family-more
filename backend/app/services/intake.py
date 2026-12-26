@@ -46,6 +46,7 @@ MEMBER_SOURCE = "member:{}"
 NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 ONLY_SHE_CONFIRMS = frozenset({"medicine_taken", "mood"})
 PROPOSAL_KINDS = ("reading", "mood", "expense", "need", "medicine_taken", "concern", "story")
+EARLY_DOSE = timedelta(hours=2)
 OPEN_EVENT_STATES = (EventStatus.PENDING, EventStatus.PLANNED, EventStatus.LATER, EventStatus.DELIVERED)
 STORY_ALLOWED = ("story", "memory", "recipe")
 
@@ -100,7 +101,7 @@ SUGAR_RE = re.compile(r"(?i)\b(?:sugar|glucose|fasting\s*sugar|pp\s*sugar)\b[^0-
 TEMP_RE = re.compile(r"(?i)\b(?:temp|temperature|fever)\b[^0-9]{0,20}(\d{2,3}(?:\.\d+)?)\s*(°?\s*[cf])?")
 WEIGHT_RE = re.compile(r"(?i)\bweight\b[^0-9]{0,20}(\d{2,3}(?:\.\d+)?)\s*(?:kg|kilos?)?")
 EXPENSE_RE = re.compile(
-    r"(?i)(?:\b(?:spent|paid|cost|kharch|selavu|chelavu)\b[^0-9₹]{0,16}(?:₹|rs\.?|rupees?)?\s*|(?:\b(?:rs\.?|rupees?)\s*|₹\s*))(\d+(?:\.\d{1,2})?)"
+    r"(?i)(?:\b(?:spent|paid|cost|kharch|selavu|chelavu)\b[^0-9₹]{0,16}(?:₹|rs\.?|rupees?)?\s*|(?:\b(?:rs\.?|rupees?)\s*|₹\s*))((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?)(?!\d|,\d)"
 )
 NEED_RE = re.compile(
     r"(?i)\b(?:i\s+need|we\s+need|need\s+some|need|ran\s+out\s+of|out\s+of|get\s+me|bring\s+some|buy\s+some|venum|chahiye)\s+([a-zA-Z0-9\u0900-\u0D7F][a-zA-Z0-9\u0900-\u0D7F '\-]{1,60})"
@@ -362,6 +363,10 @@ def _medicine_named(text: str, medicines: list[Medicine]) -> Medicine | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def _paise(amount: str) -> int:
+    return round(float(amount.replace(",", "")) * 100)
+
+
 def purchase_proposals(text: str, medicines: list[Medicine]) -> list[Proposal]:
     if not PURCHASE_RE.search(text):
         return []
@@ -372,7 +377,7 @@ def purchase_proposals(text: str, medicines: list[Medicine]) -> list[Proposal]:
     out = [Proposal("refill", {"medicine_id": medicine.id, "tablets": int(count.group(1)), "from_code": True})]
     paid = EXPENSE_RE.search(text)
     if paid:
-        out.append(Proposal("expense", {"amount_paise": round(float(paid.group(1)) * 100), "category": "medicines", "note": text[:160], "from_code": True}))
+        out.append(Proposal("expense", {"amount_paise": _paise(paid.group(1)), "category": "medicines", "note": text[:160], "from_code": True}))
     return out
 
 
@@ -397,7 +402,7 @@ def rule_extract(text: str, medicines: list[Medicine]) -> ExtractionResult:
         proposals.append(Proposal("reading", {"kind": "weight", "value": float(match.group(1)), "unit": "kg"}))
 
     for match in EXPENSE_RE.finditer(text):
-        amount_paise = round(float(match.group(1)) * 100)
+        amount_paise = _paise(match.group(1))
         proposals.append(
             Proposal(
                 "expense",
@@ -574,7 +579,7 @@ def _resolve_medicine_taken(
         select(ReminderEvent).where(
             ReminderEvent.reminder_id.in_(reminder_ids),
             ReminderEvent.scheduled_for >= day_start,
-            ReminderEvent.scheduled_for < day_end,
+            ReminderEvent.scheduled_for < min(day_end, now + EARLY_DOSE),
             ReminderEvent.status.in_(OPEN_EVENT_STATES),
         )
     ).all()
@@ -587,6 +592,9 @@ def _resolve_medicine_taken(
                 candidates.append((at, reminder))
         if not candidates:
             return None, "no_dose_scheduled_today"
+        candidates = [pair for pair in candidates if pair[0] < now + EARLY_DOSE]
+        if not candidates:
+            return None, "no_dose_due_yet"
         at, reminder = min(candidates, key=lambda pair: abs((pair[0] - now).total_seconds()))
         existing = session.scalar(
             select(ReminderEvent).where(ReminderEvent.reminder_id == reminder.id, ReminderEvent.scheduled_for == at)

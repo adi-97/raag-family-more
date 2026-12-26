@@ -45,3 +45,41 @@ def test_paused_reminder_is_not_projected(client):
     client.patch(f"/v1/families/{fam}/reminders/{rem['id']}", json={"active": False})
     days = client.get(f"/v1/families/{fam}/calendar?month=2027-01").json()["days"]
     assert not any(e["reminder_id"] == rem["id"] for d in days.values() for e in d)
+
+
+def _all(view):
+    return [e for d in view["days"].values() for e in d]
+
+
+def test_festivals_and_birthdays_are_all_day_occasions(client):
+    fam = seeded(client)
+    jan = _all(client.get(f"/v1/families/{fam}/calendar?month=2027-01").json())
+    pongal = [e for e in jan if e["kind"] == "festival" and e["title"] == "Pongal"]
+    assert pongal and pongal[0]["at_ist"].startswith("2027-01-14") and pongal[0]["all_day"] and pongal[0]["category"] == "occasions"
+    march = _all(client.get(f"/v1/families/{fam}/calendar?month=2027-03").json())
+    arjun = [e for e in march if e["kind"] == "birthday" and e.get("name") == "Arjun"]
+    assert arjun and arjun[0]["age"] == 10 and arjun[0]["at_ist"].startswith("2027-03-14")
+    days = client.get(f"/v1/families/{fam}/calendar?month=2027-03").json()["days"]["2027-03-14"]
+    assert days[0]["all_day"]
+
+
+def test_pet_and_plant_chores_are_routine(client):
+    fam = seeded(client)
+    care = [e for e in _all(client.get(f"/v1/families/{fam}/calendar?month=2026-12").json()) if e["kind"] in ("pet", "plant")]
+    daily = [e for e in care if "fed" in e["title"] or "watered" in e["title"]]
+    assert daily and all(e["routine"] and e["category"] == "pets" for e in daily)
+    vaccine = [e for e in _all(client.get(f"/v1/families/{fam}/calendar?month=2027-01").json()) if "vaccination" in e["title"]]
+    assert vaccine and not vaccine[0]["routine"]
+
+
+def test_coming_up_uses_due_dates_and_lists_each_reminder_once(client):
+    fam = seeded(client)
+    rows = client.get(f"/v1/families/{fam}/calendar/upcoming").json()
+    assert rows and rows == sorted(rows, key=lambda e: e["at_ist"][:10])
+    assert all(not e["routine"] for e in rows)
+    ids = [e["reminder_id"] for e in rows if e["reminder_id"]]
+    assert len(ids) == len(set(ids))
+    vaccine = next(e for e in rows if "vaccination" in e["title"])
+    assert vaccine["at_ist"].startswith("2027-01-04") and vaccine["days_left"] == 10
+    assert any(e["kind"] == "festival" and e["title"] == "New Year" and e["days_left"] == 7 for e in rows)
+    assert client.get(f"/v1/families/{fam}/calendar/upcoming?days=0").status_code == 422

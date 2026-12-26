@@ -42,6 +42,7 @@ const WORDS = {
   completed: "answered",
   no_answer: "no answer",
   failed: "failed",
+  unknown: "status unknown",
 };
 
 const TONE = { done: "ok", completed: "ok", delivered: "warn", planned: "warn", later: "warn", missed: "bad", declined: "bad", failed: "bad", no_answer: "bad", skipped: "mute", cancelled: "mute" };

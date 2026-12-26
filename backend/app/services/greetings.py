@@ -34,17 +34,29 @@ CALL_TIME = "10:00"
 MAX_TEXT = 500
 PROMPT = "Record a greeting for {who} for {occasion} tomorrow"
 FESTIVALS_2027 = [
+    {"name": "New Year", "date": "2027-01-01"},
     {"name": "Pongal", "date": "2027-01-14"},
     {"name": "Sankranti", "date": "2027-01-15"},
+    {"name": "Republic Day", "date": "2027-01-26"},
     {"name": "Eid", "date": "2027-03-10"},
+    {"name": "Holi", "date": "2027-03-22"},
     {"name": "Ugadi", "date": "2027-04-07"},
     {"name": "Baisakhi", "date": "2027-04-14"},
     {"name": "Bihu", "date": "2027-04-14"},
+    {"name": "Tamil New Year", "date": "2027-04-14"},
+    {"name": "Independence Day", "date": "2027-08-15"},
+    {"name": "Raksha Bandhan", "date": "2027-08-17"},
+    {"name": "Janmashtami", "date": "2027-08-25"},
+    {"name": "Ganesh Chaturthi", "date": "2027-09-04"},
     {"name": "Onam", "date": "2027-09-12"},
+    {"name": "Navratri begins", "date": "2027-09-30"},
+    {"name": "Gandhi Jayanti", "date": "2027-10-02"},
     {"name": "Durga Puja", "date": "2027-10-06"},
+    {"name": "Dussehra", "date": "2027-10-09"},
     {"name": "Diwali", "date": "2027-10-29"},
     {"name": "Christmas", "date": "2027-12-25"},
 ]
+FESTIVALS = [{"name": "Christmas", "date": "2026-12-25"}, *FESTIVALS_2027]
 
 
 class GreetingError(ValueError):

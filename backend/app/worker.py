@@ -44,6 +44,8 @@ def place_call(session: Session, job: Job, now: datetime, provider: CallProvider
     member = session.get(Member, call.member_id)
     chosen = provider.pick(session, call, member) if hasattr(provider, "pick") else provider
     call.provider = chosen.name
+    call.status = CallStatus.UNKNOWN
+    session.commit()
     call.provider_attempt_id = chosen.start_call(call, member)
     call.status = CallStatus.IN_PROGRESS
     session.flush()

@@ -22,6 +22,8 @@ CATEGORY_BY_KIND = {
     "video_call": "family",
     "brief": "family",
     "habit": "other",
+    "pet": "pets",
+    "plant": "pets",
     "other": "other",
 }
 HORIZON = timedelta(days=400)

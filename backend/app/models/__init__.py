@@ -11,6 +11,7 @@ from app.models.questions import KidQuestion, StoryClip
 from app.models.rota import RotaEntry
 from app.models.greetings import Greeting, Occasion
 from app.models.todos import Todo
+from app.models.pets import Pet, Plant, Species
 from app.models.voice import VoiceClip
 from app.models.closeness import ChatTurn, Conversation, Postcard, Story, TranslationStatus
 from app.models.core import (
@@ -47,6 +48,7 @@ from app.models.orders import Approval, ApprovalStatus, Order, OrderState, Shop
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
 
 __all__ = [
+    "Pet", "Plant", "Species",
     "ADULT_ROLES", "ChatTurn",
     "Favourite",
     "AccountRole", "FamilyInvite", "FamilyMembership", "UserAccount", "UserSession",

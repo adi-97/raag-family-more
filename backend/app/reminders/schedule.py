@@ -24,6 +24,9 @@ def validate(rule: dict) -> dict:
             raise ScheduleError("schedule needs at least one time")
         for t in times:
             parse_hhmm(t)
+        if kind == "daily" and "every_days" in rule:
+            if not 1 <= int(rule["every_days"]) <= 60 or not rule.get("starts_on"):
+                raise ScheduleError("every_days must be 1..60 and needs starts_on")
         if kind == "weekly":
             if not rule["days"] or any(d not in WEEKDAYS for d in rule["days"]):
                 raise ScheduleError("weekly days must be mon..sun")
@@ -63,7 +66,7 @@ def _in_bounds(rule: dict, day: date) -> bool:
 def _day_matches(rule: dict, day: date) -> bool:
     kind = rule["type"]
     if kind == "daily":
-        return True
+        return (day - date.fromisoformat(rule["starts_on"])).days % int(rule["every_days"]) == 0 if "every_days" in rule else True
     if kind == "weekly":
         return WEEKDAYS[day.weekday()] in rule["days"]
     if kind == "monthly":

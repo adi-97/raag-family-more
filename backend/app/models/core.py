@@ -63,6 +63,8 @@ class ReminderKind(StrEnum):
     RENEWAL = "renewal"
     HOUSEHOLD = "household"
     HABIT = "habit"
+    PET = "pet"
+    PLANT = "plant"
     BRIEF = "brief"
     OTHER = "other"
 
@@ -93,6 +95,7 @@ class CallStatus(StrEnum):
     NO_ANSWER = "no_answer"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    UNKNOWN = "unknown"
 
 
 class AlertLevel(StrEnum):

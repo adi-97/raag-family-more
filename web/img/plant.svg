@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <style>
+    .sway { transform-origin: 400px 520px; animation: sway 2.4s ease-in-out infinite alternate; }
+    .drop { animation: drip 2.4s ease-in infinite; }
+    @keyframes sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+    @keyframes drip { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(70px); opacity: 1; } 100% { transform: translateY(80px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .sway, .drop { animation: none; } }
+  </style>
+  <circle cx="400" cy="420" r="318" fill="#fff6e7"/>
+  <ellipse cx="400" cy="700" rx="165" ry="18" fill="#e9e0d2"/>
+  <g class="sway" stroke="#2b2b3a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 520 C 398 440, 402 360, 400 250" fill="none"/>
+    <path d="M400 430 C 330 420, 260 370, 250 300 C 320 300, 385 345, 400 430 Z" fill="#7cc98f"/>
+    <path d="M400 380 C 470 370, 540 320, 552 250 C 480 250, 415 295, 400 380 Z" fill="#5fb878"/>
+    <path d="M400 300 C 350 285, 320 230, 330 175 C 380 190, 405 240, 400 300 Z" fill="#8fd6a0"/>
+    <path d="M400 270 C 445 255, 475 205, 470 160 C 425 170, 398 215, 400 270 Z" fill="#7cc98f"/>
+    <path d="M300 315 C 320 335, 350 352, 380 365" fill="none" stroke-width="8" opacity=".5"/>
+    <path d="M500 270 C 480 290, 450 305, 420 315" fill="none" stroke-width="8" opacity=".5"/>
+  </g>
+  <g stroke="#2b2b3a" stroke-width="14" stroke-linejoin="round">
+    <path d="M285 520 H 515 L 490 680 H 310 Z" fill="#e8956b"/>
+    <rect x="268" y="500" width="264" height="48" rx="14" fill="#f2b08a"/>
+    <circle cx="360" cy="610" r="9" fill="#2b2b3a" stroke="none"/>
+    <circle cx="440" cy="610" r="9" fill="#2b2b3a" stroke="none"/>
+    <path d="M375 640 Q 400 660 425 640" fill="none" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="335" cy="635" r="14" fill="#f5a3a3" stroke="none" opacity=".7"/>
+    <circle cx="465" cy="635" r="14" fill="#f5a3a3" stroke="none" opacity=".7"/>
+  </g>
+  <g class="drop">
+    <path d="M590 250 C 590 250, 572 278, 572 292 A 18 18 0 0 0 608 292 C 608 278, 590 250, 590 250 Z" fill="#7cc4ef" stroke="#2b2b3a" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+  <path d="M608 330 l 34 -20 M 616 362 l 38 -10" stroke="#8a8a8a" stroke-width="12" stroke-linecap="round" opacity=".7"/>
+</svg>

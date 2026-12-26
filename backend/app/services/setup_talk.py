@@ -111,7 +111,9 @@ NUM = r"(\d{1,2}|" + "|".join(NUMBER_WORDS) + r")"
 CLOCK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", re.I)
 TWENTY_FOUR = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 HINDI_FRACTION = re.compile(r"\b(saade|sava|paune)\s+" + NUM + r"\b", re.I)
-BARE_HOUR = re.compile(r"\b(?:at\s+|baje\s*)?" + NUM + r"\s*(?:o'?clock|baje)\b", re.I)
+HINDI_HALF = re.compile(r"\b(dedh|derh|dhai|dhaai|adhai|adhaai|dhayi)\b", re.I)
+SAME_SENTENCE = re.compile(r"\s*(?:,|;|&|\band\b|\baur\b|\bthen\b|\bphir\b|\bmattrum\b|\bpinne\b)\s*", re.I)
+BARE_HOUR = re.compile(r"\b(?:at\s+|baje\s*)?" + NUM + r"\s*(?:o'?clock|baje|mani(?:kku)?|gante(?:ge)?|vaje|vajta|gantalaku)\b", re.I)
 NIGHT_WORDS = re.compile(r"\b(night|raat|rathri|raathiri|ratri|dinner|iravu)\b", re.I)
 EVENING_WORDS = re.compile(r"\b(evening|shaam|sham|maalai|sanje|pm)\b", re.I)
 AFTERNOON_WORDS = re.compile(r"\b(afternoon|dopahar|dopehar|madhyanam|madhiyam|mathiyam|lunch)\b", re.I)
@@ -137,8 +139,15 @@ def _with_period(hour: int, minute: int, phrase: str) -> str:
 
 
 def times_in(phrase: str) -> list[str]:
+    parts = [part for part in SAME_SENTENCE.split(phrase.lower()) if part]
+    if len(parts) < 2:
+        return _times_in(phrase.lower())
+    found = {at for part in parts for at in _times_in(part)}
+    return sorted(found) if found else _times_in(phrase.lower())
+
+
+def _times_in(text: str) -> list[str]:
     found: list[str] = []
-    text = phrase.lower()
     for m in CLOCK.finditer(text):
         if not 1 <= int(m.group(1)) <= 12:
             continue
@@ -155,6 +164,8 @@ def times_in(phrase: str) -> list[str]:
             continue
         hour, minute = {"saade": (hour, 30), "sava": (hour, 15), "paune": (hour - 1 or 12, 45)}[kind.lower()]
         found.append(_with_period(hour, minute, text))
+    for word in HINDI_HALF.findall(text):
+        found.append(_with_period(1 if word.lower() in ("dedh", "derh") else 2, 30, text))
     if not found:
         for token in BARE_HOUR.findall(text):
             hour = _hour(token)

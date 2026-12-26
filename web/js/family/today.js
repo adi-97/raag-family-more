@@ -54,8 +54,29 @@ function alerts(ctx) {
     </li>`))}</ul>`;
 }
 
-const CATEGORIES = [["health", "🩺", "Health"], ["bills", "🏠", "Bills & home"], ["kids", "🎒", "Kids"], ["family", "💛", "Family"], ["other", "📌", "Other"]];
+const CATEGORIES = [["health", "🩺", "Health"], ["bills", "🏠", "Bills & home"], ["kids", "🎒", "Kids"], ["family", "💛", "Family"], ["pets", "🐾", "Pets & plants"], ["occasions", "🎉", "Birthdays & festivals"], ["other", "📌", "Other"]];
 const MAX_IN_CELL = 3;
+
+function entryTitle(ctx, e) {
+  if (e.kind === "festival") return ctx.tr(e.title);
+  if (e.kind === "birthday" && e.name) return e.age ? ctx.tr("{name}'s birthday (turns {n})", { name: e.name, n: e.age }) : ctx.tr("{name}'s birthday", { name: e.name });
+  return e.title;
+}
+
+function whenWords(ctx, n) {
+  if (n === 0) return ctx.tr("today");
+  if (n === 1) return ctx.tr("tomorrow");
+  return ctx.tr("in {n} days", { n });
+}
+
+function comingUp(ctx) {
+  const rows = ctx.extra.today?.upcoming ?? [];
+  if (!rows.length) return empty("Nothing special in the next two months.");
+  return html`<ul class="rows compact coming-up">${join(rows.map((e) => html`
+    <li class="row"><span class="bill-icon">${KIND[e.kind] ?? "📌"}</span>
+      <div class="main"><strong>${entryTitle(ctx, e)}${e.amount_paise != null ? ` · ${rupees(e.amount_paise)}` : ""}</strong><small>${dayText(e.at_ist.slice(0, 10), ctx.todayIst())}${e.all_day ? "" : ` · ${clock(e.at_ist)}`}</small></div>
+      <div class="side">${e.days_left > 1 ? html`<span class="chip ${e.days_left <= 3 ? "warn" : ""}">${whenWords(ctx, e.days_left)}</span>` : ""}</div></li>`))}</ul>`;
+}
 
 function calState(ctx) {
   ctx.cal ??= { month: ctx.todayIst().slice(0, 7), day: ctx.todayIst(), hidden: new Set(), routine: false };
@@ -92,7 +113,7 @@ function cell(ctx, cal, day, data) {
   const cls = [day === ctx.todayIst() ? "today" : "", day === cal.day ? "selected" : "", day < ctx.todayIst() ? "past" : ""].join(" ");
   return html`<button class="cal-cell ${cls}" data-action="cal-day" data-day="${day}" aria-label="${ctx.tr("{day}: {n} items", { day: dayText(day), n: items.length })}">
     <span class="cal-num">${Number(day.slice(8))}${missed ? html`<i class="cal-flag" title="${ctx.tr("Something was missed")}"></i>` : ""}</span>
-    ${join(items.slice(0, MAX_IN_CELL).map((e) => html`<span class="cal-pill ${e.category}">${KIND[e.kind] ?? "📌"} ${e.title}</span>`))}
+    ${join(items.slice(0, MAX_IN_CELL).map((e) => html`<span class="cal-pill ${e.category}">${KIND[e.kind] ?? "📌"} ${entryTitle(ctx, e)}</span>`))}
     ${items.length > MAX_IN_CELL ? html`<span class="cal-more">${ctx.tr("+{n} more", { n: items.length - MAX_IN_CELL })}</span>` : ""}
     ${!cal.routine && routine ? html`<span class="cal-routine" title="${ctx.tr("Medicines and check-ins")}">💊 ${routine}</span>` : ""}
   </button>`;
@@ -101,8 +122,8 @@ function cell(ctx, cal, day, data) {
 function agenda(ctx, cal, data) {
   const items = visible(cal, data.days?.[cal.day]);
   return html`<div class="cal-agenda"><h3>${dayText(cal.day, ctx.todayIst())} <small>${items.length ? ctx.count(items.length, "{n} item", "{n} items") : ""}</small></h3>
-    ${items.length ? html`<ul class="rows compact">${join(items.map((e) => html`<li class="row"><div class="main"><strong>${KIND[e.kind] ?? "📌"} ${clock(e.at_ist)} · ${e.title}${e.amount_paise != null ? ` · ${rupees(e.amount_paise)}` : ""}</strong>
-      <small>${ctx.tr("For {for} → {to}", { for: ctx.memberName(e.for_member_id), to: ctx.memberName(e.reminded_member_id) })}</small></div>
+    ${items.length ? html`<ul class="rows compact">${join(items.map((e) => html`<li class="row"><div class="main"><strong>${KIND[e.kind] ?? "📌"} ${e.all_day ? "" : `${clock(e.at_ist)} · `}${entryTitle(ctx, e)}${e.amount_paise != null ? ` · ${rupees(e.amount_paise)}` : ""}</strong>
+      ${e.reminded_member_id ? html`<small>${ctx.tr("For {for} → {to}", { for: ctx.memberName(e.for_member_id), to: ctx.memberName(e.reminded_member_id) })}</small>` : ""}</div>
       <div class="side">${e.status === "scheduled" ? "" : chip(e.status)}</div></li>`))}</ul>` : empty(ctx.tr("Nothing planned for this day."))}</div>`;
 }
 
@@ -188,7 +209,13 @@ export const approvalActions = {
 export default {
   id: "today",
   label: "Today",
-  load: (ctx) => ctx.api(`/v1/families/${ctx.familyId}/calendar?month=${calState(ctx).month}`),
+  async load(ctx) {
+    const [month, upcoming] = await Promise.all([
+      ctx.api(`/v1/families/${ctx.familyId}/calendar?month=${calState(ctx).month}`),
+      ctx.api(`/v1/families/${ctx.familyId}/calendar/upcoming`).catch(() => []),
+    ]);
+    return { ...month, upcoming };
+  },
   badge: (ctx) => ctx.data.alerts.filter((a) => !a.handled_by && a.level !== "info").length,
   render(ctx) {
     return html`
@@ -201,6 +228,7 @@ export default {
         </div>
         <div class="grid">
           <div class="card"><h2>${ctx.tr("Alerts")}</h2>${alerts(ctx)}</div>
+          <div class="card"><h2>🎉 ${ctx.tr("Coming up")} <small>${ctx.tr("Birthdays, festivals, bills and visits")}</small></h2>${comingUp(ctx)}</div>
           <div class="card"><h2>${ctx.tr("Latest updates")}</h2>${latestNotes(ctx)}</div>
           ${helpLines(ctx)}
         </div>
