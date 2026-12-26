@@ -1,5 +1,3 @@
-import base64
-import binascii
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -8,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session, member_in_family
 from app.api.link import elder_for_token
+from app.files import from_data_url
 from app.models import ADULT_ROLES, Postcard, VoiceClip
 from app.services import closeness as service
 from app.services.hearing import MAX_SECONDS as MAX_SECONDS_HEARD
@@ -35,8 +34,8 @@ class ElderMessageIn(BaseModel):
 
 def decode_audio(audio: str) -> tuple[bytes, str]:
     try:
-        data = base64.b64decode(audio.partition("base64,")[2] or audio, validate=True)
-    except (binascii.Error, ValueError) as exc:
+        data = from_data_url(audio)
+    except ValueError as exc:
         raise HTTPException(422, "the recording could not be read") from exc
     if len(data) > MAX_BYTES:
         raise HTTPException(422, "the recording is too long")

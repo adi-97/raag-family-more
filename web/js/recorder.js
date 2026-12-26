@@ -10,8 +10,20 @@ const toDataUrl = (blob) => new Promise((resolve, reject) => {
 
 export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
-export async function record(onTick) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+const micBusy = (on) => window.RaagNative?.micBusy?.(on);
+
+async function openMic() {
+  micBusy(true);
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    micBusy(false);
+    throw err;
+  }
+}
+
+export async function record(onTick, limit = MAX_SECONDS) {
+  const stream = await openMic();
   const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
   const recorder = new MediaRecorder(stream, type ? { mimeType: type } : {});
   const chunks = [];
@@ -21,15 +33,16 @@ export async function record(onTick) {
   const tick = setInterval(() => {
     const seconds = Math.round((Date.now() - started) / 1000);
     onTick?.(seconds);
-    if (seconds >= MAX_SECONDS) recorder.stop();
+    if (seconds >= limit) recorder.stop();
   }, 250);
   const done = new Promise((resolve) => {
     recorder.onstop = async () => {
       clearInterval(tick);
       stream.getTracks().forEach((t) => t.stop());
+      micBusy(false);
       if (cancelled) return resolve(null);
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-      const seconds = Math.min(MAX_SECONDS, Math.max(1, Math.round((Date.now() - started) / 1000)));
+      const seconds = Math.min(limit, Math.max(1, Math.round((Date.now() - started) / 1000)));
       resolve({ blob, seconds, audio: await toDataUrl(blob) });
     };
   });

@@ -20,6 +20,7 @@ from app.models import (
     EventStatus,
     Family,
     FamilySettings,
+    MedicalDocument,
     Medicine,
     Member,
     MemberStatus,
@@ -85,6 +86,7 @@ class MedicineIn(BaseModel):
     times: list[str] = Field(min_length=1)
     opening_clip_id: int | None = None
     tablets_left: int | None = Field(default=None, ge=0, le=1000)
+    document_id: int | None = None
 
 
 class ReminderIn(BaseModel):
@@ -298,25 +300,15 @@ def add_medicine(family_id: int, body: MedicineIn, session: Session = Depends(ge
     member = member_in_family(session, family_id, body.member_id)
     if member.role == Role.CHILD:
         raise HTTPException(422, "a child's medicine course is reminded to a parent")
-    medicine = Medicine(member_id=member.id, name=body.name, instructions=body.instructions, tablets_left=body.tablets_left)
+    if body.document_id is not None:
+        doc = session.get(MedicalDocument, body.document_id)
+        if doc is None or doc.family_id != family_id or doc.member_id != member.id:
+            raise HTTPException(422, "that document is not this person's")
+    medicine = Medicine(member_id=member.id, name=body.name, instructions=body.instructions, tablets_left=body.tablets_left, document_id=body.document_id)
     session.add(medicine)
     session.flush()
-    is_elder = member.role == Role.ELDER
-    reminder = _save_reminder(
-        session,
-        Reminder(
-            family_id=family_id,
-            for_member_id=member.id,
-            reminded_member_id=member.id,
-            kind=ReminderKind.MEDICINE,
-            title=body.name,
-            channel=Channel.CALL if is_elder else Channel.NOTIFICATION,
-            schedule={"type": "daily", "times": body.times},
-            done_rule=DoneRule.ACK if is_elder else DoneRule.TAP,
-            medicine_id=medicine.id,
-            opening_clip_id=body.opening_clip_id or (_medicine_clip_id(session, family_id) if is_elder else None),
-        ),
-    )
+    clip_id = body.opening_clip_id or _medicine_clip_id(session, family_id)
+    reminder = _save_reminder(session, reminder_admin.new_medicine_reminder(family_id, member, medicine, body.times, clip_id))
     return {"medicine_id": medicine.id, "reminder_id": reminder.id}
 
 
@@ -389,6 +381,14 @@ def list_medicines(family_id: int, member_id: int | None = None, session: Sessio
     return [reminder_admin.medicine_out(session, m) for m in session.scalars(query)]
 
 
+def _restart_medicine(session: Session, family_id: int, medicine: Medicine, now: datetime) -> Reminder:
+    try:
+        return reminder_admin.restart_medicine(session, family_id, medicine, now, _medicine_clip_id(session, family_id))
+    except (ReminderRuleError, sched.ScheduleError) as exc:
+        session.rollback()
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.patch("/{family_id}/medicines/{medicine_id}")
 def patch_medicine(family_id: int, medicine_id: int, body: MedicinePatch, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     medicine = _live_medicine(session, family_id, medicine_id)
@@ -403,9 +403,11 @@ def patch_medicine(family_id: int, medicine_id: int, body: MedicinePatch, sessio
     if changes.get("name"):
         medicine.name = changes["name"]
         reminder_changes["title"] = changes["name"]
-    if changes.get("active") is not None:
-        medicine.active = changes["active"]
-        reminder_changes["active"] = changes["active"]
+    if changes.get("active") is True:
+        reminder = _restart_medicine(session, family_id, medicine, now)
+    elif changes.get("active") is False:
+        medicine.active = False
+        reminder_changes["active"] = False
     if changes.get("times"):
         reminder_changes["schedule"] = {**(reminder.schedule if reminder else {}), "type": "daily", "times": changes["times"]}
     if reminder and reminder_changes:
@@ -420,6 +422,13 @@ def refill_medicine(family_id: int, medicine_id: int, body: RefillIn, session: S
     refills.refill(medicine, body.tablets)
     session.commit()
     return reminder_admin.medicine_out(session, medicine)
+
+
+@router.delete("/{family_id}/medicines/{medicine_id}/purge", status_code=204)
+def purge_medicine(family_id: int, medicine_id: int, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    medicine = _live_medicine(session, family_id, medicine_id)
+    reminder_admin.purge_medicine(session, medicine, now)
+    session.commit()
 
 
 @router.delete("/{family_id}/medicines/{medicine_id}", status_code=204)

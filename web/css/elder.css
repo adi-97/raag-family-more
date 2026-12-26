@@ -238,3 +238,67 @@
 .raag-call-hangup { margin-top: 6px; }
 @keyframes raag-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
 @media (prefers-reduced-motion: reduce) { .raag-call-card.ringing .raag-call-icon { animation: none; } }
+
+.play-box { margin-top: 18px; display: grid; gap: 18px; }
+.play-box[hidden] { display: none; }
+.play-game { border: 2px solid #c9d6cf; border-radius: 22px; padding: 18px; background: var(--paper, #fff); text-align: center; }
+.play-game.your-turn { border-color: var(--accent, #2e6b4f); }
+.play-title { font-size: 1.3rem; margin: 0 0 6px; }
+.play-line { font-size: 1.5rem; font-weight: 700; margin: 0 0 14px; }
+.play-board { display: grid; grid-template-columns: repeat(3, minmax(72px, 1fr)); gap: 8px; max-width: 360px; margin: 0 auto; }
+.play-cell { min-width: 72px; min-height: 72px; aspect-ratio: 1; font-size: 2.6rem; font-weight: 800; border-radius: 16px; border: 3px solid #1d3b2e; background: #fff; color: #111; cursor: pointer; }
+.play-cell:disabled { cursor: default; opacity: 1; }
+.play-cell:not(:disabled):hover, .play-cell:not(:disabled):focus-visible { background: #e3f3ea; outline: 3px solid var(--accent, #2e6b4f); }
+.play-cell.mine { color: #0b5d2b; }
+.play-cell.theirs { color: #a3270f; }
+
+img.avatar { object-fit: cover; background: var(--surface-2); }
+
+.pill-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.pill-item {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-2);
+}
+.pill-item.done { opacity: .75; }
+.pill-at { font-size: 20px; font-weight: 700; color: var(--ink-2); }
+.pill-name { font-size: 20px; font-weight: 700; color: var(--ink); display: grid; }
+.pill-name small { font-size: 15px; font-weight: 500; color: var(--ink-3); }
+.pill-take { min-height: 56px; font-size: 19px; padding: 0 18px; }
+.pill-state { font-size: 17px; font-weight: 700; color: var(--ink-3); }
+.pill-state.ok { color: var(--ok); }
+.pill-state.miss { color: var(--bad); }
+
+.reply-btn { border-color: var(--brand); }
+
+.help-fab {
+  position: fixed; left: 16px; bottom: 16px; z-index: 60;
+  min-height: 64px; padding: 0 22px; border-radius: 999px; border: 0;
+  background: #c62828; color: #fff; font-size: 22px; font-weight: 800;
+  box-shadow: 0 6px 18px rgba(198, 40, 40, .4); cursor: pointer;
+}
+.help-fab:focus-visible { outline: 4px solid #ffcdd2; }
+.help-sheet {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  background: rgba(20, 10, 10, .55); padding: 18px;
+}
+.help-sheet[hidden] { display: none; }
+.help-panel {
+  width: min(440px, 100%); display: grid; gap: 14px; padding: 24px;
+  border-radius: 24px; background: var(--surface, #fff); text-align: center;
+}
+.help-big { margin: 0; font-size: 24px; line-height: 1.4; font-weight: 800; color: var(--ink); }
+.help-panel .btn { min-height: 60px; font-size: 21px; display: grid; place-items: center; text-decoration: none; }
+.help-panel .help-112 { background: #c62828; color: #fff; border-color: #c62828; }
+
+.story-who { margin: 8px 0; font-size: 22px; font-weight: 700; color: var(--ink); }
+.story-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.story-chip { min-height: 60px; padding: 0 20px; border-radius: 999px; border: 2px solid var(--rule); background: var(--soft); color: var(--ink); font-size: 22px; font-weight: 700; cursor: pointer; }
+.story-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.story-record, .story-actions .btn { width: 100%; min-height: 68px; font-size: 24px; border-radius: 14px; }
+.story-hint { margin: 10px 0 0; font-size: 18px; color: var(--ink-2); text-align: center; }
+.story-live { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 16px; border-radius: 14px; background: var(--soft); font-size: 22px; }
+.story-dot { width: 16px; height: 16px; border-radius: 50%; background: #c62828; animation: story-blink 1s ease-in-out infinite; }
+.story-time { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 800; }
+.story-actions { display: grid; gap: 12px; }
+@keyframes story-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .story-dot { animation: none; } }

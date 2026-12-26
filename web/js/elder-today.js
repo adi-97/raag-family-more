@@ -1,4 +1,4 @@
-import { $, api, html, join } from "./lib.js";
+import { $, api, html, join, toast } from "./lib.js";
 import { speak } from "./talk.js";
 import { localize } from "./i18n.js";
 import { dateText, speechCode } from "./languages.js";
@@ -28,13 +28,18 @@ const WORDS = {
   empty: ["Nothing to do. Enjoy your day!", "செய்ய எதுவும் இல்லை. இன்றைய நாளை மகிழ்ச்சியாகக் கழியுங்கள்!", "कुछ नहीं करना है। आपका दिन शुभ हो!", "ചെയ്യാനൊന്നുമില്ല. ദിവസം ആസ്വദിക്കൂ!", "কিছু করার নেই। আপনার দিনটি উপভোগ করুন!", "કરવા માટે કંઈ નથી. તમારો દિવસ આનંદમય રહે!", "ಮಾಡಲು ಏನೂ ಇಲ್ಲ. ದಿನವನ್ನು ಆನಂದಿಸಿ!", "काही काम नाही. तुमचा दिवस आनंदात जावो!", "କିଛି କାମ ନାହିଁ। ଦିନଟି ଉପଭୋଗ କରନ୍ତୁ!", "ਕਰਨ ਲਈ ਕੁਝ ਨਹੀਂ। ਤੁਹਾਡਾ ਦਿਨ ਵਧੀਆ ਰਹੇ!", "ఏమీ లేదు. మీ రోజును ఆనందించండి!"],
   fromFamily: ["from family", "குடும்பத்திலிருந்து", "परिवार की ओर से", "കുടുംബത്തിൽ നിന്ന്", "পরিবার থেকে", "પરિવાર તરફથી", "ಕುಟುಂಬದಿಂದ", "कुटुंबाकडून", "ପରିବାରରୁ", "ਪਰਿਵਾਰ ਵਿੱਚੋਂ", "కుటుంబం నుండి"],
   listen: ["Read aloud", "சத்தமாகப் படியுங்கள்", "पढ़कर सुनाएँ", "വായിച്ചു കേൾപ്പിക്കൂ", "উচ্চস্বরে পড়ুন", "મોટેથી વાંચો", "ಗಟ್ಟಿಯಾಗಿ ಓದಿ", "मोठ्याने वाचा", "ପାଠ କର", "ਪੜ੍ਹ ਕੇ ਸੁਣਾਓ", "గట్టిగా చదవండి"],
+  pills: ["My medicines today", "இன்றைய என் மருந்துகள்", "आज की मेरी दवाइयाँ", "ഇന്നത്തെ എന്റെ മരുന്നുകൾ", "আজকের আমার ওষুধ", "આજની મારી દવાઓ", "ಇಂದಿನ ನನ್ನ ಔಷಧಿಗಳು", "आजची माझी औषधे", "ଆଜିର ମୋ ଔଷଧ", "ਅੱਜ ਦੀਆਂ ਮੇਰੀਆਂ ਦਵਾਈਆਂ", "ఈరోజు నా మందులు"],
+  took: ["I took it", "எடுத்துக்கொண்டேன்", "मैंने ले ली", "ഞാൻ കഴിച്ചു", "আমি খেয়েছি", "મેં લઈ લીધી", "ನಾನು ತೆಗೆದುಕೊಂಡೆ", "मी घेतले", "ମୁଁ ଖାଇଲି", "ਮੈਂ ਲੈ ਲਈ", "నేను వేసుకున్నాను"],
+  taken: ["Taken", "எடுத்தாயிற்று", "ले ली", "കഴിച്ചു", "খাওয়া হয়েছে", "લીધી", "ತೆಗೆದುಕೊಂಡಾಯಿತು", "घेतले", "ଖାଇସାରିଲେ", "ਲੈ ਲਈ", "వేసుకున్నారు"],
+  missed: ["Missed", "தவறியது", "छूट गई", "വിട്ടുപോയി", "বাদ পড়েছে", "ચૂકી ગયા", "ತಪ್ಪಿಹೋಯಿತು", "चुकले", "ଛାଡ଼ିଗଲା", "ਖੁੰਝ ਗਈ", "మిస్ అయింది"],
+  later: ["Later", "பிறகு", "बाद में", "പിന്നീട്", "পরে", "પછી", "ನಂತರ", "नंतर", "ପରେ", "ਬਾਅਦ ਵਿੱਚ", "తర్వాత"],
   weather: ["Weather", "வானிலை", "मौसम", "കാലാവസ്ഥ", "আবহাওয়া", "હવામાન", "ಹವಾಮಾನ", "हवामान", "ପାଣିପାଗ", "ਮੌਸਮ", "వాతావరణం"],
 };
 const KIND_WORD = { clear: "clear", partly: "partly", cloudy: "cloudy", fog: "fog", rain: "wet", snow: "snow", storm: "storm" };
 const CLOCK_MS = 15 * 1000;
 const REFRESH_MS = 10 * 60 * 1000;
 
-const state = { token: null, weather: null, todos: [], busy: false };
+const state = { token: null, weather: null, todos: [], doses: [], busy: false };
 const language = () => localStorage.getItem("elderLang") ?? "ta-IN";
 const words = () => localize(WORDS, language());
 const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
@@ -89,6 +94,25 @@ const todoRow = (row, t) => html`
     <button type="button" class="round todo-remove" data-todo-remove="${row.id}" aria-label="${t.remove}">✕</button>
   </li>`;
 
+function doseState(d, t) {
+  if (d.taken) return html`<span class="pill-state ok">✓ ${t.taken}</span>`;
+  if (d.can_take) return html`<button type="button" class="btn primary pill-take" data-dose-take="${d.event_id}">✓ ${t.took}</button>`;
+  if (d.missed) return html`<span class="pill-state miss">${t.missed}</span>`;
+  return html`<span class="pill-state">${t.later}</span>`;
+}
+
+function pillBlock(t) {
+  if (!state.doses.length) return "";
+  return html`
+    <h3 class="today-sub">💊 ${t.pills}</h3>
+    <ul class="pill-list">${join(state.doses.map((d) => html`
+      <li class="pill-item${d.taken ? " done" : ""}">
+        <span class="pill-at">${d.at}</span>
+        <span class="pill-name">${d.name}${d.instructions ? html`<small>${d.instructions}</small>` : ""}</span>
+        ${doseState(d, t)}
+      </li>`))}</ul>`;
+}
+
 function paintClock() {
   const el = $("#today-clock");
   if (!el) return;
@@ -107,6 +131,7 @@ function paint() {
       <div class="today-clock" id="today-clock"><strong>${c.time}</strong><span>${c.date}</span></div>
       ${weatherBlock(t)}
     </div>
+    ${pillBlock(t)}
     <h3 class="today-sub">📝 ${t.todo}</h3>
     ${list}
     <form class="todo-add">
@@ -115,21 +140,32 @@ function paint() {
     </form>`.__html;
 }
 
-async function call(path, options) {
+async function send(path, options, reload) {
   if (state.busy) return;
   state.busy = true;
   try {
     await api(`${base()}${path}`, options);
-    await loadTodos();
+    await reload();
+  } catch (err) {
+    toast(err.message);
   } finally {
     state.busy = false;
   }
 }
 
+const call = (path, options) => send(path, options, loadTodos);
+
 async function loadTodos() {
   state.todos = await api(`${base()}/todos`).catch(() => state.todos);
   paint();
 }
+
+async function loadDoses() {
+  state.doses = await api(`${base()}/doses`).catch(() => state.doses);
+  paint();
+}
+
+const takeDose = (id) => send(`/doses/${id}/taken`, { method: "POST" }, loadDoses);
 
 async function loadWeather() {
   state.weather = (await api(`${base()}/weather`).catch(() => null))?.weather ?? state.weather;
@@ -137,8 +173,9 @@ async function loadWeather() {
 }
 
 document.addEventListener("click", (ev) => {
-  const target = ev.target.closest("[data-todo-done], [data-todo-remove], [data-todo-say], [data-today-say]");
+  const target = ev.target.closest("[data-todo-done], [data-todo-remove], [data-todo-say], [data-today-say], [data-dose-take]");
   if (!target || !state.token) return;
+  if (target.dataset.doseTake) return takeDose(Number(target.dataset.doseTake));
   const { todoDone, todoRemove, todoSay, todaySay } = target.dataset;
   const row = state.todos.find((r) => String(r.id) === (todoDone ?? todoRemove ?? todoSay));
   if (todaySay && state.weather) speak(weatherLine(state.weather, words()), language());
@@ -155,12 +192,17 @@ document.addEventListener("submit", (ev) => {
   if (text) call("/todos", { method: "POST", body: { text } });
 });
 
+function refresh() {
+  loadTodos();
+  loadDoses();
+  loadWeather();
+}
+
 function load() {
   state.token = tokenOf();
   if (!state.token) return;
   paint();
-  loadTodos();
-  loadWeather();
+  refresh();
 }
 
 $("#lang")?.addEventListener("change", () => setTimeout(paint));
@@ -168,7 +210,6 @@ load();
 setInterval(paintClock, CLOCK_MS);
 setInterval(() => {
   if (!document.hidden && state.token) {
-    loadTodos();
-    loadWeather();
+    refresh();
   }
 }, REFRESH_MS);

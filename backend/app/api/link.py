@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_now, get_session, photo_url
+from app.api.deps import get_now, get_session
 from app.models import Clip, Member, MemberStatus, Role
 from app.services import greetings, prefs
 
@@ -30,7 +30,7 @@ def link_data(token: str, session: Session = Depends(get_session), now: datetime
         "assistant": prefs.assistant_name(session, elder.family_id),
         "themes": prefs.merged(session, elder.family_id)["themes"],
         "contacts": [
-            {"id": m.id, "name": m.name, "phone": m.phone, "role": m.role, "relation": m.relation, "photo_url": photo_url(m)}
+            {"id": m.id, "name": m.name, "phone": m.phone, "role": m.role, "relation": m.relation, "photo_url": f"/v1/link/{token}/photo/{m.id}?v={int(m.photo_at.timestamp())}" if m.photo_at else None}
             for m in family
             if m.id != elder.id and m.role != Role.CHILD and m.phone
         ],

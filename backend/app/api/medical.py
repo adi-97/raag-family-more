@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import adult_member, family_or_404, get_now, get_session
 from app.models import MedicalRecord, RecordKind
 from app.services import medical
-from app.services.check_in import reading_out
+from app.services.medical import reading_out
 
 router = APIRouter(prefix="/v1/families", tags=["medical"])
 

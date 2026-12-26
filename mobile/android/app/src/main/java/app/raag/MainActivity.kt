@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private var listening = false
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var trusted = false
+    private var pageMic = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        freePageMic()
         tts?.shutdown()
         worker.shutdownNow()
         web?.destroy()
@@ -155,6 +157,7 @@ class MainActivity : Activity() {
 
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                     trusted = sameOrigin(Uri.parse(url), Uri.parse(link.base))
+                    freePageMic()
                 }
             }
             webChromeClient = object : WebChromeClient() {
@@ -232,6 +235,17 @@ class MainActivity : Activity() {
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "raag-${System.nanoTime()}")
     }
 
+    private fun pageRecording(on: Boolean) {
+        if (on == pageMic) return
+        pageMic = on
+        awake(on)
+        if (on) WakeService.releaseMic(this, WakeService.PAGE_RECORDING_HOLD_MS) else if (!listening) WakeService.send(this, WakeService.ACTION_RESUME)
+    }
+
+    private fun freePageMic() {
+        if (pageMic) pageRecording(false)
+    }
+
     private fun script(code: String) {
         web?.evaluateJavascript(code, null)
     }
@@ -274,6 +288,12 @@ class MainActivity : Activity() {
                 Prefs.saveLanguage(this@MainActivity, language)
                 listen(language)
             }
+        }
+
+        @JavascriptInterface
+        fun micBusy(on: Boolean) {
+            if (!trusted) return
+            runOnUiThread { pageRecording(on) }
         }
 
         @JavascriptInterface

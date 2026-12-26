@@ -26,6 +26,8 @@ Raag is a care app for Indian families with an ageing parent. Instead of sending
 | **Calls to Parents** | Voice call check-ins, full call outcome history, consent controls, and a gentle nudge when nobody has had a real chat with Amma recently. |
 | **Reminders** | Schedules across Health, Bills & Home, Kids, and Family—delivered as phone calls for elders and notifications for adults. |
 | **Medical Records** | Emergency health profile (blood group, allergies, doctor), medicine schedules, BP and sugar trend charts, visit history, and consultation booking handoffs (Practo, Apollo 24\|7, or clinic links). Saying *"bought 10 Amlodipine tablets for ₹240"* tops up the tablet count and logs the expense, both worked out in code. |
+| **Records & insights** | Upload a prescription, lab report or discharge summary; Sarvam Document AI reads it, results outside the normal range are flagged, medicines become reminders in one tap, and "Explain to Amma" sends her a plain summary in her language. See [The loop](#the-loop-from-the-doctors-paper-to-ammas-yes-i-took-it). |
+| **Help button and pillbox** | A red 🆘 Help button on every page of Amma's screen: a 3-second countdown she can cancel, then an urgent alert to the family and big "Call Priya" and 112 buttons. Today's medicines sit on her ☀️ tab with a large "✓ I took it" button, family photos show on her call buttons, and ↩️ Reply answers a voice message with her own voice. |
 | **House Bills & Expenses** | Electricity, water, gas, internet, and insurance due dates with payment app handoffs (Paytm, PhonePe, provider portals) and automatic monthly expense tracking—including cash expenses mentioned on evening calls. |
 | **Needs & Orders** | Requests from a parent (such as groceries or dosa batter) turned into cash-on-delivery phone orders to trusted local shops, with automatic budget limits and family approval guardrails. |
 | **Family, Postcards & Stories** | Family member profiles, voice postcards from grandchildren, and recorded stories preserved in the elder's own words. Each postcard can be heard aloud in the reader's own language. |
@@ -36,7 +38,17 @@ Raag is a care app for Indian families with an ageing parent. Instead of sending
 | **Help lines** | Elderline 14567, the cybercrime helpline 1930 and cybercrime.gov.in, Chakshu on Sanchar Saathi, and 112, with tap-to-call on the alerts they belong to (scam → 1930, low mood → Elderline). |
 | **Customize** (`/family/settings`) | Everything is configurable from JSON-backed settings: the assistant's name, Amma's nickname (Amma, Paati, Meemaw…), what the grandchildren call her, her town for the weather, and a theme for each person (castle, garden, chalkboard, notebook, night and more). |
 | **Sneham, the assistant** | A waving doodle on every screen (start page, family app, Amma's page, games). It pops out and says hello in your language each time a page opens, waves now and then while resting, and opens the Sneham chat when tapped. |
-| **For kids** (`/family/kids`) | A Kids corner for ages 6–17 inside the family app, with a simple mode and a teen mode, and a listen-only mode for little ones. Kids write or speak to Paati, get her stories as short kid cards, swap riddles, tick off daily tasks for stars and streaks, and learn a Tamil, Hindi or Malayalam word a day by saying it aloud. Kids never place calls: "I want to call Paati" just asks a parent. It needs a parent's consent and stores no audio. |
+| **For kids** (`/family/kids`) | A Kids corner for ages 6–17 inside the family app, with a simple mode and a teen mode, and a listen-only mode for little ones. Kids write or speak to Paati, get her stories as short kid cards, swap riddles, tick off daily tasks for stars and streaks, and learn a Tamil, Hindi or Malayalam word a day by saying it aloud. Kids never place calls: "I want to call Paati" just asks a parent. It needs a parent's consent and stores no audio of the children. |
+| **Ask Paati a question** | A grandchild picks a question ("What games did you play as a child?") or types one; Paati hears it on her next evening call ("Arjun wants to know…"), and her answer is saved as a story the child can read and hear in the Kids corner. |
+| **Paati's stories** | On her 📖 Stories tab Paati records a story of up to 3 minutes for one grandchild or all of them. The kids play it in her own voice; like voice postcards, the original recording is kept. |
+
+### The loop: from the doctor's paper to Amma's "yes, I took it"
+
+1. **Photo of the prescription.** Priya uploads it under Records & insights. **Sarvam Document AI** reads the doctor, the medicines, the doses (1-0-1, after food) and any test results; code flags results outside the normal range and lists her current medicines that are missing from the new paper.
+2. **One tap.** "Add all to reminders" turns each medicine into a reminder at the times the dose says (1-0-1 → 9 am and 9 pm), linked to the paper.
+3. **Explain to Amma.** A plain summary built in code ("Dr. Meena gave you 2 medicines…, next visit in 2 weeks") goes to her page through **Sarvam Translate**, in her language, read aloud by **Bulbul** (🩺).
+4. **The call.** At 9 pm her medicine call opens with a grandchild's voice and says "This is the new tablet Dr. Meena gave you", in Tamil. She answers by voice, heard by **Saaras**, or taps "✓ I took it" on her page.
+5. **Back to the family.** The paper now shows "Reminders at 09:00, 21:00 · Taken 5 of 6", so nobody has to ask.
 
 ### Screens
 
@@ -98,6 +110,7 @@ Every product below is called live by the running app. Nothing on this list is p
 | **Sarvam Language ID** | `text.identify_language` | Picks the reply language when she writes in Latin script |
 | **Sarvam-105B** (tool calling) | `sarvam-105b` | **Sneham**, Raag's assistant on every screen: in Amma's chat it understands what she means and picks exactly one tool (reply, call a family member, pass a message, start a riddle, memory, recipe, song, news or game, or continue the current one); for the family it saves updates, answers how-to questions and opens screens |
 | **Sarvam-105B** (structured extraction) | `sarvam-105b` | Turns what she says into care records (BP and sugar readings, mood, medicines taken, expenses, needs, stories). Every item must quote her exact words, or code drops it |
+| **Sarvam Document AI** | `doc_ai.extract`, JSON schema | Reads prescriptions, lab reports and discharge summaries (PDF or photo) into medicines, doses and test results with a confidence for each field; low-confidence fields are marked "check against the paper" |
 | **Sarvam Translate** | `sarvam-translate:v1` | Translates her memories, recipes and messages for family members who read another language, and their postcards back for her |
 | **Bulbul v4** (text-to-speech) | `bulbul:v4-flash`, a native voice per language | Speaks every reply, postcard, riddle and news item aloud in her language. Each language uses a native conversational speaker where Bulbul has one (Hindi, Bengali, Gujarati, Kannada, Marathi, Punjabi, Telugu, English); Tamil, Malayalam and Odia use the warm `chaitra` voice |
 

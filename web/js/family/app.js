@@ -10,6 +10,7 @@ import today from "./today.js";
 import calls from "./calls.js";
 import reminders from "./reminders.js";
 import medical from "./medical.js";
+import records from "./records.js";
 import bills from "./bills.js";
 import expenses from "./expenses.js";
 import orders from "./orders.js";
@@ -22,7 +23,7 @@ import { mountAssist } from "./assist.js";
 import { askOnce, checkUrgent } from "./alarm.js";
 import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes.js";
 
-const TABS = [activity, home, today, calls, reminders, medical, bills, expenses, orders, people, applinks, users, kids, settings];
+const TABS = [activity, home, today, calls, reminders, medical, records, bills, expenses, orders, people, applinks, users, kids, settings];
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 15000;
 const ENTER_MS = 1400;
@@ -33,6 +34,7 @@ const TAB_ICONS = {
   calls: "📞",
   reminders: "⏰",
   medical: "🩺",
+  records: "🧾",
   bills: "🧾",
   expenses: "💰",
   orders: "🛒",
@@ -48,6 +50,7 @@ const TAB_DESC = {
   calls: "Interactive phone simulator, call history & weekly family call tracker",
   reminders: "Health, bills, kids & family schedules across phone calls and notifications",
   medical: "Health profile, daily medicines, BP/sugar trends & doctor appointments",
+  records: "Prescriptions and lab reports read by Sarvam Document AI, with what needs attention",
   bills: "Recurring utility bills, due-date reminders & 1-click payment handoff",
   expenses: "Monthly household & care spending by category",
   orders: "Parent requests & cash-on-delivery orders to local neighbourhood shops",
@@ -57,7 +60,7 @@ const TAB_DESC = {
 };
 const PILLARS = [
   { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders] },
-  { id: "health", key: "groupHealth", tabs: [medical] },
+  { id: "health", key: "groupHealth", tabs: [medical, records] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
   { id: "family", key: "family", tabs: [people, kids, users, settings] },
 ];

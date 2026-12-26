@@ -13,6 +13,7 @@ from app.models import (
     Clip,
     DoneRule,
     EventStatus,
+    MedicalDocument,
     Medicine,
     Member,
     Reminder,
@@ -57,13 +58,24 @@ class AckItem:
             resolve(event, EventStatus.MISSED, now, text, "unclear" if ack == Ack.UNCLEAR else "later_again")
 
 
+NEW_FOR = timedelta(days=14)
+
+
+def _new_from_doctor(session: Session, medicine: Medicine, event: ReminderEvent) -> str:
+    doc = session.get(MedicalDocument, medicine.document_id) if medicine.document_id else None
+    doctor = (doc.result or {}).get("doctor_name") if doc else None
+    if not doctor or event.scheduled_for - doc.created_at > NEW_FOR:
+        return ""
+    return f"This is the new tablet {doctor} gave you. "
+
+
 class MedicineItem(AckItem):
     def prompt(self, session: Session, reminder: Reminder, event: ReminderEvent) -> dict:
         medicine = session.get(Medicine, reminder.medicine_id) if reminder.medicine_id else None
         if medicine is None:
             return super().prompt(session, reminder, event)
         when = f" {medicine.instructions}" if medicine.instructions else ""
-        return {"prompt": f"Have you taken the {medicine.name}{when}?", "expects_answer": True}
+        return {"prompt": f"{_new_from_doctor(session, medicine, event)}Have you taken the {medicine.name}{when}?", "expects_answer": True}
 
 
 class InfoItem:

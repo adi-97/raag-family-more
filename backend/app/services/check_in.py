@@ -27,6 +27,7 @@ from app.models import (
 from app.notifications import notify, rupees
 from app.services.dashboard import register_section
 from app.services.demo import DemoFamily, register_seeder
+from app.services.medical import reading_label, reading_out, record_reading
 from app.services.needs import create_need
 from app.services.safety import owner_name
 from app.timeutil import ist_at, ist_date, to_ist
@@ -136,7 +137,7 @@ def log_reading(session: Session, call: Call, member: Member, args: dict, now: d
     if fields is None:
         _flag_unclear_reading(session, call, member, kind)
         return False
-    session.add(Reading(family_id=call.family_id, member_id=member.id, kind=kind, call_id=call.id, shared=_shared(call, "reading"), at=now, **fields))
+    record_reading(session, call.family_id, member.id, kind, fields, now, call_id=call.id, shared=_shared(call, "reading"))
     return True
 
 
@@ -229,12 +230,6 @@ def check_low_mood(session: Session, member: Member) -> None:
     create_alert(session, member.family_id, member.id, AlertLevel.ACTION, "low_mood", text, f"low_mood:{member.id}:{year}-W{week}")
 
 
-def reading_label(reading: Reading) -> str:
-    if reading.kind == "bp":
-        return f"BP {reading.systolic}/{reading.diastolic}"
-    return f"{reading.kind} {reading.value:g} {reading.unit}"
-
-
 def _by_call(session: Session, model, call: Call) -> list:
     return list(session.scalars(select(model).where(model.call_id == call.id, model.shared.is_(True)).order_by(model.id)))
 
@@ -308,19 +303,6 @@ def shared_expenses(session: Session, family_id: int, start: datetime, end: date
     if member_id is not None:
         query = query.where(Expense.member_id == member_id)
     return list(session.scalars(query.order_by(Expense.at.desc(), Expense.id.desc())))
-
-
-def reading_out(reading: Reading) -> dict:
-    return {
-        "id": reading.id,
-        "kind": reading.kind,
-        "label": reading_label(reading),
-        "systolic": reading.systolic,
-        "diastolic": reading.diastolic,
-        "value": reading.value,
-        "unit": reading.unit,
-        "at_ist": to_ist(reading.at).isoformat(),
-    }
 
 
 def latest_readings(session: Session, member_id: int) -> list[dict]:

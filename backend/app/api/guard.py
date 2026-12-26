@@ -15,7 +15,7 @@ SIM_CALL_PATH = re.compile(r"^/v1/sim/calls/(\d+)/")
 SIM_LIST_PATH = "/v1/sim/calls"
 LEAVE_PATH = re.compile(r"^/v1/families/\d+/users/\d+$")
 VOICE_PATH = re.compile(
-    r"^/v1/(link/[^/]+|families/\d+/members/\d+|families/\d+/setup|families/\d+|sim/calls/\d+)(?:/call/\d+)?/(hear|speak|chat|assist|intake|reply|read|checkin|postcards)$"
+    r"^/v1/(link/[^/]+|families/\d+/members/\d+|families/\d+/setup|families/\d+|sim/calls/\d+)(?:/call/\d+|/documents/\d+)?/(hear|speak|chat|assist|intake|reply|read|checkin|postcards|documents|explain|stories|help)$"
 )
 MAX_KEYS = 10_000
 AUTH_PATHS = {"/v1/auth/login", "/v1/auth/register"}
@@ -100,4 +100,6 @@ def install(app: FastAPI, demo: bool) -> None:
             denied = await run_in_threadpool(_verdict, app, family_id, _bearer(request), request.method, path)
             if denied:
                 return JSONResponse({"detail": denied[1]}, status_code=denied[0])
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response

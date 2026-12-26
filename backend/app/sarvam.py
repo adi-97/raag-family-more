@@ -10,6 +10,8 @@ from app.services.agent import NullDecider, NullPlanner, ToolCall, parse_call, s
 from app.services.hearing import NullSpeaker, NullTranscriber, audio_kind, set_speaker, set_transcriber
 from app.services.kids_corner import NullRewriter, set_rewriter
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
+from app.services.documents import STOP_STATES, NullDocReader
+from app.services.documents import set_reader as set_doc_reader
 from app.services.setup_talk import NullReader, set_reader
 from app.services.translation import NullIdentifier, NullTranslator, set_identifier, set_translator
 
@@ -20,6 +22,7 @@ STT_MODEL = "saaras:v4"
 TRANSLATE_MODEL = "sarvam-translate:v1"
 TRANSLATE_CACHE = 256
 TTS_MODEL = "bulbul:v4-flash"
+DOC_MODEL = "sarvam-doc-ai"
 TTS_PACE = 0.85
 TTS_VOICE = "chaitra_kn_conversation"
 TTS_VOICES = {
@@ -184,6 +187,27 @@ class SarvamSetupReader:
         return args
 
 
+class SarvamDocReader:
+    def __init__(self, api_key: str, timeout: float = TIMEOUT_SECONDS * 3):
+        from sarvamai import SarvamAI
+
+        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+
+    def start(self, data: bytes, content_type: str, filename: str, schema: str) -> str | None:
+        with watched(DOC_MODEL, "doc_extract"):
+            job = self.client.doc_ai.extract(file=[(filename, data, content_type)], schema=schema, mode="basic", request_options=NO_RETRY)
+        return job.job_id
+
+    def poll(self, job_id: str) -> tuple[str, dict | None, dict | None]:
+        with watched(DOC_MODEL, "doc_status"):
+            status = self.client.doc_ai.get_status(job_id, request_options=NO_RETRY).status
+        if status not in STOP_STATES:
+            return status, None, None
+        with watched(DOC_MODEL, "doc_results"):
+            results = self.client.doc_ai.get_results(job_id, request_options=NO_RETRY)
+        return status, getattr(results, "result", None), getattr(results, "annotations", None)
+
+
 SCHEMA_LEAK = re.compile(r"""^\s*\{.*['"]enum['"]\s*:\s*\[\s*['"](.+?)['"]\s*[\],]""", re.S)
 
 
@@ -312,4 +336,5 @@ def configure() -> bool:
     set_translator(SarvamTranslator(key) if enabled else NullTranslator())
     set_rewriter(SarvamRewriter(key) if enabled else NullRewriter())
     set_reader(SarvamSetupReader(key) if enabled else NullReader())
+    set_doc_reader(SarvamDocReader(key) if enabled else NullDocReader())
     return enabled
