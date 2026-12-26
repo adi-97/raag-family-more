@@ -118,7 +118,7 @@ function familyAccessCard(ctx, me, access) {
 
   return html`
     <div class="card">
-      <h2>${ctx.tr("Family accounts & permissions")} <small>${ctx.tr(rows.length === 1 ? "{n} user" : "{n} users", { n: rows.length })}</small></h2>
+      <h2>${ctx.tr("Family accounts & permissions")} <small>${ctx.count(rows.length, "{n} user", "{n} users")}</small></h2>
       ${rows.length ? html`<ul class="rows">${join(
         rows.map((u) => {
           const isOwner = u.role === "owner";
@@ -397,6 +397,7 @@ export default {
         });
         await applyAuthResult(ctx, res);
         form.reset();
+        ctx.setLanguage(res.user?.language);
       }, ctx.tr("Account created."));
     },
     "profile-save"(ctx, f) {
@@ -408,6 +409,7 @@ export default {
         ctx.authUser = res.user;
         ctx.editing = null;
         delete ctx.extra.users;
+        ctx.setLanguage(res.user?.language);
       }, ctx.tr("Profile saved."));
     },
     "password-save"(ctx, f, form) {

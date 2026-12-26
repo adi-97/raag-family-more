@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    ADULT_ROLES,
     Bill,
     BillFrequency,
     Channel,
@@ -15,7 +16,6 @@ from app.models import (
     Reminder,
     ReminderEvent,
     ReminderKind,
-    Role,
 )
 from app.reminders import manage
 from app.reminders.engine import ReminderRuleError, validate_reminder
@@ -29,7 +29,6 @@ CYCLE_MONTHS = {
 }
 PAID_RECENTLY_DAYS = 7
 REMINDER_TIME = "09:00"
-PAYER_ROLES = (Role.ME, Role.ADULT)
 
 
 def add_months(day: date, months: int) -> date:
@@ -112,7 +111,7 @@ def check_people(session: Session, bill: Bill) -> None:
     home = session.get(Member, bill.home_member_id)
     if payer is None or home is None or payer.family_id != bill.family_id or home.family_id != bill.family_id:
         raise ReminderRuleError("members must belong to the family")
-    if payer.role not in PAYER_ROLES:
+    if payer.role not in ADULT_ROLES:
         raise ReminderRuleError("the payer must be an adult")
 
 

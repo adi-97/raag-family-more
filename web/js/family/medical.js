@@ -216,9 +216,8 @@ export default {
       }, ctx.tr("Profile saved."));
     },
     "medicine-add"(ctx, f, form) {
-      const clip = ctx.data.clips.find((c) => c.purpose === "medicine_time");
       ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), opening_clip_id: clip?.id ?? null, tablets_left: tablets(f) } });
+        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), tablets_left: tablets(f) } });
         form.reset();
         await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
       }, ctx.tr("Medicine added. Reminders are set."));

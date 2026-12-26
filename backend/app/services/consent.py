@@ -10,7 +10,7 @@ from app.calls.service import address_of, new_call
 from app.models import AlertLevel, Call, CallStatus, ConsentStatus, Member, Role
 from app.models.care import ElderPrefs
 from app.policy import stopped_reason
-from app.reminders.engine import REMINDER_CALL
+from app.reminders.engine import REMINDER_CALL, reopen_lifted
 from app.services.safety import SimplePurpose, owner_name
 from app.timeutil import ist_at, ist_date, parse_hhmm
 
@@ -28,7 +28,7 @@ TEXT = {
             "I am a computer helper, set up by {caregiver}.",
             "I will call to remind you about tablets and to ask how your day is going.",
             "I will never ask you for money, an OTP, a PIN, or ask you to install anything.",
-            "Calls are recorded so the family can hear your voice.",
+            "Your voice is not recorded. I only pass on what you agree to share with {caregiver}.",
             "You can say stop these calls at any time, on any call.",
         ],
         "consent": "Is it all right if I call you? Please say yes or no.",
@@ -136,6 +136,7 @@ class ConsentPurpose(SimplePurpose):
         member.consent_status = ConsentStatus.GIVEN if agreed else ConsentStatus.DECLINED
         member.mood_consent = agreed and answers.get("mood_consent") == "yes"
         if agreed:
+            reopen_lifted(session, member, now)
             new_call(session, member, PRACTICE, now + PRACTICE_DELAY)
             return
         address = address_of(member)
@@ -160,7 +161,7 @@ class PracticePurpose(SimplePurpose):
             "practice": True,
             "items": [
                 *teach,
-                {"key": "speed", "tool": "set_speech_rate", "answers": list(SPEECH_RATES), "prompt": text["speed"], "expects_answer": True},
+                {"key": "speed", "tool": "set_speech_rate", "arg": "rate", "answers": list(SPEECH_RATES), "prompt": text["speed"], "expects_answer": True},
                 {"key": "best_time", "tool": "set_call_window", "args": ["start", "end"], "prompt": text["best_time"], "expects_answer": True},
                 {"key": "safety_basics", "prompt": TEXT["safety_basics"].format(caregiver=who), "expects_answer": False},
             ],

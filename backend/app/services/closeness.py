@@ -10,6 +10,7 @@ from app.calls.registry import register_script_hook, register_tool
 from app.calls.service import address_of, caregiver
 from app.languages import Language
 from app.models import (
+    ADULT_ROLES,
     ChatTurn,
     AlertLevel,
     Call,
@@ -31,7 +32,6 @@ from app.services.translation import reply_language, translate
 from app.timeutil import ist_date
 
 NUDGE_AFTER = timedelta(days=7)
-PARENT_ROLES = (Role.ME, Role.ADULT)
 CONVERSATION_KINDS = ("call", "video")
 STORY_KINDS = ("story", "bedtime", "memory", "recipe")
 STORY_WORDS = {"story": "a new story", "memory": "a memory", "recipe": "a recipe"}
@@ -91,7 +91,7 @@ def contacts_of(session: Session, elder: Member) -> list[Member]:
     return list(
         session.scalars(
             select(Member)
-            .where(Member.family_id == elder.family_id, Member.role.in_(PARENT_ROLES), Member.phone.is_not(None))
+            .where(Member.family_id == elder.family_id, Member.role.in_(ADULT_ROLES), Member.phone.is_not(None))
             .order_by(Member.id)
         )
     )
@@ -104,7 +104,7 @@ def contact_out(member: Member) -> dict:
 def log_conversation(session: Session, elder: Member, with_member: Member, kind: str, now: datetime) -> Conversation:
     if elder.role != Role.ELDER:
         raise ClosenessError("conversations are logged for an elder")
-    if with_member.family_id != elder.family_id or with_member.role not in PARENT_ROLES:
+    if with_member.family_id != elder.family_id or with_member.role not in ADULT_ROLES:
         raise ClosenessError("a conversation is with an adult in the family")
     if kind not in CONVERSATION_KINDS:
         raise ClosenessError("kind is call or video")
@@ -168,6 +168,9 @@ def postcard_out(card: Postcard, names: dict[int, str]) -> dict:
         "to_member_id": card.to_member_id,
         "to": names.get(card.to_member_id),
         "text": _body(card),
+        "kind": card.kind,
+        "about_child_id": card.about_child_id,
+        "about": names.get(card.about_child_id),
         "original_text": card.original_text,
         "original_language": card.original_language,
         "target_language": card.target_language,
@@ -218,7 +221,7 @@ def _check_postcard_parties(sender: Member, recipient: Member, recorded_by: Memb
         raise ClosenessError("children are never sent messages; send it to a parent")
     if recipient.id == sender.id:
         raise ClosenessError("a postcard goes to someone else")
-    if sender.role == Role.CHILD and (recorded_by is None or recorded_by.family_id != sender.family_id or recorded_by.role not in PARENT_ROLES):
+    if sender.role == Role.CHILD and (recorded_by is None or recorded_by.family_id != sender.family_id or recorded_by.role not in ADULT_ROLES):
         raise ClosenessError("a child's message must be recorded by a parent")
 
 
@@ -247,6 +250,17 @@ def send_postcard(
     return card
 
 
+def send_milestone(session: Session, sender: Member, recipient: Member, child: Member, text: str, now: datetime) -> Postcard:
+    if sender.role not in ADULT_ROLES:
+        raise ClosenessError("only a parent can share a milestone")
+    if child.family_id != sender.family_id or child.role != Role.CHILD:
+        raise ClosenessError("a milestone is about a child in the family")
+    card = send_postcard(session, sender, recipient, text, now)
+    card.kind = "milestone"
+    card.about_child_id = child.id
+    return card
+
+
 def postcards_for(session: Session, member_id: int) -> list[Postcard]:
     return list(session.scalars(select(Postcard).where(Postcard.to_member_id == member_id).order_by(Postcard.created_at.desc(), Postcard.id.desc())))
 
@@ -254,6 +268,13 @@ def postcards_for(session: Session, member_id: int) -> list[Postcard]:
 def mark_heard(card: Postcard, now: datetime) -> None:
     card.heard_at = card.heard_at or now
     card.delivered_at = card.delivered_at or now
+
+
+def _announcement(card: Postcard, names: dict[int, str]) -> str:
+    sender = names[card.from_member_id]
+    if card.kind == "milestone":
+        return f"{sender} has good news about {names.get(card.about_child_id, 'the little one')}. {_body(card)}"
+    return f"You have a message from {sender}. {_body(card)}"
 
 
 def announce_postcards(session: Session, call: Call, script: dict) -> None:
@@ -265,7 +286,7 @@ def announce_postcards(session: Session, call: Call, script: dict) -> None:
         return
     names = names_of(session, call.family_id)
     script["postcards"] = [
-        {"id": c.id, "from": names[c.from_member_id], "text": f"You have a message from {names[c.from_member_id]}. {_body(c)}"}
+        {"id": c.id, "from": names[c.from_member_id], "text": _announcement(c, names)}
         for c in reversed(waiting)
     ]
     for card in waiting:
@@ -410,7 +431,7 @@ def candidates_for(contacts: list[Member], text: str, language: str) -> list[Mem
 
 
 def start_call(session: Session, elder: Member, member: Member, now: datetime) -> dict:
-    if member.role not in PARENT_ROLES or member.family_id != elder.family_id or not member.phone:
+    if member.role not in ADULT_ROLES or member.family_id != elder.family_id or not member.phone:
         raise ClosenessError("that person cannot be called from here")
     log_conversation(session, elder, member, "call", now)
     return {"tel": f"tel:{member.phone}"}

@@ -1,10 +1,12 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_session, photo_url
+from app.api.deps import get_now, get_session, photo_url
 from app.models import Clip, Member, MemberStatus, Role
-from app.services import prefs
+from app.services import greetings, prefs
 
 router = APIRouter(prefix="/v1/link", tags=["elder link"])
 
@@ -17,7 +19,7 @@ def elder_for_token(session: Session, token: str) -> Member:
 
 
 @router.get("/{token}")
-def link_data(token: str, session: Session = Depends(get_session)):
+def link_data(token: str, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     elder = elder_for_token(session, token)
     family = session.scalars(select(Member).where(Member.family_id == elder.family_id)).all()
     names = {m.id: m.name for m in family}
@@ -32,5 +34,6 @@ def link_data(token: str, session: Session = Depends(get_session)):
             for m in family
             if m.id != elder.id and m.role != Role.CHILD and m.phone
         ],
+        "greetings": greetings.todays(session, elder, now),
         "messages": [{"id": c.id, "from": names.get(c.recorded_by_id), "text": c.text, "has_audio": bool(c.audio_path)} for c in clips],
     }

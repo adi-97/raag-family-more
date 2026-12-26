@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session, member_in_family
 from app.api.link import elder_for_token
-from app.models import Postcard, Role, VoiceClip
+from app.models import ADULT_ROLES, Postcard, VoiceClip
 from app.services import closeness as service
 from app.services.hearing import MAX_SECONDS as MAX_SECONDS_HEARD
 from app.services.hearing import audio_kind, get_transcriber
@@ -19,7 +19,6 @@ router = APIRouter(tags=["voice messages"])
 MAX_BYTES = 1_500_000
 MAX_SECONDS = 120
 VOICE_ONLY = "🎤"
-REPLY_ROLES = (Role.ME, Role.ADULT)
 
 
 class AudioIn(BaseModel):
@@ -101,7 +100,7 @@ def get_audio(family_id: int, postcard_id: int, session: Session = Depends(get_s
 def elder_message(token: str, body: ElderMessageIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     elder = elder_for_token(session, token)
     recipient = member_in_family(session, elder.family_id, body.to_member_id)
-    if recipient.role not in REPLY_ROLES:
+    if recipient.role not in ADULT_ROLES:
         raise HTTPException(422, "messages from here go to the grown-ups in the family")
     text = (body.text or "").strip()
     if not text and not body.audio:

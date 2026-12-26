@@ -8,9 +8,7 @@
   <link rel="icon" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/img/raag-mark.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/css/fonts.css">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/vintage.css">
@@ -28,6 +26,7 @@
       <button class="btn sm" id="switch-role" type="button">Switch user</button>
       </div>
       <div class="menu-group"><p class="menu-label">Look</p>
+      <select class="lang-select" id="home-lang" aria-label="Language"></select>
       <select class="lang-select" id="theme" aria-label="Theme"></select>
       </div>
       <div class="menu-group"><p class="menu-label">Account</p>
@@ -61,6 +60,7 @@
   <div class="role-gate" id="role-gate" hidden role="dialog" aria-modal="true" aria-labelledby="role-title">
     <div class="role-box">
       <img src="/static/img/raag-mark.png" alt="" width="120" height="120">
+      <select class="lang-select gate-lang" id="gate-lang" aria-label="Language"></select>
       <h1 id="role-title">Who is using this phone?</h1>
       <button class="role-choice" type="button" data-role="admin"><span aria-hidden="true">🧑‍💼</span><span>Family admin</span></button>
       <button class="role-choice" type="button" data-role="user"><span aria-hidden="true">👵</span><span id="role-elder">Grandparent · பாட்டி</span></button>

@@ -1,6 +1,6 @@
 import { html, join, raw, toast } from "../lib.js";
-import { languageName, pickerOptions } from "../languages.js";
-import { deleteButton, editActions, isEditing, memberOptions, nameOf, sharedActions } from "./ui.js";
+import { DEFAULT_LANGUAGE, languageName, pickerOptions } from "../languages.js";
+import { deleteButton, editActions, isEditing, memberOptions, nameOf, phoneField, sharedActions } from "./ui.js";
 
 const ROLE = { me: "You", adult: "Adult", elder: "Parent Raag calls", child: "Child", relative: "Close relative" };
 
@@ -54,7 +54,7 @@ function fields(ctx, role, key, m = {}) {
   const isNew = !m.id;
   const phone = role === "child"
     ? ""
-    : html`<label class="field">${ctx.tr("Phone")}<input name="phone" type="tel" inputmode="tel" value="${m.phone ?? ""}" placeholder="+91 98400 12345" pattern="\\+?[0-9][0-9 \\-]{6,18}" ${role === "elder" || role === "relative" ? "required" : ""}></label>`;
+    : phoneField(m.phone, role === "elder" || role === "relative");
   const elder = role === "elder"
     ? html`
       <label class="field">${ctx.tr("Phone type")}<select name="device_type">
@@ -76,7 +76,7 @@ function fields(ctx, role, key, m = {}) {
     <label class="field">${ctx.tr("What the family calls them")}<input name="form_of_address" value="${m.form_of_address ?? ""}" maxlength="40" placeholder="${role === "elder" ? ctx.prefs().elder_nickname ?? "" : role === "relative" ? "Chitti" : ""}" list="nickname-ideas"></label>
     <datalist id="nickname-ideas">${join((ctx.prefs().nickname_suggestions ?? []).map((n) => html`<option value="${n}"></option>`))}</datalist>
     ${relationField(ctx, role, m.relation)}
-    <label class="field">${ctx.tr("Language they speak")}<select name="language">${raw(pickerOptions(m.language ?? ctx.owner()?.language))}</select></label>
+    <label class="field">${ctx.tr("Language they speak")}<select name="language">${raw(pickerOptions(m.language ?? (role === "elder" ? DEFAULT_LANGUAGE : ctx.owner()?.language)))}</select></label>
     ${phone}${elder}${child}`;
 }
 
@@ -134,19 +134,39 @@ function nudge(ctx) {
   return html`<div class="photo-banner"><span aria-hidden="true">📷</span><div><strong>${ctx.tr("Add a photo for {who}", { who: missing.length === 1 ? nameOf(missing[0]) : ctx.tr("{n} people", { n: missing.length }) })}</strong><small>${ctx.tr("A face next to each name makes {elder}'s page easier to use.")}</small></div><div class="side">${join(missing.slice(0, 4).map((m) => html`<button class="btn sm" data-action="edit" data-key="${memberKey(m)}">${nameOf(m)}</button>`))}</div></div>`;
 }
 
+const ROTA_AREAS = [
+  ["care", "Medicines and health"],
+  ["orders", "Needs and orders"],
+  ["bills", "Bills"],
+];
+
+function rotaSection(ctx) {
+  const helpers = ctx.members("me", "adult");
+  if (helpers.length < 2) return "";
+  const rota = ctx.data.rota ?? {};
+  const pick = (area) => html`<select name="${area}"><option value="">${ctx.tr("Everyone")}</option>${join(helpers.map((m) => html`<option value="${m.id}" ${rota[area] === m.id ? "selected" : ""}>${m.name}</option>`))}</select>`;
+  return html`<h3 class="group-title">${ctx.tr("Who handles what")}</h3>
+    <p class="muted">${ctx.tr("New alerts and requests go to this person first. Urgent ones still go to everyone.")}</p>
+    <form class="form" data-form="rota-save">
+      ${join(ROTA_AREAS.map(([area, label]) => html`<label class="field">${ctx.tr(label)}${pick(area)}</label>`))}
+      <div class="actions full"><button class="btn primary">${ctx.tr("Save")}</button></div>
+    </form>`;
+}
+
 export function membersCard(ctx) {
   watchPhotos(ctx);
   const all = ctx.members();
   const household = all.filter((m) => HOUSEHOLD.includes(m.role));
   const relatives = all.filter((m) => m.role === "relative");
   return html`<div class="card members-card">
-    <h2>👪 ${ctx.tr("Family & close relatives")} <small>${ctx.tr("{n} people", { n: all.length })}</small></h2>
+    <h2>👪 ${ctx.tr("Family & close relatives")} <small>${ctx.count(all.length, "1 person", "{n} people")}</small></h2>
     ${nudge(ctx)}
     <h3 class="group-title">${ctx.tr("Household")}</h3>
     <ul class="rows">${join(household.map((m) => memberRow(ctx, m)))}</ul>
     <h3 class="group-title">${ctx.tr("Close relatives & friends")}</h3>
     ${relatives.length ? html`<ul class="rows">${join(relatives.map((m) => memberRow(ctx, m)))}</ul>` : html`<p class="empty">${ctx.tr("Add aunts, uncles, cousins or a trusted neighbour. {elder} can call them from her page.")}</p>`}
     ${wizard(ctx)}
+    ${rotaSection(ctx)}
   </div>`;
 }
 
@@ -245,6 +265,14 @@ export const memberActions = {
 };
 
 export const memberForms = {
+  "rota-save"(ctx, f, form) {
+    ctx.run(async () => {
+      for (const [area] of ROTA_AREAS) {
+        const id = f.get(area);
+        await ctx.api(`/v1/families/${ctx.familyId}/rota`, { method: "PUT", body: { area, member_id: id ? Number(id) : null } });
+      }
+    }, ctx.tr("Saved."), form.querySelector(".btn.primary"));
+  },
   "member-add"(ctx, f, form) {
     const role = ctx.onboard.role;
     ctx.run(async () => {

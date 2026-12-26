@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session, member_in_family
 from app.languages import Language
-from app.models import Approval, Member, Need, NeedStatus, Role, Shop
+from app.models import ADULT_ROLES, Approval, Member, Need, NeedStatus, Role, Shop
 from app.services import orders
 from app.services.needs import create_need
 
@@ -82,7 +82,7 @@ def _owned(session: Session, model, family_id: int, row_id: int | None, label: s
 
 def _adult(session: Session, family_id: int, member_id: int) -> Member:
     member = member_in_family(session, family_id, member_id)
-    if member.role not in orders.DECIDERS:
+    if member.role not in ADULT_ROLES:
         raise HTTPException(403, "only a family adult can do this")
     return member
 

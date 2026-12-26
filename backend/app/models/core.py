@@ -16,6 +16,9 @@ class Role(StrEnum):
     RELATIVE = "relative"
 
 
+ADULT_ROLES = (Role.ME, Role.ADULT)
+
+
 class DeviceType(StrEnum):
     BASIC_PHONE = "basic_phone"
     SMARTPHONE = "smartphone"
@@ -294,6 +297,7 @@ class Alert(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     handled_by_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
     handled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    assigned_to_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
 
 
 class Notification(Base):

@@ -1,5 +1,5 @@
 import { UI_LANGS, pick } from "./languages.js";
-import { ELDER_THEMES, applyTheme, currentTheme, nextTheme, themeName } from "./themes.js";
+import { ELDER_THEMES, applyTheme, currentTheme, nextTheme, themeLabel } from "./themes.js";
 
 const PAGES = [
   { id: "assistant-card", icon: "💬", label: ["Talk", "பேசு", "बात", "സംസാരം", "কথা বলুন", "વાત", "ಮಾತುಕತೆ", "बोलणे", "କଥାବାର୍ତ୍ତା", "ਗੱਲਬਾਤ", "మాట్లాడు"] },
@@ -110,7 +110,7 @@ app.classList.add("book");
 new MutationObserver(() => refresh()).observe(app, { childList: true });
 const themeButton = document.getElementById("theme-btn");
 const paintTheme = () => {
-  themeButton.textContent = themeName(ELDER_THEMES, currentTheme("elder"), lang());
+  themeButton.textContent = themeLabel(ELDER_THEMES, currentTheme("elder"), lang());
 };
 themeButton.addEventListener("click", () => {
   nextTheme("elder");

@@ -12,7 +12,7 @@ const LANGUAGES = [
   { code: "te-IN", name: "Telugu", native: "తెలుగు" },
 ];
 
-const DEFAULT_LANGUAGE = "ta-IN";
+export const DEFAULT_LANGUAGE = "ta-IN";
 
 const BY_CODE = Object.fromEntries(LANGUAGES.map((l) => [l.code, l]));
 
@@ -35,6 +35,8 @@ export function pickerOptions(selected) {
 
 export const UI_LANGS = ["en-IN", "ta-IN", "hi-IN", "ml-IN", "bn-IN", "gu-IN", "kn-IN", "mr-IN", "od-IN", "pa-IN", "te-IN"];
 export const pick = (row, lang) => row[UI_LANGS.indexOf(lang)] ?? row[0];
+const PARENT = ["your parent", "உங்கள் பெற்றோர்", "अपने माता-पिता", "നിങ്ങളുടെ മാതാപിതാക്കളെ", "আপনার বাবা-মা", "તમારાં માતા-પિતા", "ನಿಮ್ಮ ಪೋಷಕರು", "तुमचे आई-वडील", "ଆପଣଙ୍କ ବାପାମା", "ਆਪਣੇ ਮਾਪਿਆਂ", "మీ తల్లిదండ్రులు"];
+export const parentWord = (lang) => pick(PARENT, lang);
 
 const DATE_NAMES = {
   "pa-IN": {

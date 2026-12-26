@@ -1,14 +1,16 @@
 import secrets
 from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import family_or_404, get_now, get_session, member_in_family, member_out
 from app.languages import Language
 from app.models import (
+    ADULT_ROLES,
     Alert,
     Channel,
     Clip,
@@ -29,7 +31,7 @@ from app.models import (
     Role,
 )
 from app.reminders import manage, schedule as sched
-from app.reminders.engine import ReminderRuleError, validate_reminder
+from app.reminders.engine import ReminderRuleError, reopen_lifted, validate_reminder
 from app.services import dashboard, prefs, refills, reminder_admin
 from app.timeutil import parse_hhmm, to_ist
 
@@ -68,7 +70,7 @@ class MemberPatch(BaseModel):
     form_of_address: str | None = Field(None, max_length=40)
     relation: str | None = Field(None, max_length=40)
     address: str | None = Field(None, max_length=400)
-    max_calls_per_day: int | None = Field(None, ge=1, le=6)
+    max_calls_per_day: int | None = Field(None, ge=1, le=4)
     status: MemberStatus | None = None
     paused_until: date | None = None
     consent_status: ConsentStatus | None = None
@@ -119,10 +121,19 @@ class RefillIn(BaseModel):
     tablets: int = Field(ge=1, le=1000)
 
 
+MEDICINE_TIME = "medicine_time"
+
+
 class ClipIn(BaseModel):
     recorded_by_id: int
-    purpose: str = Field(min_length=1, max_length=32)
+    purpose: Literal["medicine_time", "good_morning"] = MEDICINE_TIME
     text: str = Field(min_length=1, max_length=200)
+
+
+def _medicine_clip_id(session: Session, family_id: int) -> int | None:
+    return session.scalar(
+        select(Clip.id).where(Clip.family_id == family_id, Clip.purpose == MEDICINE_TIME).order_by(Clip.id.desc()).limit(1)
+    )
 
 
 def _today(now: datetime) -> date:
@@ -143,7 +154,7 @@ def _check_child(session: Session, family_id: int, body: MemberIn) -> None:
     if not body.parent_consent or body.parent_id is None:
         raise HTTPException(422, "a parent's consent is needed before saving a child's details")
     parent = member_in_family(session, family_id, body.parent_id)
-    if parent.role not in (Role.ME, Role.ADULT):
+    if parent.role not in ADULT_ROLES:
         raise HTTPException(422, "the consenting parent must be an adult in the family")
     if body.birth_date is None:
         raise HTTPException(422, "a child needs a birth date")
@@ -230,6 +241,8 @@ def patch_member(family_id: int, member_id: int, body: MemberPatch, session: Ses
     _check_patch(member, changes)
     for key, value in changes.items():
         setattr(member, key, value)
+    if changes.keys() & {"paused_until", "status"}:
+        reopen_lifted(session, member, now)
     session.commit()
     return member_out(member, _today(now))
 
@@ -271,6 +284,13 @@ def add_clip(family_id: int, body: ClipIn, session: Session = Depends(get_sessio
     member_in_family(session, family_id, body.recorded_by_id)
     clip = Clip(family_id=family_id, **body.model_dump())
     session.add(clip)
+    session.flush()
+    if clip.purpose == MEDICINE_TIME:
+        session.execute(
+            update(Reminder)
+            .where(Reminder.family_id == family_id, Reminder.kind == ReminderKind.MEDICINE, Reminder.channel == Channel.CALL, Reminder.opening_clip_id.is_(None))
+            .values(opening_clip_id=clip.id)
+        )
     session.commit()
     return {"id": clip.id}
 
@@ -296,7 +316,7 @@ def add_medicine(family_id: int, body: MedicineIn, session: Session = Depends(ge
             schedule={"type": "daily", "times": body.times},
             done_rule=DoneRule.ACK if is_elder else DoneRule.TAP,
             medicine_id=medicine.id,
-            opening_clip_id=body.opening_clip_id,
+            opening_clip_id=body.opening_clip_id or (_medicine_clip_id(session, family_id) if is_elder else None),
         ),
     )
     return {"medicine_id": medicine.id, "reminder_id": reminder.id}

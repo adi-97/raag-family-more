@@ -10,7 +10,7 @@ from app.models import AccountRole
 from app.services import users
 
 FAMILY_PATH = re.compile(r"^/v1/families/(\d+)(?:/|$)")
-VOICE_PATH = re.compile(r"^/v1/(link/[^/]+|families/\d+/members/\d+)/(hear|speak|chat|assist|intake)$")
+VOICE_PATH = re.compile(r"^/v1/(link/[^/]+|families/\d+/members/\d+|families/\d+/setup)(?:/call/\d+)?/(hear|speak|chat|assist|intake|reply|read)$")
 READS = {"GET", "HEAD", "OPTIONS"}
 DEMO_ONLY = {"/v1/sarvam/recent"}
 PER_MINUTE = 30

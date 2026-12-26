@@ -1,6 +1,7 @@
 import { html, istDate, join, rupees } from "../lib.js";
 import { chip, clock, dayText, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions } from "./ui.js";
 import { describe, readSchedule, repeatOf, scheduleFields } from "./schedule.js";
+import { deleteGreeting, greetingActions, greetingForms, greetingsCard, isGreetingKey, loadGreetings } from "./greetings.js";
 
 export const KIND = {
   medicine: "💊", check_in: "☎️", vaccine: "💉", appointment: "🩺", fee: "🏫", bill: "🧾", school: "🎒", brief: "📝", greeting: "🎉",
@@ -8,7 +9,7 @@ export const KIND = {
 };
 const ADDABLE = [
   ["appointment", "Doctor appointment"], ["other", "Task or errand"], ["household", "Home chore or repair"], ["renewal", "Renewal (insurance, licence)"], ["vaccine", "Vaccine"],
-  ["school", "School"], ["fee", "Fee"], ["greeting", "Birthday or anniversary"], ["video_call", "Family video call"], ["habit", "Habit (walk, water)"],
+  ["school", "School"], ["fee", "Fee"], ["video_call", "Family video call"], ["habit", "Habit (walk, water)"],
 ];
 const GROUPS = [
   ["health", "🩺", "Health"], ["bills", "🏠", "Bills & home"], ["kids", "🎒", "Kids"], ["family", "💛", "Family"], ["other", "📌", "Other"],
@@ -16,7 +17,7 @@ const GROUPS = [
 const MANAGED = { medicine: ["medical", "Edit in Medical"], bill: ["bills", "Edit in Bills"] };
 
 const key = (r) => `reminder:${r.id}`;
-const reminders = (ctx) => ctx.extra.reminders ?? [];
+const reminders = (ctx) => (ctx.extra.reminders ?? []).filter((r) => r.kind !== "greeting");
 
 function channelFor(ctx, memberId) {
   const m = ctx.data.members.find((x) => x.id === memberId);
@@ -98,12 +99,16 @@ const url = (ctx, id) => `/v1/families/${ctx.familyId}/reminders${id ? `/${id}` 
 export default {
   id: "reminders",
   label: "Reminders",
-  load: (ctx) => ctx.api(url(ctx)),
+  async load(ctx) {
+    const [list, greetings] = await Promise.all([ctx.api(url(ctx)), loadGreetings(ctx)]);
+    return Object.assign(list, { greetings });
+  },
   render(ctx) {
     return html`
       <div class="cols">
         <div class="grid">${groups(ctx)}</div>
         <div class="grid sticky">
+          ${greetingsCard(ctx)}
           <div class="card"><h2>${ctx.tr("Add a reminder")}</h2>${addForm(ctx)}</div>
           <div class="card"><h2>${ctx.tr("Coming up")} <small>${ctx.tr("Next few days")}</small></h2>${upcomingList(ctx)}</div>
         </div>
@@ -111,6 +116,7 @@ export default {
   },
   actions: {
     ...sharedActions,
+    ...greetingActions,
     done(ctx, d) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/events/${d.id}/done`, { method: "POST" }), ctx.tr("Marked done."));
     },
@@ -119,11 +125,13 @@ export default {
       ctx.run(() => ctx.api(url(ctx, d.id), { method: "PATCH", body: { active } }), active ? ctx.tr("Resumed.") : ctx.tr("Paused. No reminders until you resume."), b);
     },
     delete(ctx, d, b) {
+      if (isGreetingKey(d.key)) return deleteGreeting(ctx, d.key, b);
       ctx.confirming = null;
       ctx.run(() => ctx.api(url(ctx, d.key.split(":")[1]), { method: "DELETE" }), ctx.tr("Reminder removed."), b);
     },
   },
   forms: {
+    ...greetingForms,
     add(ctx, f, form) {
       const reminded = Number(f.get("reminded"));
       ctx.run(async () => {

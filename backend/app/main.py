@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app import features, sarvam
 from app.api import families, guard, link, sim, system
 from app.db import init_db, make_engine, make_session_factory
-from app.providers import SimulatorProvider
+from app.providers import RoutingProvider
 from app.worker import Clock, start_background
 
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
@@ -62,7 +62,7 @@ def create_app(database_url: str | None = None, run_worker: bool | None = None) 
     db_engine = make_engine(database_url)
     init_db(db_engine)
     factory = make_session_factory(db_engine)
-    clock, provider = Clock(), SimulatorProvider()
+    clock, provider = Clock(), RoutingProvider()
     if run_worker is None:
         run_worker = os.environ.get("RUN_WORKER", "1") == "1"
     demo_mode = os.environ.get("DEMO_MODE", "1") == "1"

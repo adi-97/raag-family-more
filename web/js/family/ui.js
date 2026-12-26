@@ -52,6 +52,11 @@ export function chip(status, tones = TONE, words = WORDS) {
 
 export const empty = (text) => html`<p class="empty">${tr(text)}</p>`;
 
+const PHONE_PATTERN = "\\+?[0-9][0-9 \\-]{6,18}";
+
+export const phoneField = (value = "", required = false) =>
+  html`<label class="field">${tr("Phone")}<input name="phone" type="tel" inputmode="tel" value="${value ?? ""}" placeholder="+91 98400 12345" pattern="${PHONE_PATTERN}" ${required ? "required" : ""}></label>`;
+
 export const nameOf = (m) => m.form_of_address || m.name;
 
 export function memberOptions(members, selected) {

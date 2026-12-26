@@ -103,6 +103,7 @@ export function renderPhone(call, children) {
       <h2><span><span class="ring">📞</span> ${tr(PURPOSE_LABEL[call.purpose] ?? call.purpose)}</span><small class="muted">${call.purpose === "shop_order" ? tr("for {name}", { name: call.member }) : tr("to {name}", { name: call.member })}${call.attempt > 1 ? ` · ${tr("try {n}", { n: call.attempt })}` : ""}</small></h2>
       <button type="button" class="btn primary play-call" data-action="play-call" data-call="${call.id}">🔊 ${tr("Hear the call in {language}", { language: langOf(s) })}</button>
       ${say("Helper", s.greeting)}
+      ${join((Array.isArray(s.lines) ? s.lines : []).map((line) => say("Helper", line)))}
       ${s.family_message ? say("Family message", s.family_message.text, "family") : ""}
       ${say("Message", s.message)}
       ${s.safety_refresh ? say("Safety basics", s.safety_refresh) : ""}

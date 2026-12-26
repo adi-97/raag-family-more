@@ -1,5 +1,7 @@
 import { html, istDate, join, rupees } from "../lib.js";
 import { agoText, clock } from "./ui.js";
+import { setupActions, setupCard } from "./setup.js";
+import { talkSetupActions, talkSetupCard, talkSetupForms } from "./talk-setup.js";
 
 function elderBanner(ctx) {
   const elders = ctx.members("elder");
@@ -80,8 +82,8 @@ function sectionStats(ctx) {
           tab: "today",
           icon: "☀️",
           title: ctx.t.today,
-          stat: openAlerts ? (openAlerts > 1 ? ctx.tr("{n} alerts open", { n: openAlerts }) : ctx.tr("{n} alert open", { n: openAlerts })) : ctx.tr("All calm · 0 alerts"),
-          sub: openApprovals ? ctx.tr("{n} approval waiting", { n: openApprovals }) : ctx.tr("{n} items scheduled today", { n: dueToday }),
+          stat: openAlerts ? ctx.count(openAlerts, "{n} alert open", "{n} alerts open") : ctx.tr("All calm · 0 alerts"),
+          sub: openApprovals ? ctx.count(openApprovals, "{n} approval waiting", "{n} approvals waiting") : ctx.count(dueToday, "{n} item scheduled today", "{n} items scheduled today"),
           badge: openAlerts + openApprovals,
           urgent: openAlerts > 0,
         },
@@ -89,7 +91,7 @@ function sectionStats(ctx) {
           tab: "calls",
           icon: "📞",
           title: ctx.t.calls ?? "Calls to parents",
-          stat: liveCalls ? ctx.tr("Phone ringing now!") : d.calls.length === 1 ? ctx.tr("{n} recent call", { n: 1 }) : ctx.tr("{n} recent calls", { n: d.calls.length }),
+          stat: liveCalls ? ctx.tr("Phone ringing now!") : ctx.count(d.calls.length, "{n} recent call", "{n} recent calls"),
           sub: ctx.tr("Last family chat: {when}", { when: agoText(lastTalk) }),
           badge: liveCalls,
           urgent: liveCalls > 0,
@@ -111,7 +113,7 @@ function sectionStats(ctx) {
           tab: "medical",
           icon: "🩺",
           title: ctx.t.medical ?? "Medical records",
-          stat: latestBp ? ctx.tr("Latest BP: {bp}", { bp: latestBp.label }) : medItems.length === 1 ? ctx.tr("{n} medicine dose today", { n: 1 }) : ctx.tr("{n} medicine doses today", { n: medItems.length }),
+          stat: latestBp ? ctx.tr("Latest BP: {bp}", { bp: latestBp.label }) : ctx.count(medItems.length, "{n} medicine dose today", "{n} medicine doses today"),
           sub: ctx.tr("Blood group, allergies, visits & prescriptions"),
           badge: 0,
         },
@@ -124,7 +126,7 @@ function sectionStats(ctx) {
           tab: "bills",
           icon: "🧾",
           title: ctx.t.bills ?? "House bills",
-          stat: dueSoonBills ? ctx.tr("{n} due soon or overdue", { n: dueSoonBills }) : ctx.tr("{n} tracked bills", { n: billsList.length }),
+          stat: dueSoonBills ? ctx.tr("{n} due soon or overdue", { n: dueSoonBills }) : ctx.count(billsList.length, "{n} tracked bill", "{n} tracked bills"),
           sub: billsData.month_total_paise ? ctx.tr("~{amount} / month avg", { amount: rupees(billsData.month_total_paise) }) : ctx.tr("Auto-advances due dates when paid"),
           badge: overdueBills,
           urgent: overdueBills > 0,
@@ -134,14 +136,14 @@ function sectionStats(ctx) {
           icon: "💰",
           title: ctx.t.expenses ?? "Expenses",
           stat: ctx.tr("{amount} this month", { amount: rupees(monthSpent) }),
-          sub: expCount === 1 ? ctx.tr("{n} logged entry", { n: 1 }) : ctx.tr("{n} logged entries", { n: expCount }),
+          sub: ctx.count(expCount, "{n} logged entry", "{n} logged entries"),
           badge: 0,
         },
         {
           tab: "orders",
           icon: "🛒",
           title: ctx.t.orders ?? "Needs & orders",
-          stat: openNeeds ? (openNeeds > 1 ? ctx.tr("{n} new requests from parent", { n: openNeeds }) : ctx.tr("{n} new request from parent", { n: openNeeds })) : activeOrders === 1 ? ctx.tr("{n} active order", { n: 1 }) : ctx.tr("{n} active orders", { n: activeOrders }),
+          stat: openNeeds ? ctx.count(openNeeds, "{n} new request from parent", "{n} new requests from parent") : ctx.count(activeOrders, "{n} active order", "{n} active orders"),
           sub: openApprovals ? ctx.tr("{n} waiting for family approval", { n: openApprovals }) : ctx.tr("Address withheld until approved"),
           badge: openNeeds + openApprovals,
         },
@@ -154,7 +156,7 @@ function sectionStats(ctx) {
           tab: "family",
           icon: "👪",
           title: ctx.t.family ?? "Family",
-          stat: ctx.tr("{n} family members", { n: membersCount }),
+          stat: ctx.count(membersCount, "{n} family member", "{n} family members"),
           sub: ctx.tr("Send voice postcards & listen to {elder}'s stories"),
           badge: 0,
         },
@@ -202,6 +204,8 @@ function renderCard(item) {
 export default {
   id: "home",
   label: "Home",
+  actions: { ...setupActions, ...talkSetupActions },
+  forms: talkSetupForms,
   async load(ctx) {
     const month = ctx.todayIst().slice(0, 7);
     const [liveCalls, bills, expenses] = await Promise.all([
@@ -217,6 +221,8 @@ export default {
       <div class="hub castle">
         <div class="castle-gate" aria-hidden="true"><span class="leaf left"></span><span class="leaf right"></span></div>
         <div class="castle-towers" aria-hidden="true"><span class="tower left"></span><span class="tower right"></span></div>
+        ${talkSetupCard(ctx)}
+        ${setupCard(ctx)}
         ${elderBanner(ctx)}
         ${join(
           groups.map(

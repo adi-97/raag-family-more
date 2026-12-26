@@ -4,7 +4,7 @@ import { handOff, registerHandoff } from "./handoff.js";
 import { shortDate } from "./schedule.js";
 import { chip, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions } from "./ui.js";
 
-const CATEGORIES = [
+export const CATEGORIES = [
   ["electricity", "⚡", "Electricity"], ["water", "💧", "Water"], ["gas", "🔥", "Cooking gas"], ["internet", "🌐", "Internet"],
   ["phone", "📱", "Phone"], ["rent", "🏠", "Rent"], ["maintenance", "🧰", "Maintenance"], ["property_tax", "🏛️", "Property tax"],
   ["insurance", "🛡️", "Insurance"], ["other", "🧾", "Other"],

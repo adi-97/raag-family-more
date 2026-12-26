@@ -1,5 +1,5 @@
 import { $, AUTH_TOKEN_KEY, api, dayLabel, fill, html, istDate, join, time12, toast, wireMenus } from "../lib.js";
-import { pickerOptions, storedLanguage } from "../languages.js";
+import { parentWord, pickerOptions, storedLanguage } from "../languages.js";
 import { familyStrings } from "./i18n.js";
 import { translated } from "./catalog.js";
 import { watchReturns } from "./handoff.js";
@@ -98,7 +98,8 @@ const ctx = {
     return m ? m.form_of_address || m.name : "";
   },
   members(...roles) {
-    return (ctx.data?.members ?? []).filter((m) => !roles.length || roles.includes(m.role));
+    const all = ctx.data?.members ?? [];
+    return roles.length ? roles.flatMap((role) => all.filter((m) => m.role === role)) : all;
   },
   todayIst() {
     return istDate(ctx.nowIst);
@@ -111,13 +112,16 @@ const ctx = {
   },
   elderName() {
     const elder = ctx.members("elder")[0];
-    return elder?.form_of_address || elder?.name || ctx.prefs().elder_nickname || "";
+    return elder ? elder.form_of_address || elder.name : parentWord(ctx.lang);
   },
   say(text, vars = {}) {
-    return fill(text, { elder: ctx.elderName(), assistant: ctx.prefs().assistant_name ?? "", ...vars });
+    return fill(text, { elder: ctx.elderName(), assistant: ctx.prefs().assistant_name || "Sneham", ...vars });
   },
   tr(text, vars = {}) {
     return ctx.say(translated(text, ctx.lang), vars);
+  },
+  count(n, one, many) {
+    return ctx.tr(n === 1 ? one : many, { n });
   },
 };
 ctx.t = familyStrings(ctx.lang);
@@ -469,17 +473,21 @@ document.addEventListener("submit", (ev) => {
   handler(ctx, new FormData(form), form);
 });
 
-$("#lang").addEventListener("change", (ev) => {
-  ctx.lang = ev.target.value;
+function setLanguage(lang) {
+  if (!lang || lang === ctx.lang) return;
+  ctx.lang = lang;
+  $("#lang").value = lang;
   fillPicker($("#theme"), "family", ctx.lang);
   ctx.t = familyStrings(ctx.lang);
-window.__raagCtx = ctx;
   localStorage.setItem(LANG_KEY, ctx.lang);
   renderChrome();
   renderHeader();
   renderSectionBanner();
   renderPage(true);
-});
+}
+ctx.setLanguage = setLanguage;
+
+$("#lang").addEventListener("change", (ev) => setLanguage(ev.target.value));
 
 $("#seed").addEventListener("click", (ev) => seedDemo(ev.currentTarget));
 

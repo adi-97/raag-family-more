@@ -123,6 +123,15 @@ async function heard(ctx, button, id) {
   return text;
 }
 
+function ringingCard(ctx) {
+  const calls = ctx.data.app_calls ?? [];
+  if (!calls.length) return "";
+  const name = (id) => ctx.members("elder").find((m) => m.id === id)?.name ?? "";
+  return html`<div class="card"><h2>📱 ${ctx.tr("Raag call")}</h2><div class="rows">${join(
+    calls.map((c) => html`<div class="row"><div class="main"><strong>${c.answered ? ctx.tr("{name} is on the call", { name: name(c.member_id) }) : ctx.tr("Ringing on {name}'s phone", { name: name(c.member_id) })}</strong><small>${ctx.tr("She answers in Raag. Her replies are saved when she hangs up.")}</small></div></div>`),
+  )}</div></div>`;
+}
+
 const callOf = (el) => el.closest(".phone")?.dataset.call;
 
 export default {
@@ -140,7 +149,7 @@ export default {
           </div>
           <div class="card"><h2>${ctx.tr("Assistant calls")} <small>${ctx.tr("Reminders, check-ins and orders")}</small></h2>${history(ctx)}</div>
         </div>
-        <div class="grid">${live.length ? renderPhone(live[0], ctx.members("child")) : ""}${speakPanel(ctx)}</div>
+        <div class="grid">${live.length ? renderPhone(live[0], ctx.members("child")) : ringingCard(ctx)}${speakPanel(ctx)}</div>
       </div>`;
   },
   actions: {

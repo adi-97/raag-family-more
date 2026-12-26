@@ -120,3 +120,7 @@ def record_call_result(session: Session, call_id: int, result: CallResult, now: 
             purpose.on_gave_up(session, call, result.outcome, now)
     session.commit()
     return call
+
+
+def call_language(call: Call, member: Member) -> str:
+    return (call.script or {}).get("language") or member.language

@@ -21,6 +21,11 @@ FEATURE_MODULES = [
     "app.services.prefs",
     "app.services.refills",
     "app.services.todos",
+    "app.services.greetings",
+    "app.services.rota",
+    "app.services.summary",
+    "app.services.resources",
+    "app.services.app_call",
 ]
 
 ROUTER_MODULES = [
@@ -41,6 +46,10 @@ ROUTER_MODULES = [
     "app.api.intake",
     "app.api.activity",
     "app.api.kids",
+    "app.api.rota",
+    "app.api.greetings",
+    "app.api.ring",
+    "app.api.setup_talk",
 ]
 
 _loaded: list = []
