@@ -1,4 +1,4 @@
-import { $, AUTH_TOKEN_KEY, api, html, istDate, join, toast, wireMenus } from "./lib.js";
+import { $, AUTH_TOKEN_KEY, api, html, istDate, join, raw, toast, wireMenus } from "./lib.js";
 import { helpButton, tour } from "./tour.js";
 import { HOME_TOUR } from "./tours.js";
 import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "./themes.js";
@@ -31,6 +31,9 @@ const WORDS = {
   admin: ["Family admin", "குடும்ப நிர்வாகி", "परिवार व्यवस्थापक", "കുടുംബ അഡ്മിൻ", "পরিবার প্রশাসক", "પરિવાર સંચાલક", "ಕುಟುಂಬ ನಿರ್ವಾಹಕಿ", "कुटुंब प्रशासक", "ପରିବାର ପ୍ରଶାସିକା", "ਪਰਿਵਾਰਕ ਪ੍ਰਬੰਧਕ", "కుటుంబ నిర్వాహకురాలు"],
   grand: ["Grandparent", "தாத்தா/பாட்டி", "दादी/नानी", "മുത്തശ്ശി/മുത്തശ്ശി (അമ്മൂമ്മ/മുത്തശ്ശി)", "দাদী/দিদা/নানী/ঠাকুমা", "દાદી/નાની", "ಅಜ್ಜಿ/ಅಜ್ಜಿ", "आजी/आजी आई", "ଜେଜେମା/ଜେଜେମା'", "ਦਾਦੀ/ਨਾਨੀ", "తాతయ్య/నానమ్మ"],
   tagline: ["Where care sounds like family.", "அங்கு கவனிப்பு என்பது குடும்பம் போல ஒலிக்கிறது.", "जहाँ देखभाल परिवार जैसी लगती है।", "കരുതൽ ഒരു കുടുംബം പോലെ തോന്നുന്നിടത്ത്.", "যেখানে যত্নকে পরিবারের মতো মনে হয়।", "જ્યાં સંભાળ પરિવાર જેવી લાગે છે.", "ಯಾವಲ್ಲಿ ಕಾಳಜಿಯು ಕುಟುಂಬದಂತೆ ಭಾಸವಾಗುತ್ತದೆಯೋ.", "जिथे काळजी कुटुंबासारखी वाटते.", "ଯେଉଁଠାରେ ଯତ୍ନ ପରିବାର ପରି ଶୁଣାଯାଏ।", "ਜਿੱਥੇ ਦੇਖਭਾਲ ਪਰਿਵਾਰ ਵਰਗੀ ਲੱਗਦੀ ਹੈ।", "సంరక్షణ అనేది కుటుంబంలా అనిపించే చోట."],
+  createAccount: ["Create account", "கணக்கை உருவாக்கு", "खाता बनाएँ", "അക്കൗണ്ട് സൃഷ്ടിക്കുക", "অ্যাকাউন্ট তৈরি করুন", "ખાતું બનાવો", "ಖಾತೆ ರಚಿಸಿ", "खाते तयार करा", "ଖାତା ତିଆରି କରନ୍ତୁ", "ਖਾਤਾ ਬਣਾਓ", "ఖాతా సృష్టించండి"],
+  signedIn: ["Signed in.", "உள்நுழைந்தீர்கள்.", "साइन इन हो गया।", "സൈൻ ഇൻ ചെയ്തു.", "সাইন ইন হয়েছে।", "સાઇન ઇન થયું.", "ಸೈನ್ ಇನ್ ಆಗಿದೆ.", "साइन इन झाले.", "ସାଇନ୍ ଇନ୍ ହେଲା।", "ਸਾਈਨ ਇਨ ਹੋ ਗਿਆ।", "సైన్ ఇన్ అయింది."],
+  accountCreated: ["Account created.", "கணக்கு உருவாக்கப்பட்டது.", "खाता बन गया।", "അക്കൗണ്ട് സൃഷ്ടിച്ചു.", "অ্যাকাউন্ট তৈরি হয়েছে।", "ખાતું બન્યું.", "ಖಾತೆ ರಚಿಸಲಾಗಿದೆ.", "खाते तयार झाले.", "ଖାତା ତିଆରି ହେଲା।", "ਖਾਤਾ ਬਣ ਗਿਆ।", "ఖాతా సృష్టించబడింది."],
 };
 const LANG = storedLanguage("familyLang");
 const T = localize(WORDS, LANG);
@@ -104,11 +107,92 @@ function chooseRole(role) {
   tour("home", HOME_TOUR, { lang: LANG, names: tourNames() });
 }
 
+function inviteFromUrl() {
+  return new URLSearchParams(location.search).get("invite")?.trim() || "";
+}
+
+let authMode = inviteFromUrl() ? "register" : "login";
+
+function renderHomeAuth(user) {
+  const box = $("#home-auth");
+  const courtyard = $(".courtyard");
+  if (!box) return;
+  if (user) {
+    box.hidden = true;
+    box.innerHTML = "";
+    if (courtyard) courtyard.hidden = false;
+    return;
+  }
+  const prefill = inviteFromUrl();
+  if (courtyard) courtyard.hidden = true;
+  box.hidden = false;
+  box.innerHTML = html`
+    <div class="home-auth-card">
+      <div class="home-auth-tabs">
+        <button type="button" class="btn sm ${authMode === "login" ? "primary" : ""}" data-auth-mode="login">${T.signIn}</button>
+        <button type="button" class="btn sm ${authMode === "register" ? "primary" : ""}" data-auth-mode="register">${T.createAccount}</button>
+      </div>
+      ${authMode === "login"
+        ? html`
+          <form class="home-auth-form" data-home-auth="login">
+            <label class="field">Email<input name="email" type="email" placeholder="priya@example.com" required></label>
+            <label class="field">Password<input name="password" type="password" placeholder="••••••••" required></label>
+            <div class="home-auth-actions"><button class="btn primary">${T.signIn}</button></div>
+          </form>`
+        : html`
+          <form class="home-auth-form" data-home-auth="register">
+            <label class="field">Name<input name="name" placeholder="Priya" required maxlength="120"></label>
+            <label class="field">Email<input name="email" type="email" placeholder="priya@example.com" required></label>
+            <label class="field">Password (8+ chars)<input name="password" type="password" minlength="8" placeholder="At least 8 characters" required></label>
+            <label class="field">Language<select name="language">${raw(pickerOptions(LANG))}</select></label>
+            <label class="field">Invite token (optional)<input name="invite_code" value="${prefill}" placeholder="Leave blank to create family"></label>
+            <div class="home-auth-actions"><button class="btn primary">${T.createAccount}</button></div>
+          </form>`}
+    </div>`.__html;
+}
+
+async function submitHomeAuth(form) {
+  const kind = form.dataset.homeAuth;
+  const f = new FormData(form);
+  const btn = form.querySelector("button[type=submit], .btn.primary");
+  btn?.classList.add("busy");
+  try {
+    const familyId = Number(localStorage.getItem("familyId")) || null;
+    const res = kind === "login"
+      ? await api("/v1/auth/login", { method: "POST", body: { email: f.get("email"), password: f.get("password") } })
+      : await api("/v1/auth/register", {
+          method: "POST",
+          body: {
+            name: f.get("name"),
+            email: f.get("email"),
+            password: f.get("password"),
+            language: f.get("language"),
+            claim_family_id: familyId,
+            invite_code: String(f.get("invite_code") || "").trim() || null,
+          },
+        });
+    localStorage.setItem(AUTH_TOKEN_KEY, res.token);
+    localStorage.setItem(ROLE_KEY, "admin");
+    const fams = res.user?.families ?? [];
+    const active = fams.find((x) => x.family_id === familyId) ?? fams[0] ?? null;
+    if (active?.family_id) {
+      localStorage.setItem("familyId", String(active.family_id));
+    }
+    toast(kind === "login" ? T.signedIn : T.accountCreated);
+    location.assign(active?.elder_link ?? "/family");
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn?.classList.remove("busy");
+  }
+}
+
 async function showAccount() {
   const user = localStorage.getItem(AUTH_TOKEN_KEY) ? (await api("/v1/auth/me").catch(() => null))?.user : null;
   if (!user) localStorage.removeItem(AUTH_TOKEN_KEY);
   $("#account").textContent = user ? `👤 ${user.name}` : `🔐 ${T.signIn}`;
   $("#signout").hidden = !user;
+  renderHomeAuth(user);
 }
 
 async function signOut() {
@@ -175,6 +259,18 @@ const tourNames = () => ({ elder: localStorage.getItem("elderName") ?? "" });
 
 $("#start-demo").addEventListener("click", (ev) => startDemo(ev.currentTarget));
 $("#signout").addEventListener("click", signOut);
+$("#home-auth")?.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-auth-mode]");
+  if (!btn) return;
+  authMode = btn.dataset.authMode;
+  renderHomeAuth(null);
+});
+$("#home-auth")?.addEventListener("submit", (ev) => {
+  const form = ev.target.closest("form[data-home-auth]");
+  if (!form) return;
+  ev.preventDefault();
+  submitHomeAuth(form);
+});
 paintStatic();
 wireMenus();
 applyTheme("family");
@@ -187,10 +283,6 @@ $("#role-gate").addEventListener("click", (ev) => {
   if (choice) chooseRole(choice.dataset.role);
 });
 
-const role = localStorage.getItem(ROLE_KEY);
-if (role === "user" && freshLaunch()) location.replace(elderHref());
-else {
-  showGate(!role);
-  $("#menu-help").append(helpButton(LANG, () => tour("home", HOME_TOUR, { lang: LANG, force: true, names: tourNames() })));
-  boot().then(() => role && tour("home", HOME_TOUR, { lang: LANG, names: tourNames() }));
-}
+showGate(false);
+$("#menu-help").append(helpButton(LANG, () => tour("home", HOME_TOUR, { lang: LANG, force: true, names: tourNames() })));
+boot();

@@ -19,41 +19,32 @@ function inviteFromUrl() {
   return new URLSearchParams(location.search).get("invite")?.trim() || "";
 }
 
-function authLanding(ctx) {
+export function authLanding(ctx) {
   const prefill = inviteFromUrl();
-  const claimNote = ctx.familyId && !prefill
-    ? html`<p class="chip ok" style="justify-self:start">✓ ${ctx.tr("Active demo family #{id} will be linked to your new account", { id: ctx.familyId })}</p>`
-    : "";
+  const mode = ctx.authMode ?? (prefill ? "register" : "login");
   return html`
-    <div class="auth-shell">
-      <div class="card tint-card-blue">
-        <h2>🔐 ${ctx.tr("User Accounts & Family Access")}</h2>
-        <p class="muted">${ctx.tr("Create an account to claim ownership of a family, invite co-caregivers with role permissions, and manage active sessions across devices.")}</p>
-        ${claimNote}
-      </div>
-
-      <div class="auth-grid">
-        <div class="card">
-          <h2>${ctx.tr("Sign in")}</h2>
-          <form class="form" data-form="auth-login">
-            <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
-            <label class="field full">${ctx.tr("Password")}<input name="password" type="password" placeholder="••••••••" required></label>
-            <div class="actions"><button class="btn primary">${ctx.tr("Sign in")}</button></div>
-          </form>
+    <div class="auth-shell" style="max-width:440px">
+      <div class="card">
+        <div style="display:flex;gap:8px;margin-bottom:16px">
+          <button type="button" class="btn sm ${mode === "login" ? "primary" : ""}" data-action="auth-tab" data-mode="login">${ctx.tr("Sign in")}</button>
+          <button type="button" class="btn sm ${mode === "register" ? "primary" : ""}" data-action="auth-tab" data-mode="register">${ctx.tr("Create account")}</button>
         </div>
-
-        <div class="card">
-          <h2>${ctx.tr("Create account")}</h2>
-          <form class="form" data-form="auth-register">
-            <label class="field">${ctx.tr("Your name")}<input name="name" placeholder="Priya" required maxlength="120"></label>
-            <label class="field">${ctx.tr("Language")}<select name="language">${raw(pickerOptions(ctx.lang))}</select></label>
-            <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
-            <label class="field">${ctx.tr("Phone (optional)")}<input name="phone" type="tel" placeholder="+91 98400 12345"></label>
-            <label class="field">${ctx.tr("Password (8+ chars)")}<input name="password" type="password" minlength="8" placeholder="${ctx.tr("At least 8 characters")}" required></label>
-            <label class="field full">${ctx.tr("Invite token (optional — leave blank to create/claim family)")}<input name="invite_code" value="${prefill}" placeholder="${ctx.tr("Paste token if joining an existing family")}"></label>
-            <div class="actions"><button class="btn primary">${ctx.tr("Create account")}</button></div>
-          </form>
-        </div>
+        ${mode === "login"
+          ? html`
+            <form class="form" data-form="auth-login">
+              <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
+              <label class="field full">${ctx.tr("Password")}<input name="password" type="password" placeholder="••••••••" required></label>
+              <div class="actions full"><button class="btn primary">${ctx.tr("Sign in")}</button></div>
+            </form>`
+          : html`
+            <form class="form" data-form="auth-register">
+              <label class="field full">${ctx.tr("Your name")}<input name="name" placeholder="Priya" required maxlength="120"></label>
+              <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
+              <label class="field full">${ctx.tr("Password (8+ chars)")}<input name="password" type="password" minlength="8" placeholder="${ctx.tr("At least 8 characters")}" required></label>
+              <label class="field full">${ctx.tr("Language")}<select name="language">${raw(pickerOptions(ctx.lang))}</select></label>
+              <label class="field full">${ctx.tr("Invite token (optional)")}<input name="invite_code" value="${prefill}" placeholder="${ctx.tr("Leave blank to create a new family")}"></label>
+              <div class="actions full"><button class="btn primary">${ctx.tr("Create account")}</button></div>
+            </form>`}
       </div>
     </div>`;
 }
@@ -264,13 +255,15 @@ function sessionsCard(ctx, sessions) {
 async function applyAuthResult(ctx, res) {
   localStorage.setItem(AUTH_TOKEN_KEY, res.token);
   ctx.authUser = res.user;
+  ctx.authMode = null;
   const fams = res.user?.families ?? [];
-  const hasCurrent = ctx.familyId && fams.some((f) => f.family_id === ctx.familyId);
-  if (!hasCurrent && fams[0]?.family_id) {
-    ctx.familyId = fams[0].family_id;
-    localStorage.setItem("familyId", String(ctx.familyId));
+  const active = fams.find((f) => f.family_id === ctx.familyId) ?? fams[0] ?? null;
+  if (active?.family_id) {
+    ctx.familyId = active.family_id;
+    localStorage.setItem("familyId", String(active.family_id));
   }
   ctx.extra = {};
+  return active?.elder_link ?? null;
 }
 
 export default {
@@ -317,6 +310,10 @@ export default {
       </div>`;
   },
   actions: {
+    "auth-tab"(ctx, d) {
+      ctx.authMode = d.mode;
+      ctx.render();
+    },
     "user-edit"(ctx, d) {
       ctx.editing = d.key;
       ctx.render();
@@ -391,19 +388,24 @@ export default {
   forms: {
     async "auth-login"(ctx, f, form) {
       let ok = false;
+      let elderLink = null;
       await ctx.run(async () => {
         const res = await ctx.api("/v1/auth/login", {
           method: "POST",
           body: { email: f.get("email"), password: f.get("password") },
         });
-        await applyAuthResult(ctx, res);
+        elderLink = await applyAuthResult(ctx, res);
         form.reset();
         ok = true;
       }, ctx.tr("Signed in."));
-      if (ok) ctx.go("home");
+      if (ok) {
+        if (elderLink) location.assign(elderLink);
+        else ctx.go("home");
+      }
     },
     async "auth-register"(ctx, f, form) {
       let ok = false;
+      let elderLink = null;
       await ctx.run(async () => {
         const code = String(f.get("invite_code") || "").trim() || null;
         const res = await ctx.api("/v1/auth/register", {
@@ -418,12 +420,15 @@ export default {
             invite_code: code,
           },
         });
-        await applyAuthResult(ctx, res);
+        elderLink = await applyAuthResult(ctx, res);
         form.reset();
         ctx.setLanguage(res.user?.language);
         ok = true;
       }, ctx.tr("Account created."));
-      if (ok) ctx.go("home");
+      if (ok) {
+        if (elderLink) location.assign(elderLink);
+        else ctx.go("home");
+      }
     },
     "profile-save"(ctx, f) {
       ctx.run(async () => {

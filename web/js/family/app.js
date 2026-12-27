@@ -16,7 +16,7 @@ import expenses from "./expenses.js";
 import orders from "./orders.js";
 import people from "./people.js";
 import applinks from "./applinks.js";
-import users from "./users.js";
+import users, { authLanding } from "./users.js";
 import kids from "./kids.js";
 import pets from "./pets.js";
 import settings from "./settings.js";
@@ -247,20 +247,9 @@ function renderSectionBar() {
 
 function welcomeScreen() {
   return html`
-    <div class="welcome-hero card">
-      <div class="welcome-copy">
-        <span class="chip warn">${ctx.tr("Interactive Demo Ready")}</span>
-        <h2>${ctx.tr("Welcome to Raag")}</h2>
-        <p class="muted">${ctx.tr("Start the demo family to explore Priya's family: Amma in Chennai (Tamil), Rahul, and the kids Arjun and Kavya.")}</p>
-        <div class="welcome-actions">
-          ${ctx.demoMode !== false ? html`<button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.tr("Start demo family")}</button>` : ""}
-          <a class="btn" href="/family/users" data-tab="users">🔐 ${ctx.tr("Sign in / Create account")}</a>
-          <a class="btn" href="/">← ${ctx.tr("Raag Product Overview")}</a>
-        </div>
-      </div>
-      <div class="welcome-preview">
-        ${join(SECTIONS.slice(1).map((sec) => html`<div class="mini-pillar"><strong>${sec.icon} ${ctx.tr(sec.label)}</strong><small>${sec.tabs.map((t) => ctx.pill(t)).join(" · ")}</small></div>`))}
-      </div>
+    <div class="grid" style="gap:14px;justify-items:center">
+      ${ctx.authUser ? "" : authLanding(ctx)}
+      ${ctx.demoMode !== false ? html`<button class="btn sm" type="button" data-action="seed-now">✨ ${ctx.tr("Start demo family")}</button>` : ""}
     </div>`;
 }
 
@@ -506,7 +495,7 @@ document.addEventListener("click", (ev) => {
   if (b.id === "signout") return users.actions["auth-logout"](ctx, b.dataset, b);
   if (b.dataset.jump) return run(() => jumpTo(b.dataset.jump), null, b);
   if (b.dataset.add) return run(() => moveClock(new Date(new Date(ctx.nowIst).getTime() + Number(b.dataset.add) * 60000)), null, b);
-  const action = b.dataset.action && ctx.tab.actions?.[b.dataset.action];
+  const action = b.dataset.action && (ctx.tab.actions?.[b.dataset.action] ?? users.actions?.[b.dataset.action]);
   if (action) action(ctx, b.dataset, b);
 });
 
@@ -523,7 +512,7 @@ document.addEventListener("input", (ev) => {
 
 document.addEventListener("submit", (ev) => {
   const form = ev.target.closest("#page form");
-  const handler = form && ctx.tab.forms?.[form.dataset.form];
+  const handler = form && (ctx.tab.forms?.[form.dataset.form] ?? users.forms?.[form.dataset.form]);
   if (!handler) return;
   ev.preventDefault();
   handler(ctx, new FormData(form), form);
