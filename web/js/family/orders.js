@@ -1,7 +1,7 @@
-import { html, join, raw, rupees, time12 } from "../lib.js";
+import { html, join, raw, rupees } from "../lib.js";
 import { pickerOptions } from "../languages.js";
 import { approvalActions } from "./today.js";
-import { chip, empty, phoneField } from "./ui.js";
+import { chip, clock, empty, phoneField } from "./ui.js";
 
 const STATE = { requested: "warn", awaiting_family: "warn", approved: "warn", calling_shop: "warn", placed: "ok", delivered: "ok", not_delivered: "bad", declined: "mute", failed: "bad" };
 const STATE_WORD = { requested: "asking {elder}", awaiting_family: "needs approval", approved: "approved", calling_shop: "calling shop", placed: "on the way", delivered: "delivered", not_delivered: "not delivered", declined: "declined", failed: "failed" };
@@ -9,12 +9,22 @@ const NEED = { open: "warn", ordering: "warn", handled: "ok", declined: "mute" }
 
 const itemsText = (items) => items.map((i) => `${i.qty ?? 1} × ${i.name}`).join(", ");
 
+const isOpen = (n) => n.status === "open" || n.status === "ordering";
+
+function earlier(ctx) {
+  const rows = (ctx.data.orders?.needs ?? []).filter((n) => !isOpen(n)).sort((a, b) => (b.resolved_at_ist ?? b.created_at_ist).localeCompare(a.resolved_at_ist ?? a.created_at_ist));
+  if (!rows.length) return "";
+  return html`<details><summary>${ctx.tr("Earlier requests")} (${rows.length})</summary><ul class="rows">${join(rows.map((n) => html`
+    <li class="row"><div class="main"><strong>${n.text}</strong><small>${n.member} · ${clock(n.created_at_ist)}${n.resolved_at_ist ? ` · ${ctx.tr("Done {when}", { when: clock(n.resolved_at_ist) })}` : ""}${n.claimed_by ? ` · ${ctx.tr("Done by {name}", { name: n.claimed_by })}` : ""}</small></div>
+    <div class="side">${chip(n.status, NEED, Object.fromEntries(Object.keys(NEED).map((k) => [k, ctx.tr(k)])))}</div></li>`))}</ul></details>`;
+}
+
 function needs(ctx) {
-  const rows = ctx.data.orders?.needs ?? [];
+  const rows = (ctx.data.orders?.needs ?? []).filter(isOpen);
   if (!rows.length) return empty(ctx.tr("No requests. {elder} can say “I need…” on any call."));
   return html`<ul class="rows">${join(rows.map((n) => html`
-    <li class="row"><div class="main"><strong>${n.text}</strong><small>${n.member} · ${time12(n.created_at_ist)}${n.claimed_by ? ` · ${ctx.tr("{name} is handling it", { name: n.claimed_by })}` : n.assigned_to ? ` · ${ctx.tr("For {name}", { name: n.assigned_to })}` : ""}</small></div>
-    <div class="side">${chip(n.status, NEED, Object.fromEntries(Object.keys(NEED).map((k) => [k, ctx.tr(k)])))}${n.status === "open" && !n.claimed_by ? html`<button class="btn sm" data-action="claim" data-id="${n.id}">${ctx.tr("I'll handle it")}</button><button class="btn sm primary" data-action="prefill" data-need="${n.id}" data-text="${n.text}">${ctx.tr("Order")}</button>` : ""}</div></li>`))}</ul>`;
+    <li class="row"><div class="main"><strong>${n.text}</strong><small>${n.member} · ${clock(n.created_at_ist)}${n.claimed_by ? ` · ${ctx.tr("{name} is handling it", { name: n.claimed_by })}` : n.assigned_to ? ` · ${ctx.tr("For {name}", { name: n.assigned_to })}` : ""}</small></div>
+    <div class="side">${chip(n.status, NEED, Object.fromEntries(Object.keys(NEED).map((k) => [k, ctx.tr(k)])))}${n.status === "open" && !n.claimed_by ? html`<button class="btn sm" data-action="claim" data-id="${n.id}">${ctx.tr("I'll handle it")}</button><button class="btn sm primary" data-action="prefill" data-need="${n.id}" data-text="${n.text}">${ctx.tr("Order")}</button>` : ""}${n.status === "open" ? html`<button class="btn sm" data-action="done" data-id="${n.id}">${ctx.tr("Mark done")}</button>` : ""}</div></li>`))}</ul>`;
 }
 
 function orders(ctx) {
@@ -45,16 +55,20 @@ function shopForm(ctx) {
 
 function orderForm(ctx) {
   const shops = (ctx.extra.orders?.shops ?? []).filter((s) => s.consented);
-  if (!shops.length) return html`<p class="muted">${ctx.tr("Add a trusted shop first. Orders only go to shops that agreed.")}</p>`;
+  const prefill = ctx.orderPrefill;
+  if (!shops.length) {
+    return html`${prefill?.item ? html`<p><strong>${ctx.tr("Restock")}: ${prefill.item}</strong></p>` : ""}<p class="muted">${ctx.tr("Add a trusted shop first. Orders only go to shops that agreed.")}</p>`;
+  }
   const elders = ctx.members("elder");
+  const chemist = prefill?.item ? shops.find((s) => s.categories.some((c) => /med|pharm|chem|tablet/i.test(c))) : null;
   return html`
     <form class="form" data-form="order">
-      <input type="hidden" name="need_id" id="order-need">
-      <label class="field">${ctx.tr("For")}<select name="elder_id">${join(elders.map((e) => html`<option value="${e.id}">${e.form_of_address || e.name}</option>`))}</select></label>
-      <label class="field">${ctx.tr("Shop")}<select name="shop_id">${join(shops.map((s) => html`<option value="${s.id}">${s.name} · ${s.categories.join(", ")}</option>`))}</select></label>
-      <label class="field">${ctx.tr("Item")}<input name="item" id="order-item" placeholder="${ctx.tr("masala dosa")}" required></label>
-      <label class="field">${ctx.tr("Quantity")}<input name="qty" type="number" min="1" value="2" required></label>
-      <label class="field">${ctx.tr("Up to ₹")}<input name="limit" type="number" min="1" value="180" required></label>
+      <input type="hidden" name="need_id" id="order-need" value="${prefill?.needId ?? ""}">
+      <label class="field">${ctx.tr("For")}<select name="elder_id">${join(elders.map((e) => html`<option value="${e.id}" ${e.id === prefill?.elderId ? "selected" : ""}>${e.form_of_address || e.name}</option>`))}</select></label>
+      <label class="field">${ctx.tr("Shop")}<select name="shop_id">${join(shops.map((s) => html`<option value="${s.id}" ${chemist && s.id === chemist.id ? "selected" : ""}>${s.name} · ${s.categories.join(", ")}</option>`))}</select></label>
+      <label class="field">${ctx.tr("Item")}<input name="item" id="order-item" value="${prefill?.item ?? ""}" placeholder="${ctx.tr("masala dosa")}" required></label>
+      <label class="field">${ctx.tr("Quantity")}<input name="qty" type="number" min="1" value="${prefill?.qty ?? 2}" required></label>
+      <label class="field">${ctx.tr("Up to ₹")}<input name="limit" type="number" min="1" value="${prefill?.limit ?? 180}" required></label>
       <label class="field" style="align-self:end"><span><input type="checkbox" name="confirmed"> ${ctx.tr("{elder} already said yes")}</span></label>
       <div class="actions"><button class="btn primary">${ctx.tr("Request order")}</button><small class="muted">${ctx.tr("Cash on delivery. Her address is shared only after approval.")}</small></div>
     </form>`;
@@ -69,7 +83,7 @@ export default {
     return html`
       <div class="cols">
         <div class="grid">
-          <div class="card"><h2>${ctx.tr("Requests from parents")}</h2>${needs(ctx)}</div>
+          <div class="card"><h2>${ctx.tr("Requests from parents")}</h2>${needs(ctx)}${earlier(ctx)}</div>
           <div class="card"><h2>${ctx.tr("Orders")}</h2>${orders(ctx)}</div>
         </div>
         <div class="grid">
@@ -83,10 +97,20 @@ export default {
     claim(ctx, d) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/needs/${d.id}/claim`, { method: "POST", body: { member_id: ctx.owner().id } }), ctx.tr("It's yours."));
     },
+    done(ctx, d) {
+      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/needs/${d.id}/status`, { method: "POST", body: { status: "handled", member_id: ctx.owner().id } }), ctx.tr("Done"));
+    },
     prefill(ctx, d) {
-      document.getElementById("order-need").value = d.need;
-      document.getElementById("order-item").value = d.text;
-      document.getElementById("order-item").focus();
+      ctx.orderPrefill = { needId: d.need, item: d.text };
+      const needEl = document.getElementById("order-need");
+      const itemEl = document.getElementById("order-item");
+      if (needEl) needEl.value = d.need;
+      if (itemEl) {
+        itemEl.value = d.text;
+        itemEl.focus();
+      } else {
+        ctx.render();
+      }
     },
   },
   forms: {
@@ -120,6 +144,7 @@ export default {
             elder_confirmed: f.get("confirmed") === "on",
           },
         });
+        ctx.orderPrefill = null;
         form.reset();
         await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
       }, ctx.tr("Order requested."));

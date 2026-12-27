@@ -30,6 +30,7 @@ FEATURE_MODULES = [
     "app.services.documents",
     "app.services.questions",
     "app.services.pets",
+    "app.services.public_demo",
 ]
 
 ROUTER_MODULES = [

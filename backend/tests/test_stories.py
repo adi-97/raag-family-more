@@ -1,29 +1,13 @@
 import base64
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from app.main import create_app
 from app.services import hearing
 from tests.test_hear import FakeTranscriber
+from tests.conftest import wipe
 
 WEBM = "data:audio/webm;base64," + base64.b64encode(b"\x1a\x45\xdf\xa3" + b"\x00" * 200).decode()
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
-
-
-@pytest.fixture
-def demo(client):
-    client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
-    fam = client.post("/v1/demo/seed").json()["id"]
-    members = {m["name"]: m for m in client.get(f"/v1/families/{fam}/dashboard").json()["members"]}
-    return fam, members
 
 
 @pytest.fixture
@@ -118,6 +102,6 @@ def test_grandchildren_list(client, demo):
 def test_family_purge_removes_story_clips(client, demo, tmp_path):
     fam, members = demo
     client.post(f"{elder_url(members)}/stories", json={"audio": WEBM, "seconds": 90})
-    assert client.delete(f"/v1/families/{fam}").status_code == 204
+    assert wipe(client, fam).status_code == 204
     with create_engine(f"sqlite:///{tmp_path / 'test.db'}").connect() as conn:
         assert conn.execute(text("select count(*) from story_clips")).scalar() == 0

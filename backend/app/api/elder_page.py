@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.alerts import create_alert
-from app.api.deps import get_now, get_session
+from app.api.deps import get_now, get_session, refused
 from app.api.link import elder_for_token
 from app.api.voice import decode_audio
 from app.files import stored_file
@@ -90,7 +90,7 @@ def press_help(token: str, session: Session = Depends(get_session), now: datetim
     elder = elder_for_token(session, token)
     address = address_of(elder)
     text = HELP_TEXT.format(address=address, info=emergency_info(session, elder))
-    create_alert(session, elder.family_id, elder.id, AlertLevel.URGENT, "help", text, f"help:{elder.id}:{to_ist(now):%Y%m%d%H%M}")
+    create_alert(session, elder.family_id, elder.id, AlertLevel.URGENT, "help", text, f"help:{elder.id}:{to_ist(now):%Y%m%d%H%M}", now)
     session.commit()
     helper = _helper(session, elder)
     return {"helper": {"id": helper.id, "name": helper.name, "tel": f"tel:{helper.phone}"} if helper else None, "emergency": "tel:112"}
@@ -154,11 +154,8 @@ def record_story(token: str, body: StoryIn, session: Session = Depends(get_sessi
     title = (body.title or "").strip()
     said = _heard(data, elder.language) if body.seconds <= MAX_SECONDS_HEARD else ""
     text = said[:2000] or title or VOICE_ONLY
-    try:
+    with refused(session, closeness.ClosenessError, status=422):
         story = closeness.save_story(session, elder, text, "story", now, child_id=body.for_child_id)
-    except closeness.ClosenessError as error:
-        session.rollback()
-        raise HTTPException(422, str(error)) from error
     session.add(StoryClip(story_id=story.id, data=data, content_type=content_type, seconds=body.seconds, created_at=now))
     out = _story_out(session, story)
     session.commit()

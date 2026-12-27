@@ -1,22 +1,13 @@
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
 from app.models import Approval, Order, OrderState
 from app.services import orders as svc
 from tests.conftest import ist
 
 ADDRESS = "Temple Road"
 T0 = "2026-12-25T11:00:00+05:30"
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 class Scene:

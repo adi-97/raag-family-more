@@ -1,4 +1,4 @@
-import { $, api, html, join, toast } from "./lib.js";
+import { $, api, elderLang as language, elderToken, html, join, toast } from "./lib.js";
 import { speak } from "./talk.js";
 import { localize } from "./i18n.js";
 import { dateText, speechCode } from "./languages.js";
@@ -48,9 +48,7 @@ const CLOCK_MS = 15 * 1000;
 const REFRESH_MS = 10 * 60 * 1000;
 
 const state = { token: null, weather: null, todos: [], doses: [], care: [], busy: false };
-const language = () => localStorage.getItem("elderLang") ?? "ta-IN";
 const words = () => localize(WORDS, language());
-const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
 const base = () => `/v1/link/${state.token}`;
 
 function card() {
@@ -247,7 +245,7 @@ function refresh() {
 }
 
 function load() {
-  state.token = tokenOf();
+  state.token = elderToken();
   if (!state.token) return;
   paint();
   refresh();

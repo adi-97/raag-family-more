@@ -34,10 +34,10 @@ from app.models import (
 )
 from app.notifications import rupees
 from app.reminders import schedule as sched
-from app.reminders.acks import _normalise
 from app.services import check_in, closeness, dashboard, medical, refills, safety
 from app.services.lines import line
-from app.services.needs import create_need
+from app.services.needs import create_need, set_status as set_need_status
+from app.textmatch import normalise
 from app.timeutil import ist_at, ist_date, ist_iso
 
 DEDUPE_WINDOW = timedelta(minutes=15)
@@ -69,7 +69,15 @@ PRIVACY_PHRASES = (
     "solladheenga",
     "sollatheenga",
     "சொல்லாத",
+    "சொல்லாதே",
     "சொல்லாதீங்க",
+    "சொல்ல வேண்டாம்",
+    "sollatha",
+    "sollathe",
+    "sollaadhe",
+    "solladhe",
+    "sollaadheenga",
+    "solla vendam",
     "parayalle",
     "parayaruthu",
     "പറയല്ലേ",
@@ -104,6 +112,8 @@ WEIGHT_RE = re.compile(r"(?i)\bweight\b[^0-9]{0,20}(\d{2,3}(?:\.\d+)?)\s*(?:kg|k
 EXPENSE_RE = re.compile(
     r"(?i)(?:\b(?:spent|paid|cost|kharch|selavu|chelavu)\b[^0-9₹]{0,16}(?:₹|rs\.?|rupees?)?\s*|(?:\b(?:rs\.?|rupees?)\s*|₹\s*))((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?)(?!\d|,\d)"
 )
+AMOUNT_THEN_RUPEES = re.compile(r"(?i)(?<![\d,])((?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?)\s*(?:rupees?|rupaye|rupaiye|rupay|rupai|roopai|rs\.?|ரூபாய்|ரூ|रुपये|रुपए|रुपया)")
+SPEND_WORDS = re.compile(r"(?i)\b(?:spent|paid|bought|kharch\w*|kharid\w*|selavu|chelavu|vaangi\w*|vangi\w*|lage|lagaye)\b|खर्च|खरीद|செலவு|வாங்கின|வாங்கி")
 NEED_RE = re.compile(
     r"(?i)\b(?:i\s+need|we\s+need|need\s+some|need|ran\s+out\s+of|out\s+of|get\s+me|bring\s+some|buy\s+some|venum|chahiye)\s+([a-zA-Z0-9\u0900-\u0D7F][a-zA-Z0-9\u0900-\u0D7F '\-]{1,60})"
 )
@@ -342,9 +352,12 @@ def extractor_prompt(elder: Member, medicines: list[Medicine], language: str, by
     )
 
 
+_PRIVACY_NORMALISED = tuple(normalise(p) for p in PRIVACY_PHRASES)
+
+
 def detect_hold_back(text: str) -> set[str]:
-    low = _normalise(text.replace("’", "'"))
-    if any(_normalise(p) in low for p in PRIVACY_PHRASES):
+    low = normalise(text.replace("’", "'"))
+    if any(p in low for p in _PRIVACY_NORMALISED):
         return set(HOLDABLE)
     return set()
 
@@ -402,8 +415,11 @@ def rule_extract(text: str, medicines: list[Medicine]) -> ExtractionResult:
     for match in WEIGHT_RE.finditer(text):
         proposals.append(Proposal("reading", {"kind": "weight", "value": float(match.group(1)), "unit": "kg"}))
 
-    for match in EXPENSE_RE.finditer(text):
-        amount_paise = _paise(match.group(1))
+    amounts = [m.group(1) for m in EXPENSE_RE.finditer(text)]
+    if not amounts and SPEND_WORDS.search(text):
+        amounts = [m.group(1) for m in AMOUNT_THEN_RUPEES.finditer(text)]
+    for amount in amounts:
+        amount_paise = _paise(amount)
         proposals.append(
             Proposal(
                 "expense",
@@ -479,7 +495,7 @@ def _escalate(session: Session, elder: Member, signal: str, source: str, trace_i
     level = AlertLevel.URGENT if signal in ("emergency", "scam") else (AlertLevel.ACTION if signal == "stop" else AlertLevel.INFO)
     info = safety.emergency_info(session, elder) if signal == "emergency" else ""
     alert_text = safety.TEXT["alerts"][signal].format(address=address_of(elder), info=info)
-    alert = create_alert(session, elder.family_id, elder.id, level, signal, alert_text, f"intake:{signal}:{elder.id}:{trace_id}")
+    alert = create_alert(session, elder.family_id, elder.id, level, signal, alert_text, f"intake:{signal}:{elder.id}:{trace_id}", now)
     if signal == "stop":
         elder.status = MemberStatus.OPTED_OUT
     elif signal == "emergency":
@@ -535,7 +551,7 @@ def _settle_need(session: Session, elder: Member, by: Member, text: str, now: da
     for need in needs:
         if stems & {w[:5] for w in re.findall(r"[^\W\d_]{5,}", need.text.lower())}:
             need.claimed_by_id = by.id
-            need.status = NeedStatus.HANDLED
+            set_need_status(session, need, NeedStatus.HANDLED, now, by.id)
             return need
     return None
 
@@ -667,7 +683,7 @@ def _apply_proposal(
         session.add(row)
         session.flush()
         if shared:
-            check_in.check_low_mood(session, elder)
+            check_in.check_low_mood(session, elder, now)
         summary = f"Mood {score}/5" if shared else private_summary
         return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, verdict, reason, now, "moods", row.id, summary)
 
@@ -748,7 +764,7 @@ def _apply_proposal(
         concern_text = safety.mask_secrets(concern_text)
         key = f"intake_concern:{elder.id}:{trace_id}:{zlib.crc32(concern_text.encode()):08x}"
         alert_text = check_in.TEXT["alerts"]["concern"].format(address=address_of(elder), text=concern_text)
-        alert = create_alert(session, elder.family_id, elder.id, AlertLevel.ACTION, "concern", alert_text, key)
+        alert = create_alert(session, elder.family_id, elder.id, AlertLevel.ACTION, "concern", alert_text, key, now)
         return _record_decision(
             session,
             elder,

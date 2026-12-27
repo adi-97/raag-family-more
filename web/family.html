@@ -8,9 +8,7 @@
   <link rel="stylesheet" href="/static/css/fonts.css">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/family.css">
-  <link rel="stylesheet" href="/static/css/theme.css">
-  <link rel="stylesheet" href="/static/css/vintage.css">
-  <link rel="stylesheet" href="/static/css/calm.css">
+  <link rel="stylesheet" href="/static/css/look.css">
   <link rel="stylesheet" href="/static/css/kids.css">
   <link rel="stylesheet" href="/static/css/themes.css">
   <link rel="icon" href="/static/img/favicon.png">
@@ -20,6 +18,7 @@
   <link rel="modulepreload" href="/static/js/family/ui.js">
   <link rel="modulepreload" href="/static/js/family/activity.js">
   <link rel="modulepreload" href="/static/js/family/home.js">
+  <link rel="modulepreload" href="/static/js/family/medicines.js">
   <script type="module" src="/static/js/family/app.js"></script>
   <script type="module" src="/static/js/family/onboard.js"></script>
 </head>
@@ -36,14 +35,11 @@
       <div class="top-actions">
         <details class="menu"><summary class="menu-btn" aria-label="Menu" title="Menu" data-tr-aria="Menu" data-tr-title="Menu">☰</summary><div class="menu-panel">
         <div class="menu-group"><p class="menu-label" data-tr="Go to">Go to</p>
-        <button class="btn sm" id="back-hub" type="button" data-tab="home" hidden>← Family Home</button>
         <a class="btn sm" id="start-page" href="/"><span aria-hidden="true">🏠</span> <span data-tr="Start page">Start page</span></a>
-        <a class="btn sm" id="elder-home" href="/elder" hidden></a>
         </div>
         <div class="menu-group"><p class="menu-label" data-tr="Look &amp; language">Look &amp; language</p>
         <select class="lang-select" id="lang" aria-label="Language"></select>
         <select class="lang-select" id="theme" aria-label="Theme" data-tr-aria="Theme"></select>
-        <a class="btn sm" href="/family/settings" data-tab="settings"><span aria-hidden="true">⚙️</span> <span data-tr="Customize">Customize</span></a>
         </div>
         <div class="menu-group"><p class="menu-label" data-tr="Account">Account</p>
         <a class="btn sm" id="account-btn" href="/family/users" data-tab="users">🔐 Sign in</a>

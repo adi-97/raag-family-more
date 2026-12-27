@@ -2,14 +2,17 @@ import os
 import tempfile
 from datetime import date, datetime
 
+os.environ.setdefault("DEMO_MODE", "1")
 os.environ.setdefault("SARVAM_LOG", os.path.join(tempfile.gettempdir(), "raag-test-sarvam.log"))
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.pool import StaticPool
 
 from app import features
 from app.db import Base, make_session_factory
+from app.main import create_app
 from app.models import (
     Channel,
     Clip,
@@ -93,3 +96,26 @@ def add_reminder(session, fam, **kw):
     session.add(reminder)
     session.commit()
     return reminder
+
+
+@pytest.fixture
+def client(tmp_path):
+    with TestClient(create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)) as c:
+        yield c
+
+
+@pytest.fixture
+def demo(client):
+    client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
+    fam = client.post("/v1/demo/seed").json()["id"]
+    members = {m["name"]: m for m in client.get(f"/v1/families/{fam}/dashboard").json()["members"]}
+    return fam, members
+
+
+def family_name(client, fam, headers=None):
+    members = client.get(f"/v1/families/{fam}/dashboard", headers=headers).json()["members"]
+    return ", ".join(m["form_of_address"] or m["name"] for m in sorted(members, key=lambda m: m["id"]) if m["role"] != "child")
+
+
+def wipe(client, fam, headers=None):
+    return client.delete(f"/v1/families/{fam}", params={"confirm": family_name(client, fam, headers)}, headers=headers)

@@ -6,16 +6,22 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import JoyLog, JoySession, Member, Role, Story
-from app.services import closeness, news
+from app.services import bill_insights, closeness, music, news
 from app.services.dashboard import register_section
-from app.services.joys_content import ASKS, EN, GAMES, MEMORY_QUESTIONS, NEWS_LANG, RIDDLES, SAY, STOP, YES
+from app.services.joys_content import ASKS, EN, GAMES, MEMORY_QUESTIONS, NEWS_LANG, PAID, RIDDLES, SAY, STEPS, STOP, YES
 from app.services.translation import get_translator
+from app.timeutil import IST
 
 SESSION_TTL = timedelta(minutes=10)
+STEP_LENGTH = 4
 CALL_LENGTH = 6
 SPOKEN_NEWS = 3
 STORY_WORDS = 6
-SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक", "একটি", "একটা", "আমাকে", "એક", "મને", "ಒಂದು", "ನನಗೆ", "मला", "ଗୋଟିଏ", "ମୋତେ", "ਇੱਕ", "ਮੈਨੂੰ", "ఒక", "నాకు"}
+SONG_FILLER = {"i", "a", "an", "the", "me", "to", "on", "can", "you", "some", "old", "want", "would", "like", "please", "let's", "lets", "put", "is", "ஒரு", "ഒരു", "है", "कोई", "एक", "একটি", "একটা", "আমাকে", "એક", "મને", "ಒಂದು", "ನನಗೆ", "मला", "ଗୋଟିଏ", "ମୋତେ", "ਇੱਕ", "ਮੈਨੂੰ", "ఒక", "నాకు",
+               "today", "good", "nice", "something", "any", "tell", "sing", "for", "my", "now",
+               "இன்னைக்கு", "இன்று", "எனக்கு", "நல்ல", "ஏதாவது", "சொல்லு", "சொல்லுங்க", "ஒண்ணு",
+               "inniki", "innaikku", "enakku", "nalla", "edhavadhu", "ethavathu", "sollu", "sollunga", "onnu",
+               "आज", "मुझे", "अच्छा", "अच्छी", "कुछ", "सुनाओ", "aaj", "mujhe", "accha", "achha", "acchi", "kuch", "koi", "sunao"}
 SONG_STEMS = ("hear", "listen", "play", "kelk", "kelu", "podu", "suna", "suno", "baja", "கேட்க", "கேள", "போடு", "பாடு", "सुन", "बजा", "गा", "കേൾ", "ഇട", "പാട", "কেল", "শুন", "শোন", "বাজা", "গাও", "સાંભળ", "વગાડ", "ಕೇಳ", "ಹಾಕ", "ಹಾಡ", "ऐक", "लाव", "वाजव", "ଶୁଣ", "ବଜା", "ଲଗା", "ଗାଅ", "ਸੁਣ", "ਲਾ", "ਵਜਾ", "వినా", "వేయ", "పెట్ట", "పాడ")
 def _has(text: str, words) -> bool:
     return any(w in text for w in words)
@@ -208,13 +214,20 @@ def _filler(word: str) -> bool:
     return word in SONG_FILLER or word.startswith(SONG_STEMS) or _has(word, ASKS["song"])
 
 
-def _play(session, elder, song: str, language: str, now: datetime) -> dict:
+def _play(session, elder, song: str, language: str, now: datetime, kind: str | None = None) -> dict:
     _log(session, elder, "song", now, finished=True)
-    url = f"https://www.youtube.com/results?search_query={quote_plus(song + ' song')}"
-    return _turn(say("song_play", language, song=song), "song", False, {"url": url, "label": say("open", language)})
+    tracks = music.queue_for(session, elder, song, kind, language)
+    named = say(f"song_{kind}", language) if kind else song
+    if not tracks:
+        url = f"https://www.youtube.com/results?search_query={quote_plus((song or named) + ' song')}"
+        return _turn(say("song_play", language, song=named), "song", False, {"url": url, "label": say("open", language)})
+    return _turn(say("song_play", language, song=named), "song", False) | {"music": music.music_out(tracks, song)}
 
 
 def _start_song(session, elder, text, language, now, detail=""):
+    kind = music.kind_of(text, detail)
+    if kind:
+        return _play(session, elder, "", language, now, kind)
     song = detail.strip()[:80] or _song_query(text)
     if song:
         return _play(session, elder, song, language, now)
@@ -224,7 +237,53 @@ def _start_song(session, elder, text, language, now, detail=""):
 
 def _answer_song(session, elder, state, text, language, now):
     _end(session, elder)
-    return _play(session, elder, text.strip()[:80], language, now)
+    kind = music.kind_of(text)
+    return _play(session, elder, "" if kind else text.strip()[:80], language, now, kind)
+
+
+def _bill_items(session, elder, now: datetime) -> list[dict]:
+    today = now.astimezone(IST).date()
+    return bill_insights.insights(session, elder.family_id, today, elder.id) or bill_insights.insights(session, elder.family_id, today)
+
+
+def _bill_turn(session, elder, items: list[dict], index: int, language: str, now: datetime) -> dict:
+    _keep(session, elder, "bills", {"index": index}, now)
+    more = say("bills_more" if index < len(items) - 1 else "bills_last", language)
+    return _turn(f"{index + 1}/{len(items)}. {bill_insights.spoken(items[index], language)} {more}", "bills", True) | {"steps": {"at": index + 1, "of": len(items)}}
+
+
+def _start_bills(session, elder, text, language, now, detail=""):
+    if _matches(text, PAID):
+        return None
+    _log(session, elder, "bills", now)
+    items = _bill_items(session, elder, now)
+    if not items:
+        return _turn(say("bills_none", language), "bills", False)
+    return _bill_turn(session, elder, items, 0, language, now)
+
+
+def _answer_bills(session, elder, state, text, language, now):
+    items = _bill_items(session, elder, now)
+    if not items:
+        _end(session, elder)
+        return _turn(say("bills_none", language), "bills", False)
+    index = min(int(state.get("index", 0)), len(items) - 1)
+    step = len(text.split()) <= STEP_LENGTH
+    if step and _matches(text, STEPS["back"]):
+        return _bill_turn(session, elder, items, max(0, index - 1), language, now)
+    if step and _matches(text, STEPS["again"]):
+        return _bill_turn(session, elder, items, index, language, now)
+    if step and (_matches(text, STEPS["next"]) or agrees(text)):
+        if index + 1 >= len(items):
+            _end(session, elder)
+            _log(session, elder, "bills", now, finished=True)
+            return _turn(say("bills_done", language), "bills", False)
+        return _bill_turn(session, elder, items, index + 1, language, now)
+    found = bill_insights.answer_for(session, elder.family_id, text, now.astimezone(IST).date(), language, items)
+    if found:
+        _keep(session, elder, "bills", {"index": index}, now)
+        return _turn(f"{found} {say('bills_more', language)}", "bills", True)
+    return None
 
 
 def _start_game(session, elder, text, language, now, detail=""):
@@ -246,6 +305,7 @@ FLOWS = {
     "recipe": (_start_recipe, _answer_recipe),
     "news": (_start_news, None),
     "song": (_start_song, _answer_song),
+    "bills": (_start_bills, _answer_bills),
 }
 
 
@@ -259,6 +319,8 @@ def _asked(row: JoySession, language: str) -> str:
         return say("another", language) if state.get("more") else _riddle(state["index"], language)[0]
     if row.activity == "recipe":
         return say("recipe_name", language) if state.get("dish") is None else say("recipe_steps", language, dish=state["dish"])
+    if row.activity == "bills":
+        return say("bills_more", language)
     return ""
 
 

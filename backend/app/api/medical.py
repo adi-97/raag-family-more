@@ -1,16 +1,19 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import adult_member, family_or_404, get_now, get_session
+from app.api.deps import adult_member, family_or_404, get_now, get_session, owned_or_404
 from app.models import MedicalRecord, RecordKind
+from app.schemas import trimmed
 from app.services import medical
 from app.services.medical import reading_out
 
 router = APIRouter(prefix="/v1/families", tags=["medical"])
+
+FUTURE_SLACK = timedelta(minutes=10)
 
 
 class ProfileIn(BaseModel):
@@ -28,7 +31,7 @@ class ProfileIn(BaseModel):
 class RecordIn(BaseModel):
     member_id: int
     kind: RecordKind
-    title: str = Field(min_length=1, max_length=200)
+    title: trimmed(200)
     on: date
     doctor: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=4000)
@@ -36,7 +39,7 @@ class RecordIn(BaseModel):
 
 class RecordPatch(BaseModel):
     kind: RecordKind | None = None
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: trimmed(200) | None = None
     on: date | None = None
     doctor: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=4000)
@@ -52,10 +55,7 @@ class ReadingIn(BaseModel):
 
 
 def _record_or_404(session: Session, family_id: int, record_id: int) -> MedicalRecord:
-    record = session.get(MedicalRecord, record_id)
-    if record is None or record.family_id != family_id:
-        raise HTTPException(404, "record not found")
-    return record
+    return owned_or_404(session, MedicalRecord, record_id, family_id, "record not found")
 
 
 @router.get("/{family_id}/members/{member_id}/medical")
@@ -75,10 +75,10 @@ def put_profile(family_id: int, member_id: int, body: ProfileIn, session: Sessio
 
 
 @router.post("/{family_id}/medical/records", status_code=201)
-def add_record(family_id: int, body: RecordIn, session: Session = Depends(get_session)):
+def add_record(family_id: int, body: RecordIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family_or_404(session, family_id)
     member = adult_member(session, family_id, body.member_id)
-    record = MedicalRecord(family_id=family_id, **body.model_dump(exclude={"member_id"}), member_id=member.id)
+    record = MedicalRecord(family_id=family_id, **body.model_dump(exclude={"member_id"}), member_id=member.id, created_at=now)
     session.add(record)
     session.commit()
     return medical.record_out(record)
@@ -107,11 +107,13 @@ def delete_record(family_id: int, record_id: int, session: Session = Depends(get
 def add_reading(family_id: int, body: ReadingIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family_or_404(session, family_id)
     member = adult_member(session, family_id, body.member_id)
+    if body.at is not None and body.at > now + FUTURE_SLACK:
+        raise HTTPException(422, "a reading cannot be from the future")
     if body.kind == "bp":
         fields = medical.bp_fields(body.systolic, body.diastolic)
     else:
         fields = medical.scalar_fields(body.kind, body.value)
     if fields is None:
         raise HTTPException(422, f"invalid {body.kind} reading")
-    reading = medical.add_reading(session, family_id, member.id, body.kind, fields, body.at or now)
+    reading = medical.add_reading(session, family_id, member.id, body.kind, fields, body.at or now, now)
     return reading_out(reading)

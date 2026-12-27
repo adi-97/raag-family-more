@@ -141,7 +141,7 @@ class ConsentPurpose(SimplePurpose):
             return
         address = address_of(member)
         text = f"{address} said no to the helper's calls, so no calls will be made. You can ask again after talking to {address}."
-        create_alert(session, call.family_id, member.id, AlertLevel.INFO, "consent_declined", text, f"consent_declined:{call.id}")
+        create_alert(session, call.family_id, member.id, AlertLevel.INFO, "consent_declined", text, f"consent_declined:{call.id}", now)
 
 
 class PracticePurpose(SimplePurpose):

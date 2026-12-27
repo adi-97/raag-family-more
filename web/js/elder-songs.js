@@ -1,11 +1,10 @@
-import { $, api, html, join } from "./lib.js";
+import { $, api, elderToken, html, join } from "./lib.js";
 import { stopSpeaking } from "./talk.js";
 import { localize } from "./i18n.js";
+import { playTracks } from "./elder-music.js";
 
 const WORDS = {
   title: ["Your favourites", "உங்களுக்குப் பிடித்தவை", "आपके पसंदीदा", "നിങ്ങളുടെ ഇഷ്ടങ്ങൾ", "আপনার পছন্দের জিনিসপত্র", "તમારા મનપસંદ", "ನಿಮ್ಮ ನೆಚ್ಚಿನವುಗಳು", "तुमच्या आवडीचे", "ତୁମର ପ୍ରିୟ ଜିନିଷ", "ਤੁਹਾਡੀਆਂ ਮਨਪਸੰਦ ਚੀਜ਼ਾਂ", "మీకు ఇష్టమైనవి"],
-  playing: ["Now playing", "இப்போது ஒலிக்கிறது", "अभी चल रहा है", "ഇപ്പോൾ കേൾക്കുന്നത്", "এখন চলছে", "હમણાં જ ચાલી રહ્યું છે", "ಈಗ ಪ್ರದರ್ಶನವಾಗುತ್ತಿದೆ", "आता सुरू आहे", "ବର୍ତ୍ତମାନ ଚାଲିଛି", "ਹੁਣ ਚੱਲ ਰਿਹਾ ਹੈ", "ప్రస్తుతం ప్లే అవుతోంది"],
-  stop: ["Stop", "நிறுத்து", "रोकें", "നിർത്തുക", "থামো", "થોભો", "ನಿಲ್ಲಿಸು", "थांबा", "ରୁହନ୍ତୁ", "ਰੁਕੋ", "ఆపు"],
 };
 const KINDS = {
   song: ["Song", "பாடல்", "गाना", "പാട്ട്", "গান", "ગીત", "ಹಾಡು", "गाणे", "ଗୀତ", "ਗਾਣਾ", "పాట"],
@@ -17,12 +16,11 @@ const KINDS = {
 };
 const ICONS = { song: "🎵", bhajan: "🪔", story: "📖", series: "📺", radio: "📻", other: "⭐" };
 
-const state = { token: null, items: [], playing: null };
+const state = { token: null, items: [] };
 const words = () => {
   const lang = localStorage.getItem("elderLang");
   return { ...localize(WORDS, lang), kinds: localize(KINDS, lang) };
 };
-const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
 
 function card() {
   let el = $("#favourites");
@@ -35,21 +33,14 @@ function card() {
   return el;
 }
 
-const tile = (item, w) => html`<button type="button" class="fav-tile${state.playing?.id === item.id ? " on" : ""}" data-fav="${item.id}"><span class="fav-ico" aria-hidden="true">${ICONS[item.kind] ?? ICONS.other}</span><span class="fav-text"><strong>${item.title}</strong><small>${w.kinds[item.kind] ?? w.kinds.other}</small></span><span class="fav-play" aria-hidden="true">${item.video_id ? "▶" : "↗"}</span></button>`;
-
-function player(w) {
-  const item = state.playing;
-  if (!item) return "";
-  const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.video_id)}?autoplay=1&rel=0&playsinline=1`;
-  return html`<div class="fav-player"><p class="fav-now">${w.playing}: <strong>${item.title}</strong></p><div class="fav-frame"><iframe src="${src}" title="${item.title}" allow="autoplay; encrypted-media" allowfullscreen></iframe></div><button type="button" class="btn primary fav-stop" data-fav-stop>⏹ ${w.stop}</button></div>`;
-}
+const tile = (item, w) => html`<button type="button" class="fav-tile${""}" data-fav="${item.id}"><span class="fav-ico" aria-hidden="true">${ICONS[item.kind] ?? ICONS.other}</span><span class="fav-text"><strong>${item.title}</strong><small>${w.kinds[item.kind] ?? w.kinds.other}</small></span><span class="fav-play" aria-hidden="true">${item.video_id ? "▶" : "↗"}</span></button>`;
 
 function paint() {
   const el = card();
   el.hidden = !state.items.length;
   if (!state.items.length) return;
   const w = words();
-  el.innerHTML = html`<div class="elder-sec-head"><h2>🎵 ${w.title}</h2></div>${player(w)}<div class="fav-list">${join(state.items.map((i) => tile(i, w)))}</div>`.__html;
+  el.innerHTML = html`<div class="elder-sec-head"><h2>🎵 ${w.title}</h2></div><div class="fav-list">${join(state.items.map((i) => tile(i, w)))}</div>`.__html;
 }
 
 function play(item) {
@@ -59,16 +50,11 @@ function play(item) {
     window.open(item.url, "_blank", "noopener");
     return;
   }
-  state.playing = item;
-  paint();
-  $("#favourites")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const queue = state.items.filter((i) => i.video_id && ["song", "bhajan"].includes(i.kind) === ["song", "bhajan"].includes(item.kind));
+  playTracks(queue, queue.indexOf(item));
 }
 
 document.addEventListener("click", (ev) => {
-  if (ev.target.closest("[data-fav-stop]")) {
-    state.playing = null;
-    return paint();
-  }
   const button = ev.target.closest("[data-fav]");
   const item = button && state.items.find((i) => String(i.id) === button.dataset.fav);
   if (item) play(item);
@@ -77,7 +63,7 @@ document.addEventListener("click", (ev) => {
 $("#lang")?.addEventListener("change", () => setTimeout(paint));
 
 async function load() {
-  state.token = tokenOf();
+  state.token = elderToken();
   if (!state.token) return;
   state.items = await api(`/v1/link/${state.token}/favourites`).catch(() => []);
   paint();

@@ -1,4 +1,4 @@
-import { $, api, html, join } from "./lib.js";
+import { $, api, elderLang as language, elderToken, html, join } from "./lib.js";
 import { speak } from "./talk.js";
 import { localize } from "./i18n.js";
 
@@ -11,9 +11,7 @@ const WORDS = {
 const REFRESH_MS = 15 * 60 * 1000;
 
 const state = { token: null, news: null };
-const language = () => localStorage.getItem("elderLang") ?? "ta-IN";
 const words = () => localize(WORDS, language());
-const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
 
 function card() {
   let el = $("#news");
@@ -52,7 +50,7 @@ document.addEventListener("click", (ev) => {
 });
 
 async function load() {
-  state.token = tokenOf();
+  state.token = elderToken();
   if (!state.token) return;
   state.news = await api(`/v1/link/${state.token}/news?language=${encodeURIComponent(language())}`).catch(() => state.news);
   paint();

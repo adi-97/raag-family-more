@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -16,7 +18,7 @@ def h(person):
 
 
 def signup(client, name, email, **extra):
-    r = client.post("/v1/auth/register", json={"name": name, "email": email, "password": "password123", **extra})
+    r = client.post("/v1/auth/register", json={"name": name, "email": email, "password": "tulip-garden-77", **extra})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -58,12 +60,19 @@ def test_an_invite_code_works_only_once(client):
     assert client.post(f"/v1/auth/invites/{code}/accept", headers=h(late)).status_code == 422
 
 
-def test_an_invite_expires(client):
+def _later(monkeypatch, days):
+    from app.services import users
+
+    real = users.utcnow
+    monkeypatch.setattr(users, "utcnow", lambda: real() + timedelta(days=days))
+
+
+def test_an_invite_expires(client, monkeypatch):
     fam, owner, _ = claimed(client)
     code = client.post(f"/v1/families/{fam}/invites", headers=h(owner), json={"role": "caregiver"}).json()["code"]
     late = signup(client, "Late", "late@example.com")
-    client.post("/v1/clock", json={"at": "2027-03-01T10:00:00+05:30"})
-    late = client.post("/v1/auth/login", json={"email": "late@example.com", "password": "password123"}).json()
+    _later(monkeypatch, 8)
+    late = client.post("/v1/auth/login", json={"email": "late@example.com", "password": "tulip-garden-77"}).json()
     assert client.post(f"/v1/auth/invites/{code}/accept", headers=h(late)).status_code == 422
 
 
@@ -105,10 +114,16 @@ def test_someone_elses_session_cannot_be_revoked(client):
     assert client.get("/v1/auth/me", headers=h(b)).status_code == 200
 
 
-def test_sessions_expire(client):
+def test_sessions_expire(client, monkeypatch):
+    a = signup(client, "A", "a@example.com")
+    _later(monkeypatch, 31)
+    assert client.get("/v1/auth/me", headers=h(a)).status_code == 401
+
+
+def test_moving_the_demo_clock_does_not_touch_sessions(client):
     a = signup(client, "A", "a@example.com")
     client.post("/v1/clock", json={"at": "2028-01-01T10:00:00+05:30"})
-    assert client.get("/v1/auth/me", headers=h(a)).status_code == 401
+    assert client.get("/v1/auth/me", headers=h(a)).status_code == 200
 
 
 def test_garbage_tokens_are_rejected(client):

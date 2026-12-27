@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.languages import LANGUAGE_NAMES
 from app.model_log import record
 from app.models import Member, Role
-from app.services import closeness, intake, joys, prefs
+from app.services import closeness, intake, joys, needs, prefs
 from app.services.kids import parent_of
 from app.services.lines import line
 from app.timeutil import IST
@@ -18,7 +18,7 @@ from app.timeutil import IST
 REPLY_LIMIT = 300
 MARKUP = re.compile(r"</?\s*\|?[A-Za-z_]*(?:arg|tool|function|param|invoke|call)[A-Za-z_|]*.*", re.S)
 DETAILS = {
-    "song": ("song", "The song's name or singer she asked for, in her words, without words like play or listen. Empty if she named none."),
+    "song": ("song", "The song's name, singer or composer she asked for, in her words, without words like play or listen. Write favourites if she asks for her favourite songs, devotional for bhajans or devotional music. Empty if she named none."),
     "story": ("story", "The story itself if she has already started telling it in this message. Empty if she only asks to tell one."),
 }
 ACTIVITY_TOOLS = {
@@ -27,8 +27,9 @@ ACTIVITY_TOOLS = {
     "story": "She wants to tell, share or record a story of her own for the family or the grandchildren (கதை சொல்லணும், கதை பதிவு செய்யணும், कहानी सुनानी है, കഥ പറയാം).",
     "recipe": "Record a recipe she says she wants to teach or save (சமையல் குறிப்பு சொல்றேன், रेसिपी बताती हूँ, പാചകക്കുറിപ്പ് പറയാം). Not for questions about what to eat.",
     "news": "Read her today's news (செய்தி, खबर, വാർത്ത).",
-    "song": "Play her a song or music (பாட்டு, गाना, പാട്ട്).",
+    "song": "Play her songs or music: a song, a singer or composer like Ilaiyaraaja, her favourite songs, or devotional music (பாட்டு, गाना, പാട്ട്, பக்தி, भजन).",
     "game": "Open a board game like sudoku or tic-tac-toe (விளையாட்டு, खेल, കളി).",
+    "bills": "She asks about her household bills: what is due or overdue, how much, the electricity, water, gas or phone bill (கரண்ட் பில், बिजली का बिल, ബിൽ). Not when she says she paid one.",
 }
 
 
@@ -292,6 +293,7 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         if member is None or not message:
             return None
         card = closeness.send_postcard(session, elder, member, message[:REPLY_LIMIT], now)
+        needs.create_request(session, elder, member, message[:REPLY_LIMIT], now)
         reply = str(call.args.get("reply", "")).strip() or message
         return {"reply": reply[:REPLY_LIMIT], "told": {"member_id": member.id, "postcard_id": card.id}}
     if call.name == "emergency":

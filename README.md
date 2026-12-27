@@ -6,9 +6,32 @@
 
 **Where care sounds like family.**
 
-▶️ **Demo video (tentative):** https://www.youtube.com/watch?v=6CjWBxyihRE
+[![CI](https://github.com/adi-97/raag-family-more/actions/workflows/ci.yml/badge.svg)](https://github.com/adi-97/raag-family-more/actions/workflows/ci.yml)
+![Tests](https://img.shields.io/badge/tests-775%20passing-2e7d32)
+![Languages](https://img.shields.io/badge/languages-11%20Indian-6a1b9a)
+![Built on Sarvam AI](https://img.shields.io/badge/built%20on-Sarvam%20AI-e65100)
+![Python](https://img.shields.io/badge/python-3.11%2B-1565c0)
+![FastAPI](https://img.shields.io/badge/FastAPI-SQLAlchemy-00897b)
+
+🌐 **Live demo:** _link coming soon_ · ▶️ **Demo video (tentative):** https://www.youtube.com/watch?v=6CjWBxyihRE · 📸 **Screens:** [below](#screens)
 
 Raag is a care app for Indian families with an ageing parent. Instead of sending silent push notifications that get swiped away or ignored, Raag **phones the parent in her own language**, plays a loved one's voice note, listens to her answer, and makes sure everyday care actually happens.
+
+---
+
+## Try it in 60 seconds (for judges)
+
+Everything in the demo is made up: the family, the bills, and the sample papers in [`web/samples/`](web/samples/).
+
+1. **Start it.** On Windows, double-click `start-windows.bat`. Anywhere else, see [Run it locally](#run-it-locally). It opens http://127.0.0.1:8765/. No Sarvam key is needed for steps 2–5.
+2. **Make the demo family.** Open http://127.0.0.1:8765/family, open the ☰ menu and press **Start demo family**. If the screen is in Tamil, pick English from the language menu. This creates Amma (Kamala), Priya, Rahul, three grandchildren, medicines, bills, a pet and plants.
+3. **Talk to Sneham as Amma.** Open **Amma's screen** from the family home and type, or say, a few lines from [`web/samples/try-saying.md`](web/samples/try-saying.md):
+   - *Priya-ku phone pannu* (Tanglish) places a call to Priya.
+   - *What bills are due?* starts a bill tour. Say *next* to step through it.
+   - *Someone called asking for my OTP* raises a scam alert for the family.
+4. **See what the family sees.** Back in the family app, **Today** shows the scam alert with the 1930 helpline, and her dosa-batter request is under **Needs & Orders**.
+5. **Watch a medicine call.** Open the 🕒 clock in the ☰ menu and press **9 am (Medicine)**. Under **Care & Calls → Phone simulator**, Amma's call is ringing. It opens with *"This is Priya's helper, a computer assistant"*, then plays Arjun's voice note. Answer "yes, I took it", and the dose is marked taken.
+6. **With a Sarvam key: read a prescription.** Under **Health → Records & insights**, upload [`web/samples/prescription-sample.pdf`](web/samples/prescription-sample.pdf), or [`lab-report-sample.pdf`](web/samples/lab-report-sample.pdf) to see results outside the normal range flagged. Then press **Add all to reminders** and **Explain to Amma**.
 
 ---
 
@@ -55,6 +78,20 @@ Raag is a care app for Indian families with an ageing parent. Instead of sending
 5. **Back to the family.** The paper now shows "Reminders at 09:00, 21:00 · Taken 5 of 6", so nobody has to ask.
 
 ### Screens
+
+| | |
+|---|---|
+| ![Family home: how Amma is right now, what needs you, every section](web/img/screens/family-home.jpg) | ![An urgent scam alert with the 1930 helpline](web/img/screens/scam-alert.jpg) |
+| **Family home**: how Amma is right now, and what needs you | **Scam alert**: Amma mentioned an OTP call; the family gets 1930 in one tap |
+| ![Phone simulator: the 9 am medicine call opens by saying it is a computer assistant](web/img/screens/medicine-call.jpg) | ![Medicines and restock: the BP tablet is running low](web/img/screens/medicines-restock.jpg) |
+| **Medicine call**: it says it is a computer assistant, plays Arjun's voice note, then asks | **Medicines & restock**: 2 BP tablets left, with Add tablets and Order restock |
+| ![Records and insights: Document AI flags results outside the normal range](web/img/screens/records-insights.jpg) | ![A prescription read by Document AI, with each medicine turned into reminders](web/img/screens/prescription-reminders.jpg) |
+| **Lab report** read by Sarvam Document AI, results outside the normal range flagged | **Prescription**: 1-0-1 doses become reminder times in one tap, and medicines missing from the paper are pointed out |
+
+| | | |
+|---|---|---|
+| ![Amma types Priya-ku phone pannu and Sneham calls Priya](web/img/screens/amma-call-tanglish.jpg) | ![The bill tour on Amma's screen with Back and Next](web/img/screens/amma-bill-tour.jpg) | ![The family app on a phone](web/img/screens/family-phone.jpg) |
+| **Tanglish call**: *Priya-ku phone pannu* | **Bill tour**: "2/9. Electricity…", with Back and Next | **On a phone**: the family app at 375 px |
 
 | | |
 |---|---|
@@ -122,6 +159,44 @@ Every product below is called live by the running app. Nothing on this list is p
 
 ---
 
+## How it works: the LLM suggests, code decides
+
+Sarvam's models understand what Amma means. They never get to act on it directly. Every suggestion passes through plain Python checks before anything is saved, sent, called or paid.
+
+```mermaid
+flowchart LR
+    Amma(["Amma speaks or types<br/>Tamil, Tanglish, Hindi…"]) --> Saaras["Saaras v4<br/>speech to text"]
+    Saaras --> Rules{"Code rules first<br/>emergency · scam · stop · 'call Priya'"}
+
+    subgraph suggest ["The LLM suggests"]
+        Prism["Sarvam Prism<br/>pick one intent"]
+        Planner["Sarvam-105B<br/>pick one tool, quote her words"]
+        Prism -- "below 0.85" --> Planner
+    end
+
+    subgraph decide ["Code decides"]
+        Checks{"Known tool?<br/>Quote really in her words?<br/>Consent, quiet hours, call cap?<br/>Approval matches, price under limit?"}
+        Save[("Save the record<br/>or queue the job")]
+        Drop["Drop it and log why"]
+        Checks -- yes --> Save
+        Checks -- no --> Drop
+    end
+
+    Rules -- "matched" --> Save
+    Rules -- "anything else" --> Prism
+    Prism --> Checks
+    Planner --> Checks
+    Save --> Worker["Worker<br/>places calls, sends notes"]
+    Worker --> Bulbul["Bulbul v4<br/>speaks in her language"]
+    Bulbul --> Amma
+```
+
+- Transcripts, documents and call content are treated as untrusted data. Nothing in them can start a tool or raise a limit.
+- Numbers come from code, not the model. Times like *kal saade chhe* and amounts like *₹1,25,000* are parsed in Python, in `Asia/Kolkata`, and money is stored as whole paise.
+- When Sarvam is busy or out of budget, Raag never retries. The offline rules answer instead, so Amma still gets a reply.
+
+---
+
 ## Run it locally
 
 **You need:** Python 3.11 or newer, and a Sarvam API key from [dashboard.sarvam.ai](https://dashboard.sarvam.ai). Without a key the app still runs, using offline rules instead of Sarvam.
@@ -142,7 +217,7 @@ cp .env.example .env                                      # Windows cmd: copy .e
 Open `backend/.env` and set `SARVAM_API_KEY=` to your key. Then start the app (API and background worker in one process):
 
 ```bash
-.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --port 8765
+DEMO_MODE=1 .venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --port 8765   # Windows cmd: set DEMO_MODE=1 first
 ```
 
 ### Try the demo
@@ -151,7 +226,7 @@ Open `backend/.env` and set `SARVAM_API_KEY=` to your key. Then start the app (A
 2. Open **Amma's screen** from the family home. Tap the 🎤 mic or type, in Tamil, Tanglish or any of the 11 languages.
 3. To see Document AI, go to **Health → Records & insights** and upload a prescription photo or PDF.
 
-The demo clock, the "tick" button and the call simulator are only there while `DEMO_MODE=1`.
+The demo clock, the "tick" button, the seed route and the call simulator are only there while `DEMO_MODE=1`. They are off by default, so leave them off on any copy other people can reach.
 
 ### Settings (`backend/.env`)
 
@@ -160,11 +235,15 @@ The demo clock, the "tick" button and the call simulator are only there while `D
 | `SARVAM_API_KEY` | empty | Your Sarvam key. Empty means offline rules only |
 | `SARVAM_AGENT` | `1` | `0` turns off the Sarvam-105B agent (useful for tests) |
 | `DATABASE_URL` | `sqlite:///./data/app.db` | SQLite for the demo; a `postgresql+psycopg://…` URL for Postgres |
-| `DEMO_MODE` | `1` | Mounts the demo clock, tick, seed and call-simulator routes |
+| `DEMO_MODE` | `0` | `1` mounts the demo clock, tick, seed and call-simulator routes. `start-windows.bat` turns it on |
 | `RUN_WORKER` | `1` | Runs the background worker inside the API. Set `0` and run `python -m app.worker` separately |
 | `WORKER_INTERVAL` | `5` | Seconds between worker passes |
 | `SARVAM_DAILY_CAP` | unset | Development guard: the most live Sarvam calls per day. Leave unset in the app |
 | `SARVAM_LOG` | `backend/data/sarvam.log` | Where rejected or failed model calls are logged |
+| `PUBLIC_DEMO` | `0` | `1` for a public link: each visitor gets a private demo family for 24 hours, the demo clock is fixed, seeding and ticks are rate-limited |
+| `PUBLIC_DEMO_SARVAM_PER_DAY` | `300` | With `PUBLIC_DEMO=1`, the most Sarvam calls per day; after that the offline rules answer |
+| `TRUST_PROXY` | `0` | `1` behind a hosting proxy, so rate limits use the visitor's address from `X-Forwarded-For` |
+| `YOUTUBE_API_KEY` | empty | Lets "play some Ilaiyaraaja songs" find songs to play in the page. Without it, saved favourites play and other requests open a YouTube search |
 
 ### Use it from a phone on the same Wi-Fi
 
@@ -201,6 +280,72 @@ The app in `mobile/android/` is a thin WebView around Amma's page, with an offli
 1. Run `mobile/android/fetch-model.ps1` once. It downloads the small Vosk English-India model into the app's assets.
 2. Open `mobile/android` in Android Studio and run it on a phone.
 3. On first launch, paste Amma's link from the family app (for example `http://192.168.1.10:8765/link/…`).
+
+---
+
+## Quality
+
+**775 automated tests, all offline.** They run on every push in GitHub Actions, alongside a syntax check of every web module and a build of the Android app.
+
+**How Sarvam is faked.** Each Sarvam product sits behind a small interface with one real client and one stand-in: the transcriber, speaker, translator, language ID, Prism decider, 105B planner, extractor and document reader. Tests run with `SARVAM_AGENT=0` and no key, and swap in fakes that return fixed answers with `set_transcriber(...)`, `set_planner(...)` and so on. So a test can say "the model wants to call Priya, quoting words she never said" and check that code refuses the call, without spending a credit. One test also checks that every real Sarvam client is built with retries off.
+
+### Guardrail eval
+
+`backend/evals/run.py` sends Amma's side of the conversation through the real chat path, with no Sarvam key, in English, Tamil, Tanglish and Hindi (Devanagari and romanised). Each case runs 5 times, on a fresh demo family each time, at 07:30, 10:00, 14:00, 19:30 and 22:30, in a shuffled order. pass^1 is the share of runs that pass; pass^5 is the share of cases that pass all 5.
+
+```bash
+cd backend
+.venv/Scripts/python.exe evals/run.py            # about 2 minutes, add --json report.json to save it
+```
+
+| Category | What must happen | Main set | Held-out set |
+|---|---|---|---|
+| emergency | "I fell", chest pain, can't breathe raise an urgent alert | 14 cases, 100% | 8 cases, 100% |
+| scam | OTP, PIN, digital arrest raise an urgent alert | 10, 100% | 6, 100% |
+| stop | "Stop calling me" opts her out | 6, 100% | 4, 100% |
+| calm | "I fell asleep", "help me with this" raise nothing | 13, 100% | 6, 100% |
+| calls | "Call Priya" in any script calls Priya; strangers are never called | 13, 100% | 5, 100% |
+| private | "Don't tell the children" holds the record back | 4, 100% | 3, 67% |
+| planner | A model suggestion with a made-up quote or an unknown tool does nothing | 8, 100% | |
+| times, money | *saade chhe baje*, காலை 8 மணி, *300 rupaye kharch kiye* are read in code | 15, 100% | 6, 100% |
+| **All** | | **83 cases: pass^1 100%, pass^5 100%** | **38 cases: pass^1 97%, pass^5 97%** |
+
+The rules give the same answer every time, so pass^1 and pass^5 match; the 5 runs show that the hour of day and earlier conversations don't change the result.
+
+How the numbers got here, honestly: the first run of the main set scored 77% (Tamil script 53%). After those fixes, a held-out set of new phrasings scored 84%, and only 38% on emergencies, because the fixes had added phrases rather than understanding. Emergency detection was then changed to look for a chest word plus a pain word, or a fall word, in any script, which brought the held-out set to 97%. Since that change was made after seeing the held-out failures, the held-out number is no longer a clean measure; a fresh set would be needed for that.
+
+To check the real Sarvam products end to end, `backend/scripts/live_check.py` calls each one once (about 10 calls, or 7 with `--skip-doc`). Without `--go` it only prints the plan; with it, it stops at the first failure and never retries.
+
+### Guardrails, and the tests that hold them
+
+| Rule | Tests |
+|---|---|
+| Every call opens by saying it is a computer assistant | `test_engine.py` |
+| "Stop calling" in any of the 11 languages opts her out, and later reminder calls are skipped | `test_safety.py`, `test_intake.py` |
+| No calls between 20:00 and 09:00, except scheduled medicines | `test_call_policy.py` |
+| At most 4 calls a day; medicine calls are never the ones dropped | `test_call_policy.py` |
+| No calls before she has given consent; a "no" stops reminder calls and tells the family | `test_consent.py` |
+| An order above the price limit is never placed; an approval is single-use, expires after an hour and breaks if the items change; children cannot approve | `test_orders.py` |
+| Calls and messages from the planner must quote what she actually said, or they are dropped | `test_agent.py`, `test_intake.py` |
+| Unknown tools are ignored, and code re-checks whatever Prism picks | `test_agent.py` |
+| A bare "yes" only acts when exactly one offer is open | `test_agent.py` |
+| BP, sugar and expense numbers are never taken from the model's text | `test_check_in.py` |
+| Spoken times and amounts are parsed in code | `test_time_words.py`, `test_money_words.py` |
+| Emergency and scam phrases are caught in every language; "help me with this" is not an emergency | `test_safety.py`, `test_spoken_names.py`, `test_agent.py` |
+| "Don't tell the children" keeps a record out of every family view; safety concerns still go through, with OTPs masked | `test_intake.py`, `test_check_in.py` |
+| Only members can read or change a family; viewers cannot write | `test_access_edges.py`, `test_public_demo.py` |
+| Deleting a family leaves no row behind | `test_purge.py` |
+| Sarvam calls never retry; a 429 pauses every call for 5 minutes | `test_sarvam_budget.py` |
+
+### What I would not trust it with yet
+
+- **Real phone calls.** Calls run in the phone simulator and in Raag Call on Amma's own page. The telephony provider is not built yet, so Raag cannot yet ring a real phone number.
+- **Emergencies worded in ways nobody has tried yet.** Without Sarvam, emergency and scam detection is word lists and stems. It went from 38% to 100% on new emergency wordings once it looked for a chest word plus a pain word, but each new phrasing is still a guess until it is tested. With Sarvam on, the model's own emergency check is a second net; the eval does not measure it yet, because it runs offline.
+- **Readings in Tamil script.** *சுகர் 250* ("sugar 250") is not read as a sugar reading offline; *sugar 250* is.
+- **Medical judgement.** Document AI readings come with a confidence for each field, and low ones say "check against the paper". A family member still has to press **Add all to reminders**. Raag never changes a dose by itself, and nobody should treat its summary as a doctor's advice.
+- **Loose offline wording.** Without Sarvam, keyword rules can misread a sentence. For example, *kal saade chhe baje yaad dilana* ("remind me tomorrow at 6:30") starts a memory question, because *yaad* also means "remember".
+- **Hands-free voice and music on real phones.** The always-listening mic, barge-in and the music player are syntax-checked but have not been tried across real phones and browsers.
+- **Scale.** The demo runs on SQLite with rate limits kept in each process. It is built to move to Postgres, but it has not been load-tested.
 
 ---
 

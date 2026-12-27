@@ -5,11 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session
+from app.api.deps import family_or_404, get_now, get_session, owned_or_404, refused
 from app.api.link import elder_for_token
-from app.models import Pet, Plant, Species
+from app.models import Member, Pet, Plant, Species
 from app.reminders import schedule as sched
 from app.reminders.engine import ReminderRuleError
+from app.schemas import trimmed
 from app.services import pets as svc
 from app.timeutil import ist_date
 
@@ -20,7 +21,7 @@ Clock = Annotated[str, Field(pattern=HHMM)]
 
 class PetIn(BaseModel):
     carer_id: int
-    name: str = Field(min_length=1, max_length=60)
+    name: trimmed(60)
     species: Species = Species.DOG
     feed_times: list[Clock] = Field(default_factory=list, max_length=4)
     walk_times: list[Clock] = Field(default_factory=list, max_length=4)
@@ -32,7 +33,7 @@ class PetIn(BaseModel):
 
 class PlantIn(BaseModel):
     carer_id: int
-    name: str = Field(min_length=1, max_length=60)
+    name: trimmed(60)
     place: str | None = Field(default=None, max_length=60)
     water_every_days: int = Field(default=1, ge=1, le=60)
     water_time: str = Field(default="10:00", pattern=HHMM)
@@ -46,19 +47,19 @@ class DoneIn(BaseModel):
 
 
 def _apply(session: Session, action) -> None:
-    try:
+    with refused(session, ReminderRuleError, sched.ScheduleError, status=422):
         action()
-    except (ReminderRuleError, sched.ScheduleError) as exc:
-        session.rollback()
-        raise HTTPException(422, str(exc)) from exc
     session.commit()
 
 
+def _check_carer(session: Session, family_id: int, carer_id: int) -> None:
+    member = session.get(Member, carer_id)
+    if member is None or member.family_id != family_id:
+        raise HTTPException(422, "the carer is not in this family")
+
+
 def _row(session: Session, model, family_id: int, row_id: int):
-    row = session.get(model, row_id)
-    if row is None or row.family_id != family_id:
-        raise HTTPException(404, f"{model.__tablename__[:-1]} not found")
-    return row
+    return owned_or_404(session, model, row_id, family_id, f"{model.__tablename__[:-1]} not found")
 
 
 def _set_pet(pet: Pet, body: PetIn) -> None:
@@ -85,6 +86,7 @@ def list_care(family_id: int, session: Session = Depends(get_session), now: date
 @router.post("/v1/families/{family_id}/pets", status_code=201)
 def add_pet(family_id: int, body: PetIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family_or_404(session, family_id)
+    _check_carer(session, family_id, body.carer_id)
     pet = Pet(family_id=family_id)
     _set_pet(pet, body)
     session.add(pet)
@@ -100,6 +102,7 @@ def add_pet(family_id: int, body: PetIn, session: Session = Depends(get_session)
 @router.put("/v1/families/{family_id}/pets/{pet_id}")
 def edit_pet(family_id: int, pet_id: int, body: PetIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     pet = _row(session, Pet, family_id, pet_id)
+    _check_carer(session, family_id, body.carer_id)
     _set_pet(pet, body)
     _apply(session, lambda: svc.sync_pet(session, pet, now))
     return svc.pet_out(pet, ist_date(now))
@@ -115,6 +118,7 @@ def delete_pet(family_id: int, pet_id: int, session: Session = Depends(get_sessi
 @router.post("/v1/families/{family_id}/plants", status_code=201)
 def add_plant(family_id: int, body: PlantIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family_or_404(session, family_id)
+    _check_carer(session, family_id, body.carer_id)
     plant = Plant(family_id=family_id)
     _set_plant(plant, body, ist_date(now))
     session.add(plant)
@@ -130,6 +134,7 @@ def add_plant(family_id: int, body: PlantIn, session: Session = Depends(get_sess
 @router.put("/v1/families/{family_id}/plants/{plant_id}")
 def edit_plant(family_id: int, plant_id: int, body: PlantIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     plant = _row(session, Plant, family_id, plant_id)
+    _check_carer(session, family_id, body.carer_id)
     _set_plant(plant, body, ist_date(now))
     _apply(session, lambda: svc.sync_plant(session, plant, now))
     return svc.plant_out(plant, ist_date(now))

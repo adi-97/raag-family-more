@@ -1,13 +1,11 @@
 from datetime import date, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import scheduler
 from app.calls.registry import CallResult, ToolCall, run_tools
 from app.calls.service import new_call
-from app.main import create_app
 from app.models import Alert, Member, Notification, Postcard, Role, Story, TranslationStatus
 from app.providers import SimulatorProvider
 from app.services import closeness
@@ -83,13 +81,6 @@ def test_nudge_when_never_called_since_added(session, circle):
     session.commit()
     closeness.weekly_nudge(session, ist(2026, 12, 25, 10))
     assert len(session.scalars(select(Alert).where(Alert.kind == "call_nudge")).all()) == 1
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 def seeded(client):

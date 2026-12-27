@@ -112,13 +112,18 @@ def test_speak_refuses_bad_input_and_reports_provider_errors(client, token):
 
 
 def test_every_sarvam_call_is_timed_on_the_work_slip():
-    from app.model_log import recent, watched, work_slip
+    from app.model_log import for_family, recent, reset_family, watched, work_slip
 
-    with work_slip() as slip:
-        with watched("saaras:v4", "transcribe"):
-            pass
+    scope = for_family(7)
+    try:
+        with work_slip() as slip:
+            with watched("saaras:v4", "transcribe"):
+                pass
+    finally:
+        reset_family(scope)
     assert slip[0]["model"] == "saaras:v4" and slip[0]["ok"] and slip[0]["ms"] >= 0
-    assert recent()[0]["op"] == "transcribe"
+    assert recent(7)[0]["op"] == "transcribe"
+    assert all(r["op"] != "transcribe" for r in recent(8))
 
 
 def test_failed_sarvam_calls_go_to_the_log(tmp_path, monkeypatch):
@@ -133,4 +138,15 @@ def test_failed_sarvam_calls_go_to_the_log(tmp_path, monkeypatch):
     except RuntimeError:
         pass
     entry = json.loads((tmp_path / "sarvam.log").read_text(encoding="utf-8"))
-    assert entry["outcome"] == "error" and "speaker not allowed" in entry["error"] and entry["text"] == "வணக்கம்"
+    assert entry["outcome"] == "error" and "speaker not allowed" in entry["error"] and entry["text"] == {"chars": 7} and "வணக்கம்" not in json.dumps(entry, ensure_ascii=False)
+
+
+def test_the_log_keeps_her_words_only_when_asked(tmp_path, monkeypatch):
+    import json
+
+    from app import model_log
+
+    monkeypatch.setattr(model_log, "LOG_FILE", tmp_path / "sarvam.log")
+    monkeypatch.setenv("SARVAM_LOG_TEXT", "1")
+    model_log.record("sarvam-105b", "chat", "ok", said="my sugar is 250")
+    assert json.loads((tmp_path / "sarvam.log").read_text(encoding="utf-8"))["said"] == "my sugar is 250"

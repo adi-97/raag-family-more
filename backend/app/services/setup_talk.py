@@ -112,12 +112,13 @@ CLOCK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", re.I)
 TWENTY_FOUR = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 HINDI_FRACTION = re.compile(r"\b(saade|sava|paune)\s+" + NUM + r"\b", re.I)
 HINDI_HALF = re.compile(r"\b(dedh|derh|dhai|dhaai|adhai|adhaai|dhayi)\b", re.I)
-SAME_SENTENCE = re.compile(r"\s*(?:,|;|&|\band\b|\baur\b|\bthen\b|\bphir\b|\bmattrum\b|\bpinne\b)\s*", re.I)
+SAME_SENTENCE = re.compile(r"\s*(?:,|;|&|\band\b|\baur\b|\bthen\b|\bphir\b|\bmattrum\b|\bpinne\b|और|மற்றும்)\s*", re.I)
 BARE_HOUR = re.compile(r"\b(?:at\s+|baje\s*)?" + NUM + r"\s*(?:o'?clock|baje|mani(?:kku)?|gante(?:ge)?|vaje|vajta|gantalaku)\b", re.I)
-NIGHT_WORDS = re.compile(r"\b(night|raat|rathri|raathiri|ratri|dinner|iravu)\b", re.I)
-EVENING_WORDS = re.compile(r"\b(evening|shaam|sham|maalai|sanje|pm)\b", re.I)
-AFTERNOON_WORDS = re.compile(r"\b(afternoon|dopahar|dopehar|madhyanam|madhiyam|mathiyam|lunch)\b", re.I)
-MORNING_WORDS = re.compile(r"\b(am|morning|subah|kaalai|kalai)\b", re.I)
+NIGHT_WORDS = re.compile(r"\b(night|raat|rathri|raathiri|ratri|dinner|iravu)\b|இரவு|ராத்திரி|रात", re.I)
+EVENING_WORDS = re.compile(r"\b(evening|shaam|sham|maalai|sanje|pm)\b|மாலை|சாயங்காலம்|शाम", re.I)
+AFTERNOON_WORDS = re.compile(r"\b(afternoon|dopahar|dopehar|madhyanam|madhiyam|mathiyam|lunch)\b|மதியம்|दोपहर", re.I)
+MORNING_WORDS = re.compile(r"\b(am|morning|subah|kaalai|kalai)\b|காலை|सुबह", re.I)
+INDIC_HOUR = re.compile(r"(\d{1,2})\s*(?:மணி|बजे|बजकर)")
 
 
 def _hour(token: str) -> int | None:
@@ -167,7 +168,7 @@ def _times_in(text: str) -> list[str]:
     for word in HINDI_HALF.findall(text):
         found.append(_with_period(1 if word.lower() in ("dedh", "derh") else 2, 30, text))
     if not found:
-        for token in BARE_HOUR.findall(text):
+        for token in BARE_HOUR.findall(text) + INDIC_HOUR.findall(text):
             hour = _hour(token)
             if hour is not None:
                 found.append(_with_period(hour, 0, text))

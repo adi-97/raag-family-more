@@ -15,9 +15,17 @@ android {
         versionName = "0.1"
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
+        debug {
+            manifestPlaceholders["cleartext"] = "true"
+        }
         release {
             isMinifyEnabled = false
+            manifestPlaceholders["cleartext"] = "false"
         }
     }
 

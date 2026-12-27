@@ -1,204 +1,222 @@
-import { html, istDate, join, rupees } from "../lib.js";
-import { agoText, clock } from "./ui.js";
+import { html, istDate, join } from "../lib.js";
+import { clock, nameOf, titleOf } from "./ui.js";
+import { elderMedicines } from "./medicines.js";
 import { setupActions, setupCard } from "./setup.js";
 import { talkSetupActions, talkSetupCard, talkSetupForms } from "./talk-setup.js";
 
-function elderBanner(ctx) {
+function elderStatusCard(ctx, elder, liveCalls) {
+  const name = nameOf(elder);
+  const today = ctx.todayIst();
+  const rank = { urgent: 0, action: 1 };
+  const open = ctx.data.alerts.filter((a) => a.member_id === elder.id && !a.handled_by).sort((a, b) => (rank[a.level] ?? 2) - (rank[b.level] ?? 2));
+  const meds = ctx.data.upcoming.filter((u) => u.for_member_id === elder.id && u.kind === "medicine" && istDate(u.at_ist) === today);
+  const doneMeds = meds.filter((m) => m.status === "done").length;
+  const nextItem = ctx.data.upcoming.find((u) => u.for_member_id === elder.id && ["scheduled", "pending", "planned"].includes(u.status) && !ctx.isPast(u.at_ist));
+  const ringing = liveCalls.some((c) => !c.member_id || c.member_id === elder.id);
+
+  let tone = "green";
+  let word = ctx.tr("All calm");
+  if (open.some((a) => a.level === "urgent")) [tone, word] = ["red", ctx.tr("Urgent attention")];
+  else if (open.some((a) => a.level === "action") || meds.some((m) => ["missed", "declined"].includes(m.status))) [tone, word] = ["amber", ctx.tr("Needs check-in")];
+  if (elder.status !== "active") [tone, word] = ["amber", elder.status === "paused" ? ctx.tr("Calls paused") : ctx.tr("Calls stopped")];
+
+  const alertLine = open.length
+    ? ctx.count(open.length, "{n} alert open", "{n} alerts open")
+    : ctx.tr("No open alerts");
+  const alertDetail = open.length ? open[0].text || ctx.tr("Open Today to see what needs you.") : ctx.tr("Everything looks steady.");
+  const medsLine = meds.length
+    ? ctx.tr("{done}/{total} medicines confirmed today", { done: doneMeds, total: meds.length })
+    : ctx.tr("No medicines due today");
+  const nextLine = nextItem
+    ? ctx.tr("{title} at {time}", { title: titleOf(nextItem), time: clock(nextItem.at_ist) })
+    : ctx.tr("Nothing else scheduled");
+  const linkHref = elder.link_token ? `/link/${elder.link_token}` : "/elder";
+
+  return html`
+    <article class="hub-elder-card ${tone}">
+      <div class="hub-elder-top">
+        <div class="hub-banner-main">
+          <span class="dot" aria-hidden="true"></span>
+          <div class="hub-banner-title">
+            <strong>${name}</strong>
+            <span class="chip ${tone === "green" ? "ok" : tone === "red" ? "bad" : "warn"}">${word}</span>
+            ${ringing ? html`<span class="chip bad">${ctx.tr("Phone ringing now!")}</span>` : ""}
+          </div>
+        </div>
+        <a class="btn hub-elder-link" href="${linkHref}">👵 ${ctx.tr("{name}'s screen →", { name })}</a>
+      </div>
+      <div class="hub-elder-facts">
+        <div class="hub-fact">
+          <span class="hub-fact-label">🚨 ${ctx.tr("Alerts")}</span>
+          <strong>${alertLine}</strong>
+          <small>${alertDetail}</small>
+        </div>
+        <div class="hub-fact">
+          <span class="hub-fact-label">💊 ${ctx.tr("Medicines today")}</span>
+          <strong>${medsLine}</strong>
+        </div>
+        <div class="hub-fact">
+          <span class="hub-fact-label">⏰ ${ctx.tr("Next up")}</span>
+          <strong>${nextLine}</strong>
+        </div>
+      </div>
+    </article>`;
+}
+
+function elderNowSection(ctx) {
   const elders = ctx.members("elder");
   if (!elders.length) return "";
-  const today = ctx.todayIst();
-  return join(
-    elders.map((elder) => {
-      const name = elder.form_of_address || elder.name;
-      const open = ctx.data.alerts.filter((a) => a.member_id === elder.id && !a.handled_by);
-      const meds = ctx.data.upcoming.filter((u) => u.for_member_id === elder.id && u.kind === "medicine" && istDate(u.at_ist) === today);
-      let tone = "green";
-      let word = ctx.tr("All calm");
-      if (open.some((a) => a.level === "urgent")) [tone, word] = ["red", ctx.tr("Urgent attention")];
-      else if (open.some((a) => a.level === "action") || meds.some((m) => ["missed", "declined"].includes(m.status))) [tone, word] = ["amber", ctx.tr("Needs check-in")];
-      if (elder.status !== "active") [tone, word] = ["amber", elder.status === "paused" ? ctx.tr("Calls paused") : ctx.tr("Calls stopped")];
-      const doneMeds = meds.filter((m) => m.status === "done").length;
-      const nextItem = ctx.data.upcoming.find((u) => u.for_member_id === elder.id && ["scheduled", "pending", "planned"].includes(u.status));
-      const summary = [
-        meds.length ? ctx.tr("{done}/{total} medicines confirmed today", { done: doneMeds, total: meds.length }) : ctx.tr("No medicines due today"),
-        nextItem ? ctx.tr("Next: {title} at {time}", { title: nextItem.title, time: clock(nextItem.at_ist) }) : null,
-      ].filter(Boolean).join(" · ");
-      const linkHref = elder.link_token ? `/link/${elder.link_token}` : "/elder";
-      return html`
-        <div class="hub-banner ${tone}">
-          <div class="hub-banner-main">
-            <span class="dot" aria-hidden="true"></span>
-            <div>
-              <div class="hub-banner-title"><strong>${name}</strong> <span class="chip ${tone === "green" ? "ok" : tone === "red" ? "bad" : "warn"}">${word}</span></div>
-              <p>${summary}</p>
-            </div>
-          </div>
-          <div class="hub-banner-actions">
-            <a class="btn sm" href="/family/today" data-tab="today">${ctx.tr("Open Today →")}</a>
-            <a class="btn sm" href="${linkHref}">👵 ${ctx.tr("{name}'s screen →", { name })}</a>
-          </div>
-        </div>`;
-    }),
-  );
+  const liveCalls = ctx.extra.home?.liveCalls ?? [];
+  const heading = elders.length === 1
+    ? ctx.tr("How {name} is right now", { name: nameOf(elders[0]) })
+    : ctx.tr("How your elders are right now");
+
+  return html`
+    <section class="hub-group">
+      <header class="hub-group-head">
+        <h2><span class="hub-step">1</span> ${heading}</h2>
+      </header>
+      <div class="grid">
+        ${join(elders.map((e) => elderStatusCard(ctx, e, liveCalls)))}
+      </div>
+    </section>`;
 }
 
-function sectionStats(ctx) {
+function needsYouItems(ctx) {
   const d = ctx.data;
   const ex = ctx.extra.home ?? {};
-  const today = ctx.todayIst();
-  const openAlerts = d.alerts.filter((a) => !a.handled_by && a.level !== "info").length;
-  const openApprovals = (d.orders?.orders ?? []).filter((o) => o.approval?.status === "open").length;
-  const liveCalls = (ex.liveCalls ?? []).length;
-  const closeRows = Array.isArray(d.closeness) ? d.closeness : d.closeness?.elders ?? [];
-  const lastTalk = closeRows[0]?.last_real_conversation_days;
+  const items = [];
 
-  const dueToday = d.upcoming.filter((u) => istDate(u.at_ist) === today).length;
-  const totalUpcoming = d.upcoming.length;
+  const openAlerts = d.alerts.filter((a) => !a.handled_by && a.level !== "info").sort((a, b) => (a.level === "urgent" ? 0 : 1) - (b.level === "urgent" ? 0 : 1));
+  if (openAlerts.length) {
+    items.push({
+      tab: "today",
+      icon: "🚨",
+      tone: openAlerts.some((a) => a.level === "urgent") ? "bad" : "warn",
+      title: ctx.count(openAlerts.length, "{n} alert needs attention", "{n} alerts need attention"),
+      sub: openAlerts[0].text,
+      cta: ctx.tr("Review →"),
+    });
+  }
 
-  const care0 = (d.care ?? [])[0];
-  const latestBp = care0?.readings?.find((r) => r.kind === "bp");
-  const medItems = d.upcoming.filter((u) => u.kind === "medicine" && istDate(u.at_ist) === today);
+  const approvals = (d.orders?.orders ?? []).filter((o) => o.approval?.status === "open");
+  if (approvals.length) {
+    items.push({
+      tab: "orders",
+      icon: "✅",
+      tone: "warn",
+      title: ctx.count(approvals.length, "{n} approval waiting", "{n} approvals waiting"),
+      sub: approvals.map((o) => o.shop).join(", "),
+      cta: ctx.tr("Approve →"),
+    });
+  }
 
-  const billsData = ex.bills ?? {};
-  const billsList = billsData.bills ?? [];
-  const overdueBills = billsList.filter((b) => b.status === "overdue" && !b.paid_recently).length;
-  const dueSoonBills = billsData.due_soon_count ?? 0;
+  const overdueBills = (ex.bills?.bills ?? []).filter((b) => b.status === "overdue" && !b.paid_recently);
+  if (overdueBills.length) {
+    items.push({
+      tab: "bills",
+      icon: "🧾",
+      tone: "bad",
+      title: ctx.count(overdueBills.length, "{n} overdue bill", "{n} overdue bills"),
+      sub: overdueBills.map((b) => b.name).join(", "),
+      cta: ctx.tr("Pay →"),
+    });
+  }
 
-  const expData = ex.expenses ?? {};
-  const monthSpent = expData.total_paise ?? 0;
-  const expCount = (expData.expenses ?? expData.items ?? []).length;
+  const openNeeds = (d.orders?.needs ?? []).filter((n) => n.status === "open" && !n.claimed_by);
+  if (openNeeds.length) {
+    items.push({
+      tab: "orders",
+      icon: "🛒",
+      tone: "warn",
+      title: ctx.count(openNeeds.length, "{n} new request from parent", "{n} new requests from parent"),
+      sub: openNeeds.map((n) => n.text).join(" · "),
+      cta: ctx.tr("Handle →"),
+    });
+  }
 
-  const openNeeds = (d.orders?.needs ?? []).filter((n) => n.status === "open" && !n.claimed_by).length;
-  const activeOrders = (d.orders?.orders ?? []).filter((o) => !["delivered", "declined", "failed"].includes(o.state)).length;
+  const lowMeds = elderMedicines(ctx, ex.medicines ?? []).filter((m) => m.running_low);
+  if (lowMeds.length) {
+    items.push({
+      tab: "medicines",
+      icon: "💊",
+      tone: "bad",
+      title: ctx.count(lowMeds.length, "{n} medicine is running low", "{n} medicines are running low"),
+      sub: lowMeds.map((m) => `${m.name} (${m.tablets_left})`).join(", "),
+      cta: ctx.tr("Refill →"),
+    });
+  }
 
-  const membersCount = d.members.length;
-  const elder = d.members.find((m) => m.role === "elder");
-
-  return [
-    {
-      group: ctx.tr("Care & Calls"),
-      items: [
-        {
-          tab: "today",
-          icon: "☀️",
-          title: ctx.t.today,
-          stat: openAlerts ? ctx.count(openAlerts, "{n} alert open", "{n} alerts open") : ctx.tr("All calm · 0 alerts"),
-          sub: openApprovals ? ctx.count(openApprovals, "{n} approval waiting", "{n} approvals waiting") : ctx.count(dueToday, "{n} item scheduled today", "{n} items scheduled today"),
-          badge: openAlerts + openApprovals,
-          urgent: openAlerts > 0,
-        },
-        {
-          tab: "calls",
-          icon: "📞",
-          title: ctx.t.calls ?? "Calls to parents",
-          stat: liveCalls ? ctx.tr("Phone ringing now!") : ctx.count(d.calls.length, "{n} recent call", "{n} recent calls"),
-          sub: ctx.tr("Last family chat: {when}", { when: agoText(lastTalk) }),
-          badge: liveCalls,
-          urgent: liveCalls > 0,
-        },
-        {
-          tab: "reminders",
-          icon: "⏰",
-          title: ctx.t.reminders ?? "Reminders",
-          stat: ctx.tr("{today} today · {upcoming} upcoming", { today: dueToday, upcoming: totalUpcoming }),
-          sub: ctx.tr("Tracks done, later, said no, or missed"),
-          badge: 0,
-        },
-      ],
-    },
-    {
-      group: ctx.tr("Health & Medical"),
-      items: [
-        {
-          tab: "medical",
-          icon: "🩺",
-          title: ctx.t.medical ?? "Medical records",
-          stat: latestBp ? ctx.tr("Latest BP: {bp}", { bp: latestBp.label }) : ctx.count(medItems.length, "{n} medicine dose today", "{n} medicine doses today"),
-          sub: ctx.tr("Blood group, allergies, visits & prescriptions"),
-          badge: 0,
-        },
-      ],
-    },
-    {
-      group: ctx.tr("Home & Money"),
-      items: [
-        {
-          tab: "bills",
-          icon: "🧾",
-          title: ctx.t.bills ?? "House bills",
-          stat: dueSoonBills ? ctx.tr("{n} due soon or overdue", { n: dueSoonBills }) : ctx.count(billsList.length, "{n} tracked bill", "{n} tracked bills"),
-          sub: billsData.month_total_paise ? ctx.tr("~{amount} / month avg", { amount: rupees(billsData.month_total_paise) }) : ctx.tr("Auto-advances due dates when paid"),
-          badge: overdueBills,
-          urgent: overdueBills > 0,
-        },
-        {
-          tab: "expenses",
-          icon: "💰",
-          title: ctx.t.expenses ?? "Expenses",
-          stat: ctx.tr("{amount} this month", { amount: rupees(monthSpent) }),
-          sub: ctx.count(expCount, "{n} logged entry", "{n} logged entries"),
-          badge: 0,
-        },
-        {
-          tab: "orders",
-          icon: "🛒",
-          title: ctx.t.orders ?? "Needs & orders",
-          stat: openNeeds ? ctx.count(openNeeds, "{n} new request from parent", "{n} new requests from parent") : ctx.count(activeOrders, "{n} active order", "{n} active orders"),
-          sub: openApprovals ? ctx.tr("{n} waiting for family approval", { n: openApprovals }) : ctx.tr("Address withheld until approved"),
-          badge: openNeeds + openApprovals,
-        },
-      ],
-    },
-    {
-      group: ctx.tr("Family & Elder View"),
-      items: [
-        {
-          tab: "family",
-          icon: "👪",
-          title: ctx.t.family ?? "Family",
-          stat: ctx.count(membersCount, "{n} family member", "{n} family members"),
-          sub: ctx.tr("Send voice postcards & listen to {elder}'s stories"),
-          badge: 0,
-        },
-        {
-          tab: "users",
-          icon: "🔐",
-          title: ctx.tr("Users & access"),
-          stat: ctx.authUser ? ctx.tr("Signed in as {name}", { name: ctx.authUser.name }) : ctx.tr("Sign in or claim family"),
-          sub: ctx.tr("Invites, roles & companion link rotation"),
-          badge: 0,
-        },
-        {
-          href: elder?.link_token ? `/link/${elder.link_token}` : "/elder",
-          icon: "👵",
-          title: ctx.tr("{name} · Companion Screen", { name: elder ? elder.form_of_address || elder.name : ctx.tr("Elder") }),
-          stat: ctx.tr("11 Indian languages"),
-          sub: ctx.tr("Open her dedicated companion screen →"),
-        },
-      ],
-    },
-  ];
+  return items;
 }
 
-function renderCard(item) {
-  const badge = item.badge ? html`<span class="hub-badge ${item.urgent ? "bad" : ""}">${item.badge}</span>` : "";
-  const inner = html`
-    <div class="hub-card-top">
-      <span class="hub-ico" aria-hidden="true">${item.icon}</span>
-      ${badge}
-    </div>
-    <div class="hub-card-body">
-      <h3>${item.title}</h3>
-    </div>
-    <div class="hub-card-meta">
-      <strong>${item.stat}</strong>
-      <small>${item.sub}</small>
-    </div>`;
+function needsYouSection(ctx) {
+  const items = needsYouItems(ctx);
+  return html`
+    <section class="hub-group">
+      <header class="hub-group-head">
+        <h2><span class="hub-step">2</span> ${ctx.tr("Things that need you")}</h2>
+      </header>
+      ${items.length
+        ? html`<div class="hub-actions-list">
+            ${join(
+              items.map(
+                (it) => html`
+                  <a class="hub-action-row ${it.tone}" href="/family/${it.tab}" data-tab="${it.tab}">
+                    <span class="hub-action-ico" aria-hidden="true">${it.icon}</span>
+                    <span class="hub-action-body">
+                      <strong>${it.title}</strong>
+                      <small>${it.sub}</small>
+                    </span>
+                    <span class="hub-action-cta">${it.cta}</span>
+                  </a>`,
+              ),
+            )}
+          </div>`
+        : html`<div class="card hub-calm-box">
+            <span class="hub-calm-ico" aria-hidden="true">✓</span>
+            <strong>${ctx.tr("Nothing needs your action right now.")}</strong>
+          </div>`}
+    </section>`;
+}
 
-  if (item.href) {
-    return html`<a class="hub-card door elder-tile" href="${item.href}">${inner}</a>`;
-  }
-  return html`<a class="hub-card door ${item.urgent ? "attention" : ""}" href="/family/${item.tab}" data-tab="${item.tab}">${inner}</a>`;
+function pillarCard(ctx, tab) {
+  const icon = ctx.tabIcons?.[tab.id] ?? "";
+  const title = ctx.t[tab.id] ?? ctx.tr(tab.label);
+  const desc = ctx.tr(ctx.tabDesc?.[tab.id] ?? "");
+  return html`
+    <a class="hub-card" href="/family/${tab.id}" data-tab="${tab.id}">
+      <div class="hub-card-top">
+        <span class="hub-ico" aria-hidden="true">${icon}</span>
+      </div>
+      <div class="hub-card-body">
+        <h3>${title}</h3>
+        <p>${desc}</p>
+      </div>
+    </a>`;
+}
+
+function pillarsSection(ctx) {
+  const pillars = ctx.pillars ?? [];
+  return html`
+    <section class="hub-group">
+      <header class="hub-group-head">
+        <h2><span class="hub-step">3</span> ${ctx.tr("All sections")}</h2>
+      </header>
+      <div class="hub-pillars">
+        ${join(
+          pillars.map(
+            (p) => html`
+              <div class="hub-pillar-block">
+                <h3 class="hub-pillar-title">${ctx.t[p.key] ?? ctx.tr(p.key)}</h3>
+                <div class="hub-grid ${p.tabs.length === 2 ? "two" : ""}">
+                  ${join(p.tabs.map((t) => pillarCard(ctx, t)))}
+                </div>
+              </div>`,
+          ),
+        )}
+      </div>
+    </section>`;
 }
 
 export default {
@@ -207,36 +225,23 @@ export default {
   actions: { ...setupActions, ...talkSetupActions },
   forms: talkSetupForms,
   async load(ctx) {
-    const month = ctx.todayIst().slice(0, 7);
-    const [liveCalls, bills, expenses] = await Promise.all([
+    const [liveCalls, bills, medicines] = await Promise.all([
       ctx.api(`/v1/sim/calls?family_id=${ctx.familyId}`).catch(() => []),
       ctx.api(`/v1/families/${ctx.familyId}/bills`).catch(() => ({})),
-      ctx.api(`/v1/families/${ctx.familyId}/expenses?month=${month}`).catch(() => ({})),
+      ctx.api(`/v1/families/${ctx.familyId}/medicines`).catch(() => []),
     ]);
-    return { liveCalls, bills, expenses };
+    return { liveCalls, bills, medicines };
   },
   render(ctx) {
-    const groups = sectionStats(ctx);
     return html`
       <div class="hub castle">
         <div class="castle-gate" aria-hidden="true"><span class="leaf left"></span><span class="leaf right"></span></div>
         <div class="castle-towers" aria-hidden="true"><span class="tower left"></span><span class="tower right"></span></div>
         ${talkSetupCard(ctx)}
         ${setupCard(ctx)}
-        ${elderBanner(ctx)}
-        ${join(
-          groups.map(
-            (g) => html`
-              <section class="hub-group">
-                <header class="hub-group-head">
-                  <h2>${g.group}</h2>
-                </header>
-                <div class="hub-grid ${g.items.length === 1 ? "single" : g.items.length === 2 ? "two" : ""}">
-                  ${join(g.items.map(renderCard))}
-                </div>
-              </section>`,
-          ),
-        )}
+        ${elderNowSection(ctx)}
+        ${needsYouSection(ctx)}
+        ${pillarsSection(ctx)}
       </div>`;
   },
 };

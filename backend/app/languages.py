@@ -15,6 +15,11 @@ class Language(StrEnum):
     TELUGU = "te-IN"
 
 
+EN, HI, BN, GU, KN, ML, MR, OD, PA, TA, TE = (
+    Language.ENGLISH, Language.HINDI, Language.BENGALI, Language.GUJARATI, Language.KANNADA, Language.MALAYALAM,
+    Language.MARATHI, Language.ODIA, Language.PUNJABI, Language.TAMIL, Language.TELUGU,
+)
+
 ROW_ORDER = (
     Language.ENGLISH, Language.TAMIL, Language.HINDI, Language.MALAYALAM, Language.BENGALI, Language.GUJARATI,
     Language.KANNADA, Language.MARATHI, Language.ODIA, Language.PUNJABI, Language.TELUGU,

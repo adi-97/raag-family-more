@@ -1,6 +1,6 @@
-import { dayLabel, html, istDate, join, time12 } from "../lib.js";
-import { deleteButton, editActions, empty, isEditing, memberOptions, nameOf, sharedActions } from "./ui.js";
-import { hm12 } from "./schedule.js";
+import { html, istDate, join } from "../lib.js";
+import { clock, dayText, deleteButton, editActions, empty, isEditing, memberOptions, nameOf, sharedActions } from "./ui.js";
+import { hm12, shortDate } from "./schedule.js";
 import { CUSTOM, bookTarget, catalog, safeUrl } from "./apps.js";
 import { handOff, registerHandoff } from "./handoff.js";
 
@@ -53,15 +53,6 @@ function profileCard(ctx, data) {
     <div class="card-actions"><button class="btn sm" data-action="edit" data-key="profile">${ctx.tr(filled.length ? "Edit profile" : "Add profile")}</button></div>`;
 }
 
-function stock(ctx, m) {
-  const left = m.tablets_left == null ? html`<span class="muted">${ctx.tr("Tablet count not set")}</span>` : html`${ctx.tr("{tablets} tablets · about {days} days left", { tablets: m.tablets_left, days: m.days_left })}${m.running_low ? html` <span class="chip bad">${ctx.tr("Running low")}</span>` : ""}`;
-  return html`<form class="stock" data-form="medicine-refill" data-id="${m.id}">
-    <small>${left}</small>
-    <input name="tablets" type="number" min="1" max="1000" placeholder="${ctx.tr("Bought")}" aria-label="${ctx.tr("Tablets bought")}" required>
-    <button class="btn sm">${ctx.tr("Add tablets")}</button>
-  </form>`;
-}
-
 function medicineRow(ctx, m) {
   const key = `medicine:${m.id}`;
   if (isEditing(ctx, key)) {
@@ -69,7 +60,6 @@ function medicineRow(ctx, m) {
       <label class="field">${ctx.tr("Medicine")}<input name="name" value="${m.name}" required></label>
       <label class="field">${ctx.tr("When")}<input name="instructions" value="${m.instructions ?? ""}" placeholder="${ctx.tr("after breakfast")}"></label>
       <label class="field">${ctx.tr("Times")}<input name="times" value="${(m.times ?? []).join(", ")}" placeholder="09:00, 21:00" required></label>
-      <label class="field">${ctx.tr("Tablets left")}<input name="tablets_left" type="number" min="0" max="1000" value="${m.tablets_left ?? ""}"></label>
       ${editActions()}
     </form></li>`;
   }
@@ -77,7 +67,7 @@ function medicineRow(ctx, m) {
     ? html`<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, "Stop")}`
     : html`<button class="btn sm" data-action="restart-medicine" data-id="${m.id}">${ctx.tr("Restart")}</button>${deleteButton(ctx, `purge:${m.id}`, "Delete for good")}`;
   return html`<li class="row ${m.active ? "" : "paused"}">
-    <div class="main"><strong>💊 ${m.name}</strong><small>${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}${m.active ? "" : ` · ${ctx.tr("stopped")}`}</small>${m.active ? stock(ctx, m) : ""}</div>
+    <div class="main"><strong>💊 ${m.name}</strong><small>${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}${m.active ? "" : ` · ${ctx.tr("stopped")}`}</small></div>
     <div class="side wrap">${buttons}</div>
   </li>`;
 }
@@ -91,7 +81,6 @@ function medicinesCard(ctx, data, member) {
         <label class="field">${ctx.tr("Medicine")}<input name="name" placeholder="Amlodipine 5 mg" required></label>
         <label class="field">${ctx.tr("When")}<input name="instructions" placeholder="${ctx.tr("after breakfast")}"></label>
         <label class="field">${ctx.tr("Times")}<input name="times" placeholder="09:00, 21:00" required></label>
-        <label class="field">${ctx.tr("Tablets in hand")}<input name="tablets_left" type="number" min="0" max="1000"></label>
         <div class="actions"><button class="btn primary sm">${ctx.tr("Add medicine")}</button><small class="muted">${ctx.tr(member.role === "elder" ? "She gets a call at these times." : "A notification at these times.")}</small></div>
       </form>
     </details>`;
@@ -174,9 +163,9 @@ function readingsCard(ctx, data) {
   const charts = Object.keys(READINGS).map((k) => vitalChart(ctx, k, readings)).filter(Boolean);
   const today = ctx.todayIst();
   return html`
-    ${latest.length ? html`<div class="stats">${join(latest.map((r) => html`<div class="stat"><div class="v">${value(r)}<small> ${READINGS[r.kind].unit}</small></div><div class="k">${ctx.tr(READINGS[r.kind].label)} · ${dayLabel(istDate(r.at_ist), today)}</div></div>`))}</div>` : empty(ctx.tr("No readings yet. {elder} can say them on her evening call, or add one here."))}
+    ${latest.length ? html`<div class="stats">${join(latest.map((r) => html`<div class="stat"><div class="v">${value(r)}<small> ${READINGS[r.kind].unit}</small></div><div class="k">${ctx.tr(READINGS[r.kind].label)} · ${dayText(istDate(r.at_ist), today)}</div></div>`))}</div>` : empty(ctx.tr("No readings yet. {elder} can say them on her evening call, or add one here."))}
     ${charts.length ? html`<div class="trend-list">${join(charts)}</div>` : ""}
-    ${readings.length ? html`<details class="add"><summary>${ctx.tr("All readings")} · ${ctx.count(readings.length, "{n} reading", "{n} readings")}</summary><ul class="rows compact">${join(readings.map((r) => html`<li class="row"><div class="main"><strong>${READINGS[r.kind] ? ctx.tr(READINGS[r.kind].label) : r.kind}: ${value(r)} ${READINGS[r.kind]?.unit ?? r.unit ?? ""}</strong><small>${dayLabel(istDate(r.at_ist), today)}, ${time12(r.at_ist)}</small></div></li>`))}</ul></details>` : ""}
+    ${readings.length ? html`<details class="add"><summary>${ctx.tr("All readings")} · ${ctx.count(readings.length, "{n} reading", "{n} readings")}</summary><ul class="rows compact">${join(readings.map((r) => html`<li class="row"><div class="main"><strong>${READINGS[r.kind] ? ctx.tr(READINGS[r.kind].label) : r.kind}: ${value(r)} ${READINGS[r.kind]?.unit ?? r.unit ?? ""}</strong><small>${dayText(istDate(r.at_ist), today)}, ${clock(r.at_ist)}</small></div></li>`))}</ul></details>` : ""}
     <details class="add"><summary>+ ${ctx.tr("Add a reading")}</summary>
       <form class="form" data-form="reading" data-kind="bp">
         <label class="field">${ctx.tr("Type")}<select name="kind" data-sets="kind">${join(Object.entries(READINGS).map(([k, r]) => html`<option value="${k}">${ctx.tr(r.label)}</option>`))}</select></label>
@@ -202,7 +191,7 @@ function recordsCard(ctx, data) {
     ${rows.length ? html`<ol class="timeline">${join(rows.map((r) => {
       const key = `record:${r.id}`;
       if (isEditing(ctx, key)) return html`<li class="editing"><form class="form" data-form="record-edit" data-id="${r.id}">${recordForm(ctx, r)}${editActions()}</form></li>`;
-      return html`<li><span class="dot">${RECORD_ICON[r.kind] ?? "📌"}</span><div class="main"><strong>${r.title}</strong><small>${r.on}${r.doctor ? ` · ${r.doctor}` : ""}</small>${r.notes ? html`<p>${r.notes}</p>` : ""}</div>
+      return html`<li><span class="dot">${RECORD_ICON[r.kind] ?? "📌"}</span><div class="main"><strong>${r.title}</strong><small>${r.on ? shortDate(r.on) : ""}${r.doctor ? ` · ${r.doctor}` : ""}</small>${r.notes ? html`<p>${r.notes}</p>` : ""}</div>
         <div class="side wrap"><button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, ctx.tr("Delete"))}</div></li>`;
     }))}</ol>` : empty(ctx.tr("No records yet. Add doctor visits, test reports and prescriptions to keep them in one place."))}
     <details class="add" ${rows.length ? "" : "open"}><summary>+ ${ctx.tr("Add a record")}</summary>
@@ -214,7 +203,6 @@ function body(f, keys) {
   return Object.fromEntries(keys.map((k) => [k, (f.get(k) ?? "").toString().trim() || null]));
 }
 
-const tablets = (f) => (f.get("tablets_left") === "" || f.get("tablets_left") == null ? null : Number(f.get("tablets_left")));
 const timesOf = (f) => String(f.get("times")).split(",").map((t) => t.trim()).filter(Boolean).map((t) => t.padStart(5, "0"));
 
 export default {
@@ -240,7 +228,7 @@ export default {
           <div class="card"><h2>🗂️ ${ctx.tr("Visits, reports & prescriptions")}</h2>${recordsCard(ctx, data)}</div>
         </div>
         <div class="grid sticky">
-          <div class="card"><h2>💊 ${ctx.tr("Medicines")}</h2>${medicinesCard(ctx, data, member)}</div>
+          <div class="card"><h2><span>💊 ${ctx.tr("Medicines")}</span><a class="btn sm" href="/family/medicines" data-tab="medicines">${ctx.tr("Stock & refills →")}</a></h2>${medicinesCard(ctx, data, member)}</div>
         </div>
       </div>`;
   },
@@ -292,17 +280,16 @@ export default {
     },
     "medicine-add"(ctx, f, form) {
       ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), tablets_left: tablets(f) } });
+        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
         form.reset();
+        delete ctx.extra.medicines;
         await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
       }, ctx.tr("Medicine added. Reminders are set."));
     },
-    "medicine-refill"(ctx, f, form) {
-      ctx.run(() => ctx.api(`${base(ctx)}/medicines/${form.dataset.id}/refill`, { method: "POST", body: { tablets: Number(f.get("tablets")) } }), ctx.tr("Tablets added."));
-    },
     "medicine-edit"(ctx, f, form) {
       ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}`, { method: "PATCH", body: { name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f), tablets_left: tablets(f) } });
+        await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}`, { method: "PATCH", body: { name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
+        delete ctx.extra.medicines;
         ctx.editing = null;
       }, ctx.tr("Medicine updated. Reminder times changed."));
     },

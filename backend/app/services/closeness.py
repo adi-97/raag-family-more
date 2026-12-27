@@ -5,6 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.alerts import create_alert
+from app.services import needs, spoken_names
 from app.timeutil import ist_iso
 from app.calls.registry import register_script_hook, register_tool
 from app.calls.service import address_of, caregiver
@@ -112,6 +113,7 @@ def log_conversation(session: Session, elder: Member, with_member: Member, kind:
     conversation = Conversation(family_id=elder.family_id, elder_id=elder.id, with_member_id=with_member.id, kind=kind, at=now)
     session.add(conversation)
     session.flush()
+    needs.settle_for_reply(session, elder, with_member, now)
     return conversation
 
 
@@ -157,7 +159,7 @@ def weekly_nudge(session: Session, now: datetime) -> None:
     for elder in _elders(session):
         if _nudge_due(session, elder, now):
             create_alert(
-                session, elder.family_id, elder.id, AlertLevel.INFO, "call_nudge", nudge_text(session, elder), f"nudge:{elder.id}:{year}-W{week:02d}"
+                session, elder.family_id, elder.id, AlertLevel.INFO, "call_nudge", nudge_text(session, elder), f"nudge:{elder.id}:{year}-W{week:02d}", now
             )
 
 
@@ -248,6 +250,8 @@ def send_postcard(
     if recipient.role != Role.ELDER:
         card.delivered_at = now
         notify(session, card.family_id, recipient.id, f"{address_of(sender)} sent you a message: {_body(card)}", now)
+    elif sender.role in ADULT_ROLES:
+        needs.settle_for_reply(session, recipient, sender, now)
     return card
 
 
@@ -333,7 +337,7 @@ def save_story(
         announce_bedtime_story(session, story, elder, child, now)
     else:
         create_alert(
-            session, elder.family_id, elder.id, AlertLevel.INFO, "story", f"{address_of(elder)} shared {STORY_WORDS.get(kind, 'a new story')}: {_snippet(story.translated_text or text)}", f"story:{story.id}"
+            session, elder.family_id, elder.id, AlertLevel.INFO, "story", f"{address_of(elder)} shared {STORY_WORDS.get(kind, 'a new story')}: {_snippet(story.translated_text or text)}", f"story:{story.id}", now
         )
     return story
 
@@ -423,7 +427,7 @@ def _mentions_relation(tokens: list[str]) -> bool:
 
 def _is_named(member: Member, text: str) -> bool:
     keys = {member.name.split()[0].lower(), (member.form_of_address or "").lower()} - {""}
-    return any(len(key) >= 2 and key in text for key in keys)
+    return any(len(key) >= 2 and key in text for key in keys) or spoken_names.said_in_script(member.name, text)
 
 
 def candidates_for(contacts: list[Member], text: str, language: str) -> list[Member]:

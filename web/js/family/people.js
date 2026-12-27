@@ -6,7 +6,7 @@ import { memberActions, memberForms, membersCard } from "./members.js";
 import { favouriteActions, favouriteForms, favouritesCard } from "./favourites.js";
 
 const STORY_LABEL = { bedtime: "🌙 Bedtime story", story: "📖 Story", memory: "🕰️ Memory", recipe: "🍲 Recipe" };
-const JOY_LABEL = { riddle: "🧩 riddles", memory: "🕰️ memories", recipe: "🍲 recipes", news: "📰 the news", song: "🎵 songs", game: "🎲 games opened", tictactoe: "⭕ X-O wins", sudoku: "🔢 sudoku solved", crossword: "📰 crosswords solved", garden: "🌼 jasmine gardens picked", favourite: "🎵 favourites played" };
+const JOY_LABEL = { riddle: "🧩 riddles", memory: "🕰️ memories", recipe: "🍲 recipes", news: "📰 the news", song: "🎵 songs", game: "🎲 games opened", tictactoe: "⭕ X-O wins", sudoku: "🔢 sudoku solved", crossword: "📰 crosswords solved", garden: "🌼 jasmine gardens picked", favourite: "🎵 favourites played", bills: "🧾 bill updates" };
 
 function joysCard(ctx) {
   const rows = ctx.data?.joys ?? [];
@@ -31,7 +31,7 @@ function postcardRow(ctx, p) {
 }
 
 function postcards(ctx) {
-  const rows = ctx.extra.people?.postcards ?? [];
+  const rows = ctx.extra.family?.postcards ?? [];
   if (!rows.length) return empty(ctx.tr("No voice postcards yet."));
   return html`<ul class="rows">${join(rows.map((p) => postcardRow(ctx, p)))}</ul>`;
 }
@@ -51,7 +51,7 @@ function showVoice(ctx, form) {
 }
 
 function stories(ctx) {
-  const rows = ctx.extra.people?.stories ?? [];
+  const rows = ctx.extra.family?.stories ?? [];
   if (!rows.length) return empty(ctx.tr("No stories yet. {elder} can tell one on her evening call."));
   return html`<ul class="rows">${join(rows.map((s) => html`<li class="row"><div class="main"><strong>${ctx.tr(STORY_LABEL[s.kind] ?? STORY_LABEL.story)}${s.for_child ? ` ${ctx.tr("for {name}", { name: s.for_child })}` : ""}${s.question ? html` <span class="muted">· ${s.question}</span>` : ""}</strong><small>${s.text}${s.translated_text ? ` · ${s.translated_text}` : ""}</small></div><div class="side"><button class="btn sm" data-action="play" data-text="${s.text}">▶ ${ctx.tr("Play")}</button></div></li>`))}</ul>`;
 }

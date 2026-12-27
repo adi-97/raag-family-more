@@ -1,16 +1,8 @@
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.main import create_app
 from app.models import MedicalProfile, MedicalRecord
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
+from tests.conftest import wipe
 
 
 @pytest.fixture
@@ -94,7 +86,7 @@ def test_child_has_no_medical_records(client, demo):
 
 def test_delete_family_purges_medical_rows(client, demo):
     fam, _, _ = demo
-    assert client.delete(f"/v1/families/{fam}").status_code == 204
+    assert wipe(client, fam).status_code == 204
     with client.app.state.factory() as session:
         assert session.scalar(select(func.count()).select_from(MedicalRecord)) == 0
         assert session.scalar(select(func.count()).select_from(MedicalProfile)) == 0

@@ -20,7 +20,7 @@ function elderCard(ctx, elder) {
     : html`<button class="btn sm primary" data-action="consent" data-member="${elder.id}">${ctx.tr("Place consent call")}</button>`;
   return html`
     <div class="row">
-      <div class="main"><strong>${name}</strong><small>${ctx.tr("Last real conversation: {when}", { when: agoText(c.last_real_conversation_days) })}${c.last_with ? ` · ${ctx.tr("with {name}", { name: c.last_with })}` : ""}${starter ? ` · ${ctx.t.starter}: ${starter}` : ""}</small></div>
+      <div class="main"><strong>${name}</strong><small>${ctx.tr("Last real conversation: {when}", { when: agoText(c.last_real_conversation_days) })}${c.last_with ? ` · ${ctx.tr("with {name}", { name: c.last_with })}` : ""}${starter ? ` · ${ctx.tr("Start with")}: ${starter}` : ""}</small></div>
       <div class="side">${consent}
         ${callButton(ctx, elder, elder.phone, false)}
       </div>
@@ -43,12 +43,12 @@ function speakPanel(ctx) {
   const name = elder.form_of_address || elder.name;
   return html`
     <div class="card speak">
-      <button class="btn primary speak-big ${voice.listening ? "busy" : ""}" data-action="speak-as" ${canHear() ? "" : "disabled"}>🎙️ ${voice.listening ? ctx.t.listening : fill(ctx.t.speakAs, { name })}</button>
+      <button class="btn primary speak-big ${voice.listening ? "busy" : ""}" data-action="speak-as" ${canHear() ? "" : "disabled"}>🎙️ ${voice.listening ? ctx.tr("Listening…") : fill(ctx.tr("Speak as {name}"), { name })}</button>
       ${voice.log.length ? html`<ul class="rows">${join(voice.log.map((r) => html`<li class="row"><div class="main"><strong>${r.who}</strong><small style="color:var(--ink)">${r.text}</small></div><div class="side">${r.badge ? chip(r.badge, TONE, VERDICT_WORDS(ctx)) : ""}</div></li>`))}</ul>` : ""}
     </div>`;
 }
 
-const VERDICT_WORDS = (ctx) => ({ saved_shared: ctx.t.badgeSaved, saved_private: ctx.t.badgePrivate, escalated: ctx.t.badgeEscalated, dropped: ctx.t.badgeIgnored });
+const VERDICT_WORDS = (ctx) => ({ saved_shared: ctx.tr("saved"), saved_private: ctx.tr("private"), escalated: ctx.tr("escalated"), dropped: ctx.tr("ignored") });
 
 function note(ctx, rows) {
   voice.log = [...rows, ...voice.log].slice(0, KEPT);
@@ -66,7 +66,7 @@ async function speakAs(ctx) {
   voice.listening = false;
   if (!text) {
     ctx.render();
-    return ctx.toast(ctx.t.notHeard);
+    return ctx.toast(ctx.tr("Couldn't hear that. Try again."));
   }
   try {
     const saved = await ctx.api(`/v1/link/${elder.link_token}/intake`, { method: "POST", body: { text, language: elder.language } });
@@ -114,12 +114,12 @@ async function playCall(ctx, d) {
 }
 
 async function heard(ctx, button, id) {
-  if (!canHear()) return ctx.toast(ctx.t.notHeard);
+  if (!canHear()) return ctx.toast(ctx.tr("Couldn't hear that. Try again."));
   playing++;
   button.classList.add("busy");
   const text = await hear("", simCall(id, "hear")).catch(() => null);
   button.classList.remove("busy");
-  if (!text) ctx.toast(ctx.t.notHeard);
+  if (!text) ctx.toast(ctx.tr("Couldn't hear that. Try again."));
   return text;
 }
 

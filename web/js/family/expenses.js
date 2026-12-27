@@ -1,5 +1,6 @@
 import { html, join, rupees } from "../lib.js";
 import { empty } from "./ui.js";
+import { shortDate } from "./schedule.js";
 
 const month = (ctx) => ctx.todayIst().slice(0, 7);
 
@@ -13,7 +14,7 @@ function byCategory(ctx, data) {
 function list(ctx, data) {
   const rows = data.expenses ?? data.items ?? [];
   if (!rows.length) return empty(ctx.tr("No expenses logged. {elder} can mention them on her evening check-in."));
-  return html`<ul class="rows">${join(rows.map((e) => html`<li class="row"><div class="main"><strong>${rupees(e.amount_paise)}</strong> · ${ctx.tr(e.category || "other")}<small>${ctx.memberName(e.member_id)}${e.note ? ` · ${e.note}` : ""}${e.at_ist ? ` · ${e.at_ist.slice(0, 10)}` : ""}${e.source ? ` · ${e.source}` : ""}</small></div></li>`))}</ul>`;
+  return html`<ul class="rows">${join(rows.map((e) => html`<li class="row"><div class="main"><strong>${rupees(e.amount_paise)}</strong> · ${ctx.tr(e.category || "other")}<small>${ctx.memberName(e.member_id)}${e.note ? ` · ${e.note}` : ""}${e.at_ist ? ` · ${shortDate(e.at_ist)}` : ""}${e.source ? ` · ${e.source}` : ""}</small></div></li>`))}</ul>`;
 }
 
 export default {

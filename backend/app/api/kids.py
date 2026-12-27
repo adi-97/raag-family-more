@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps import family_or_404, get_now, get_session
+from app.api.deps import family_or_404, get_now, get_session, refused
 from app.languages import Language
 from app.model_log import work_slip
 from app.services import kids_corner as service
@@ -39,11 +39,8 @@ def _kid(family_id: int, child_id: int, session: Session = Depends(get_session))
 
 
 def _run(session: Session, action):
-    try:
+    with refused(session, service.KidError):
         result = action()
-    except service.KidError as error:
-        session.rollback()
-        raise HTTPException(error.status, str(error)) from error
     session.commit()
     return result
 

@@ -35,7 +35,7 @@ export default {
       <form class="card form-grid" data-form="settings">
         <h2>⚙️ ${ctx.tr("Customize")} <small>${ctx.tr("Names and looks for the whole family. Each phone can still pick its own theme from the ☰ menu.")}</small></h2>
         <label class="field">${ctx.tr("Assistant's name")}<input name="assistant_name" value="${prefs.assistant_name}" maxlength="24"></label>
-        <label class="field">${ctx.tr("Hub title")}<input name="hub_title" value="${prefs.hub_title ?? ""}" maxlength="40" placeholder="${ctx.t.title.replace(/^Raag · /, "")}"></label>
+        <label class="field">${ctx.tr("Hub title")}<input name="hub_title" value="${prefs.hub_title ?? ""}" maxlength="40" placeholder="${ctx.tr("Raag · Family Hub").replace(/^Raag · /, "")}"></label>
         ${join(ctx.members("elder").map((e) => elderFields(ctx, e, prefs)))}
         <datalist id="nickname-ideas">${join(prefs.nickname_suggestions.map((n) => html`<option value="${n}"></option>`))}</datalist>
         ${join(Object.keys(prefs.theme_choices).map((s) => themePicker(ctx, s, prefs)))}

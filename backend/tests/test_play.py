@@ -1,22 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
-
-
-@pytest.fixture
-def demo(client):
-    client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
-    fam = client.post("/v1/demo/seed").json()["id"]
-    members = {m["name"]: m for m in client.get(f"/v1/families/{fam}/dashboard").json()["members"]}
-    return fam, members
 
 
 def elder_of(members):
