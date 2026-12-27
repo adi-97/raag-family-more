@@ -1,5 +1,5 @@
 import { html, istDate, join, rupees } from "../lib.js";
-import { agoText, chip, clock, dayText, empty, monthName, weekdayName } from "./ui.js";
+import { agoText, chip, clock, dayText, dualClock, empty, monthName, weekdayName } from "./ui.js";
 import { KIND } from "./reminders.js";
 
 const LEVEL = { urgent: "Urgent", action: "Needs action", info: "Good to know" };
@@ -21,7 +21,7 @@ function elderStatus(ctx, elder) {
   else if (open.some((a) => a.level === "action") || meds.some((m) => ["missed", "declined"].includes(m.status))) [tone, word] = ["amber", ctx.tr("Check in")];
   else if (unreachable(ctx, elder, today)) [tone, word] = ["amber", ctx.tr("Couldn't reach")];
   if (elder.status !== "active") [tone, word] = ["amber", elder.status === "paused" ? ctx.tr("Paused") : ctx.tr("Calls stopped")];
-  const lines = meds.map((m) => (m.status === "done" ? ctx.tr("{title} taken", { title: m.title }) : ["missed", "declined"].includes(m.status) ? ctx.tr("{title} not confirmed", { title: m.title }) : ctx.tr("{title} at {time}", { title: m.title, time: clock(m.at_ist) })));
+  const lines = meds.map((m) => (m.status === "done" ? ctx.tr("{title} taken", { title: m.title }) : ["missed", "declined"].includes(m.status) ? ctx.tr("{title} not confirmed", { title: m.title }) : ctx.tr("{title} at {time}", { title: m.title, time: dualClock(m.at_ist) })));
   const care = (ctx.data.care ?? []).find((c) => c.member_id === elder.id);
   const mood = care?.mood_trend?.at(-1);
   if (mood) lines.push(ctx.tr("mood {score}/5", { score: mood.score }));

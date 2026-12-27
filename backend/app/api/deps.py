@@ -74,6 +74,7 @@ def member_out(m: Member, today: date) -> dict:
         "role": m.role,
         "name": m.name,
         "language": m.language,
+        "time_zone": m.time_zone or "Asia/Kolkata",
         "phone": m.phone,
         "device_type": m.device_type,
         "age_band": m.age_band(today),

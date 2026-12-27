@@ -10,6 +10,7 @@ dependencies = [
     "sarvamai>=0.1.52",
     "alembic>=1.13",
     "segno>=1.6",
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]

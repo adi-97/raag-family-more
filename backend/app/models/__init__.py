@@ -45,13 +45,13 @@ from app.models.core import (
 from app.models.documents import MedicalDocument
 from app.models.medical import MedicalProfile, MedicalRecord, RecordKind
 from app.models.orders import Approval, ApprovalStatus, Order, OrderState, Shop
-from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
+from app.models.users import AccountRole, FamilyInvite, FamilyMembership, PushSubscription, UserAccount, UserSession
 
 __all__ = [
     "Pet", "Plant", "Species",
     "ADULT_ROLES", "ChatTurn",
     "Favourite",
-    "AccountRole", "FamilyInvite", "FamilyMembership", "UserAccount", "UserSession",
+    "AccountRole", "FamilyInvite", "FamilyMembership", "PushSubscription", "UserAccount", "UserSession",
     "AppLink",
     "VoiceClip",
     "JoyLog",

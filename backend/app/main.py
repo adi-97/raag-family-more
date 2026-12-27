@@ -51,6 +51,10 @@ def _mount_web(app: FastAPI) -> None:
     def link_page(token: str):
         return _page("elder.html")
 
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        return FileResponse(WEB_DIR / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/games", include_in_schema=False)
     def games_page():
         return _page("games.html")

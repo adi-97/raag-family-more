@@ -1,5 +1,5 @@
 import { html, istDate, join, rupees } from "../lib.js";
-import { chip, clock, dayText, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions, titleOf } from "./ui.js";
+import { chip, dayText, dualClock, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions, titleOf } from "./ui.js";
 import { describe, readSchedule, repeatOf, scheduleFields } from "./schedule.js";
 import { deleteGreeting, greetingActions, greetingForms, greetingsCard, isGreetingKey, loadGreetings } from "./greetings.js";
 
@@ -27,7 +27,7 @@ function channelFor(ctx, memberId) {
 function nextLabel(ctx, r) {
   if (!r.active) return ctx.tr("paused");
   if (!r.next_at_ist) return ctx.tr("nothing coming up");
-  return ctx.tr("next {when}", { when: `${dayText(istDate(r.next_at_ist), ctx.todayIst())}, ${clock(r.next_at_ist)}` });
+  return ctx.tr("next {when}", { when: `${dayText(istDate(r.next_at_ist), ctx.todayIst())}, ${dualClock(r.next_at_ist)}` });
 }
 
 function editForm(ctx, r) {
@@ -75,7 +75,7 @@ function upcomingList(ctx) {
   return html`<ul class="rows compact">${join(rows.map((u) => html`
     <li class="row">
       <div class="main"><strong>${KIND[u.kind] ?? "📌"} ${titleOf(u)}</strong>
-        <small>${dayText(istDate(u.at_ist), today)}, ${clock(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · ${ctx.tr("said “{text}”", { text: u.outcome_text })}` : ""}</small></div>
+        <small>${dayText(istDate(u.at_ist), today)}, ${dualClock(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · ${ctx.tr("said “{text}”", { text: u.outcome_text })}` : ""}</small></div>
       <div class="side">${chip(u.status)}${u.status === "delivered" && u.event_id ? html`<button class="btn sm" data-action="done" data-id="${u.event_id}">${ctx.tr("Done")}</button>` : ""}</div>
     </li>`))}</ul>`;
 }

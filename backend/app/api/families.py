@@ -35,7 +35,7 @@ from app.schemas import trimmed
 from app.reminders import manage, schedule as sched
 from app.reminders.engine import ReminderRuleError, reopen_lifted, validate_reminder
 from app.services import bills as bills_service, dashboard, prefs, refills, reminder_admin, users
-from app.timeutil import parse_hhmm, to_ist
+from app.timeutil import known_zones, parse_hhmm, to_ist
 
 OLDEST = 120
 CHILD_UNDER = 25
@@ -64,6 +64,7 @@ class MemberIn(BaseModel):
     form_of_address: str | None = Field(None, max_length=40)
     relation: str | None = Field(None, max_length=40)
     address: str | None = Field(None, max_length=400)
+    time_zone: str | None = Field(None, max_length=64)
     parent_id: int | None = None
     parent_consent: bool = False
 
@@ -77,6 +78,7 @@ class MemberPatch(BaseModel):
     form_of_address: str | None = Field(None, max_length=40)
     relation: str | None = Field(None, max_length=40)
     address: str | None = Field(None, max_length=400)
+    time_zone: str | None = Field(None, max_length=64)
     max_calls_per_day: int | None = Field(None, ge=1, le=4)
     status: MemberStatus | None = None
     paused_until: date | None = None
@@ -308,6 +310,7 @@ def add_member(family_id: int, body: MemberIn, session: Session = Depends(get_se
         form_of_address=body.form_of_address,
         relation=body.relation,
         address=body.address if is_elder else None,
+        time_zone=_zone(body.time_zone),
         link_token=secrets.token_urlsafe(16) if is_elder else None,
     )
     session.add(member)
@@ -334,7 +337,21 @@ def patch_member(family_id: int, member_id: int, body: MemberPatch, session: Ses
 ELDER_ONLY = ("device_type", "address")
 
 
+HOME_ZONES = ("Asia/Kolkata", "Asia/Calcutta")
+
+
+def _zone(name: str | None) -> str | None:
+    name = (name or "").strip()
+    if not name or name in HOME_ZONES:
+        return None
+    if name not in known_zones():
+        raise HTTPException(422, "Pick a time zone from the list, such as Asia/Dubai.")
+    return name
+
+
 def _check_patch(member: Member, changes: dict, today: date) -> None:
+    if "time_zone" in changes:
+        changes["time_zone"] = _zone(changes["time_zone"])
     for key in NOT_NULL:
         if key in changes and changes[key] is None:
             raise HTTPException(422, f"{key} cannot be blank")
