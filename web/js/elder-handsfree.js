@@ -18,6 +18,9 @@ const WORDS = {
   bye: ["All right, I'll stop listening. Tap the mic when you need me.", "சரி, கேட்பதை நிறுத்துகிறேன். தேவைப்படும்போது மைக்கைத் தொடுங்கள்.", "ठीक है, अब नहीं सुनूँगी। ज़रूरत हो तो माइक छुएँ।", "ശരി, കേൾക്കുന്നത് നിർത്താം. വേണ്ടപ്പോൾ മൈക്ക് തൊടൂ.", "ঠিক আছে, শোনা বন্ধ করছি। দরকার হলে মাইক ছুঁয়ে দিন।", "સારું, સાંભળવાનું બંધ કરું છું. જરૂર પડે ત્યારે માઇક અડો.", "ಸರಿ, ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸುತ್ತೇನೆ. ಬೇಕಾದಾಗ ಮೈಕ್ ಮುಟ್ಟಿ.", "ठीक आहे, ऐकणे थांबवते. गरज लागल्यावर माइकला स्पर्श करा.", "ଠିକ୍ ଅଛି, ଶୁଣିବା ବନ୍ଦ କରୁଛି। ଦରକାର ହେଲେ ମାଇକ୍ ଛୁଅଁନ୍ତୁ।", "ਠੀਕ ਹੈ, ਸੁਣਨਾ ਬੰਦ ਕਰਦੀ ਹਾਂ। ਲੋੜ ਹੋਵੇ ਤਾਂ ਮਾਈਕ ਛੂਹੋ।", "సరే, వినడం ఆపుతాను. అవసరమైనప్పుడు మైక్ తాకండి."],
   off: ["Hands-free is off. Tap the mic to talk.", "கை தொடா முறை அணைக்கப்பட்டது. பேச மைக்கைத் தொடுங்கள்.", "हैंड्स-फ़्री बंद है। बोलने के लिए माइक छुएँ।", "ഹാൻഡ്സ്-ഫ്രീ ഓഫാണ്. സംസാരിക്കാൻ മൈക്ക് തൊടൂ.", "হ্যান্ডস-ফ্রি বন্ধ। কথা বলতে মাইক ছুঁয়ে দিন।", "હેન્ડ્સ-ફ્રી બંધ છે. બોલવા માઇક અડો.", "ಹ್ಯಾಂಡ್ಸ್-ಫ್ರೀ ಆಫ್ ಆಗಿದೆ. ಮಾತನಾಡಲು ಮೈಕ್ ಮುಟ್ಟಿ.", "हँड्स-फ्री बंद आहे. बोलण्यासाठी माइकला स्पर्श करा.", "ହ୍ୟାଣ୍ଡସ୍-ଫ୍ରି ବନ୍ଦ ଅଛି। କଥା ହେବାକୁ ମାଇକ୍ ଛୁଅଁନ୍ତୁ।", "ਹੈਂਡਸ-ਫ੍ਰੀ ਬੰਦ ਹੈ। ਬੋਲਣ ਲਈ ਮਾਈਕ ਛੂਹੋ।", "హ్యాండ్స్-ఫ్రీ ఆఫ్‌లో ఉంది. మాట్లాడటానికి మైక్ తాకండి."],
 };
+WORDS.talk = ["Talk", "பேசு", "बोलें", "സംസാരിക്കൂ", "বলুন", "બોલો", "ಮಾತನಾಡಿ", "बोला", "କୁହନ୍ତୁ", "ਬੋਲੋ", "మాట్లాడండి"];
+WORDS.pause = ["Pause", "நிறுத்து", "रोकें", "നിർത്തൂ", "থামান", "થોભો", "ನಿಲ್ಲಿಸಿ", "थांबा", "ବିରତି", "ਰੋਕੋ", "ఆపండి"];
+WORDS.busy = ["The microphone is busy in another app. Close that app and tap Talk again.", "மைக் வேறு ஆப்பில் பயன்பாட்டில் உள்ளது. அந்த ஆப்பை மூடிவிட்டு மீண்டும் பேசு தொடுங்கள்.", "माइक किसी दूसरे ऐप में चल रहा है। उसे बंद करके फिर से बोलें दबाएँ।", "മൈക്ക് മറ്റൊരു ആപ്പിൽ ഉപയോഗത്തിലാണ്. അത് അടച്ച് വീണ്ടും സംസാരിക്കൂ തൊടൂ.", "মাইক অন্য একটি অ্যাপে চলছে। সেটি বন্ধ করে আবার বলুন চাপুন।", "માઇક બીજી ઍપમાં વપરાય છે. તે ઍપ બંધ કરીને ફરી બોલો દબાવો.", "ಮೈಕ್ ಬೇರೆ ಆ್ಯಪ್‌ನಲ್ಲಿ ಬಳಕೆಯಲ್ಲಿದೆ. ಅದನ್ನು ಮುಚ್ಚಿ ಮತ್ತೆ ಮಾತನಾಡಿ ಒತ್ತಿ.", "माइक दुसऱ्या ॲपमध्ये वापरात आहे. ते बंद करून पुन्हा बोला दाबा.", "ମାଇକ୍ ଅନ୍ୟ ଏକ ଆପରେ ବ୍ୟବହାର ହେଉଛି। ତାହା ବନ୍ଦ କରି ପୁଣି କୁହନ୍ତୁ ଦବାନ୍ତୁ।", "ਮਾਈਕ ਕਿਸੇ ਹੋਰ ਐਪ ਵਿੱਚ ਚੱਲ ਰਿਹਾ ਹੈ। ਉਸਨੂੰ ਬੰਦ ਕਰਕੇ ਫਿਰ ਬੋਲੋ ਦਬਾਓ।", "మైక్ వేరే యాప్‌లో వాడుకలో ఉంది. ఆ యాప్ మూసి మళ్ళీ మాట్లాడండి నొక్కండి."];
 const KEY = "raag.handsFree";
 const CONVERSE_MS = 60000;
 const MISSES = 3;
@@ -47,6 +50,11 @@ function paint() {
   mic?.classList.toggle("on", view.on);
   mic?.classList.toggle("hearing", view.hearing);
   mic?.setAttribute("aria-pressed", String(view.on));
+  if (mic && opts) {
+    const label = view.on ? words().pause : words().talk;
+    mic.innerHTML = `<span aria-hidden="true">${view.on ? "⏸" : "🎤"}</span><small>${label}</small>`;
+    mic.setAttribute("aria-label", label);
+  }
   let el = $("#voice-status");
   if (!el) {
     el = document.createElement("p");
@@ -139,6 +147,14 @@ function onStart() {
   paint();
 }
 
+function onCancel() {
+  view.hearing = false;
+  if (view.barged && voiceState() === "paused") resumeSpeaking();
+  view.barged = false;
+  document.dispatchEvent(new CustomEvent("raag:listening", { detail: { on: false, voice: voiceState() } }));
+  paint();
+}
+
 async function onUtterance(audio) {
   view.hearing = false;
   view.handling = true;
@@ -182,16 +198,17 @@ async function setOn(on) {
   if (on === view.on || view.starting) return;
   if (!on) {
     view.on = false;
+    view.hearing = false;
     listener?.stop();
     localStorage.setItem(KEY, "off");
     return refresh();
   }
   view.starting = true;
-  listener ??= createListener({ onStart, onUtterance });
+  listener ??= createListener({ onStart, onUtterance, onCancel });
   const ok = await listener.start();
   view.starting = false;
-  if (!ok) {
-    toast(opts.blocked());
+  if (ok !== true) {
+    toast(ok === "busy" ? words().busy : opts.blocked());
     return refresh();
   }
   view.on = true;

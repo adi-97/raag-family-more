@@ -1,6 +1,7 @@
 import { html, istDate, join, rupees } from "../lib.js";
 import { agoText, chip, clock, dayText, dualClock, empty, monthName, weekdayName } from "./ui.js";
 import { KIND } from "./reminders.js";
+import { foldedRows, sectionActions } from "./sections.js";
 
 const LEVEL = { urgent: "Urgent", action: "Needs action", info: "Good to know" };
 const INTAKE_TONE = { saved_shared: "ok", saved_private: "warn", escalated: "bad", dropped: "mute" };
@@ -68,6 +69,7 @@ function alerts(ctx) {
 
 const CATEGORIES = [["health", "🩺", "Health"], ["bills", "🏠", "Bills & home"], ["kids", "🎒", "Kids"], ["family", "💛", "Family"], ["pets", "🐾", "Pets & plants"], ["occasions", "🎉", "Birthdays & festivals"], ["other", "📌", "Other"]];
 const MAX_IN_CELL = 3;
+const SOON = 5;
 
 function entryTitle(ctx, e) {
   if (e.kind === "festival") return ctx.tr(e.title);
@@ -84,10 +86,10 @@ function whenWords(ctx, n) {
 function comingUp(ctx) {
   const rows = ctx.extra.today?.upcoming ?? [];
   if (!rows.length) return empty("Nothing special in the next two months.");
-  return html`<ul class="rows compact coming-up">${join(rows.map((e) => html`
+  return html`<div class="coming-up">${foldedRows(ctx, "today", "coming", rows, (e) => html`
     <li class="row"><span class="bill-icon">${KIND[e.kind] ?? "📌"}</span>
       <div class="main"><strong>${entryTitle(ctx, e)}${e.amount_paise != null ? ` · ${rupees(e.amount_paise)}` : ""}</strong><small>${dayText(e.at_ist.slice(0, 10), ctx.todayIst())}${e.all_day ? "" : ` · ${clock(e.at_ist)}`}</small></div>
-      <div class="side">${e.days_left > 1 ? html`<span class="chip ${e.days_left <= 3 ? "warn" : ""}">${whenWords(ctx, e.days_left)}</span>` : ""}</div></li>`))}</ul>`;
+      <div class="side">${e.days_left > 1 ? html`<span class="chip ${e.days_left <= 3 ? "warn" : ""}">${whenWords(ctx, e.days_left)}</span>` : ""}</div></li>`, SOON)}</div>`;
 }
 
 function calState(ctx) {
@@ -257,6 +259,7 @@ export default {
   },
   actions: {
     ...approvalActions,
+    ...sectionActions,
     "cal-day"(ctx, d) {
       calState(ctx).day = d.day;
       ctx.render();

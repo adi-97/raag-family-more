@@ -1,6 +1,7 @@
 import { blobUrl, html, join } from "../lib.js";
 
 const POLL_MS = 15000;
+const STARTERS_SHOWN = 4;
 const state = { asked: new Map(), stories: new Map(), loaded: new Set(), busy: false, playing: null };
 
 const base = (ctx, id) => `/v1/families/${ctx.familyId}/kids/${id}`;
@@ -12,13 +13,14 @@ async function load(ctx, kidId) {
     const changed = JSON.stringify([state.asked.get(kidId), state.stories.get(kidId)]) !== JSON.stringify([asked, stories]);
     state.asked.set(kidId, asked);
     state.stories.set(kidId, stories);
-    if (changed && ctx.tab?.id === "kids" && !document.querySelector(".kq-input:focus")) ctx.render();
+    if (changed && ctx.tab?.id === "kids") ctx.render();
   } catch {
     return;
   }
 }
 
-function watch(ctx, kidId) {
+export function watchQuestions(ctx, kidId) {
+  state.kidOf = kidId;
   if (state.loaded.has(kidId)) return;
   state.loaded.add(kidId);
   load(ctx, kidId);
@@ -37,41 +39,38 @@ function questionRow(ctx, screen, q) {
   </li>`;
 }
 
-function askCard(ctx, screen) {
+export function askCard(ctx, screen) {
   const data = state.asked.get(screen.child.id);
   const name = screen.grandparent.word;
-  return html`<section class="kids-sec kq-card"><h3>${ctx.tr("Ask {name} a question", { name })}</h3>
-    ${data?.starters?.length ? html`<p class="kq-hint">${ctx.tr("Not sure what to ask? Tap an idea.")}</p><div class="kq-starters">${join(data.starters.map((s) => html`<button type="button" class="kq-chip" data-action="kq-starter" data-text="${s}">${s}</button>`))}</div>` : ""}
-    <div class="kq-ask"><input class="kq-input" maxlength="200" placeholder="${ctx.tr("Type your question…")}" aria-label="${ctx.tr("Type your question…")}"><button type="button" class="btn primary" data-action="kq-ask">${ctx.tr("Ask")}</button></div>
+  return html`<section class="kids-sec kq-card"><h3><span class="kids-sec-ico" aria-hidden="true">❓</span> ${ctx.tr("Ask {name} a question", { name })}</h3>
+    ${data?.starters?.length ? html`<p class="kq-hint">${ctx.tr("Not sure what to ask? Tap an idea.")}</p><div class="kq-starters">${join(data.starters.slice(0, STARTERS_SHOWN).map((s) => html`<button type="button" class="kq-chip" data-action="kq-starter" data-text="${s}">${s}</button>`))}</div>` : ""}
+    <div class="kq-ask"><input class="kq-input" data-keep="ask-${screen.child.id}" maxlength="200" placeholder="${ctx.tr("Type your question…")}" aria-label="${ctx.tr("Type your question…")}"><button type="button" class="btn primary" data-action="kq-ask">${ctx.tr("Ask")}</button></div>
     <ul class="kq-list">${data?.questions?.length ? join(data.questions.map((q) => questionRow(ctx, screen, q))) : html`<li class="empty">${ctx.tr("No questions yet.")}</li>`}</ul>
   </section>`;
 }
 
-function storyRow(ctx, screen, s) {
-  const shown = s.translated_text || s.text;
+function storyRow(ctx, screen, s, simple) {
+  const shown = simple || s.translated_text || s.text;
+  const language = simple || s.translated_text ? screen.child.language : screen.grandparent.language;
+  const words = shown && shown !== "🎙️";
   return html`<li class="kq-story">
     ${s.has_audio ? html`<button class="kq-play ${s.played ? "" : "new"}" data-action="kq-play" data-id="${s.id}" aria-label="${ctx.tr("Play")}">${state.playing === s.id ? "⏸️" : "▶️"}</button>` : html`<span class="kq-play" aria-hidden="true">📖</span>`}
     <div>
       ${s.question ? html`<small>${s.question}</small>` : ""}
-      ${shown && shown !== "🎙️" ? html`<p>${shown}</p>` : ""}
+      ${words ? html`<p>${shown}</p>` : ""}
       ${s.played ? "" : html`<small>${ctx.tr("New")}</small>`}
-      ${shown && shown !== "🎙️" ? html`<div class="kq-side"><button class="btn sm kid-say" data-action="say" data-text="${shown}" data-lang="${s.translated_text ? screen.child.language : screen.grandparent.language}" aria-label="${ctx.tr("Read aloud")}">🔊</button></div>` : ""}
     </div>
+    ${words ? html`<button type="button" class="btn sm kid-say" data-action="say" data-text="${shown}" data-lang="${language}" aria-label="${ctx.tr("Read aloud")}">🔊</button>` : ""}
   </li>`;
 }
 
-function storiesCard(ctx, screen) {
+export function storiesCard(ctx, screen, simpler) {
   const rows = state.stories.get(screen.child.id);
+  const simple = new Map(simpler.map((c) => [c.story_id, c.text]));
   const name = screen.grandparent.word;
-  return html`<section class="kids-sec kq-card"><h3>${ctx.tr("{name}'s stories", { name })}</h3>
-    <ul class="kq-stories">${rows?.length ? join(rows.map((s) => storyRow(ctx, screen, s))) : html`<li class="empty">${ctx.tr("{name} has not recorded a story yet.", { name })}</li>`}</ul>
+  return html`<section class="kids-sec kq-card"><h3><span class="kids-sec-ico" aria-hidden="true">📖</span> ${ctx.tr("{name}'s stories", { name })}</h3>
+    <ul class="kq-stories">${rows?.length ? join(rows.map((s) => storyRow(ctx, screen, s, simple.get(s.id)))) : html`<li class="empty">${ctx.tr("{name} has not recorded a story yet.", { name })}</li>`}</ul>
   </section>`;
-}
-
-export function questionCards(ctx, screen) {
-  state.kidOf = screen.child.id;
-  watch(ctx, screen.child.id);
-  return html`${askCard(ctx, screen)}${storiesCard(ctx, screen)}`;
 }
 
 async function ask(ctx, text) {
@@ -81,6 +80,8 @@ async function ask(ctx, text) {
   state.busy = true;
   try {
     await ctx.api(`${base(ctx, screen.child.id)}/questions`, { method: "POST", body: { text: clean } });
+    const input = document.querySelector(".kq-input");
+    if (input) input.value = "";
     await load(ctx, screen.child.id);
     ctx.render();
   } catch (err) {

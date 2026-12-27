@@ -1,7 +1,5 @@
-body.family .kids {
-  --k-card: rgba(255, 255, 255, 0.96);
-  --k-card-edge: #c7d2fe;
-  --k-row: #f5f7ff;
+body.family.kids-theme-space {
+  --k-row: #f4f6ff;
   --k-row-edge: #c7d2fe;
   --k-ink: #1e1b4b;
   --k-dim: #3730a3;
@@ -10,22 +8,336 @@ body.family .kids {
   --k-accent-lip: #ca8a04;
   --k-accent-ink: #1e1b4b;
   --k-word: #4338ca;
-  --k-good: #15803d;
   --k-mic-a: #fb7185;
-  --k-mic-b: #7c3aed;
-  --k-hero-bg: rgba(255, 255, 255, 0.94);
+  --k-mic-b: #6366f1;
+  --k-card: #ffffff;
+  --k-top: #312e81;
+  --k-top-ink: #eef2ff;
+  --k-on-page: #ffffff;
+  --k-on-page-dim: #e0e7ff;
+  --k-page: radial-gradient(240px 240px at 92% 18%, rgba(253, 224, 71, 0.3), transparent 70%), linear-gradient(155deg, #4338ca 0%, #6d28d9 52%, #0369a1 100%);
+}
+
+body.family.kids-theme-sports {
+  --k-row: #f0fdf4;
+  --k-row-edge: #86efac;
+  --k-ink: #0f291e;
+  --k-dim: #1f4d36;
+  --k-heading: #14532d;
+  --k-accent: #fde047;
+  --k-accent-lip: #ca8a04;
+  --k-accent-ink: #0f291e;
+  --k-word: #15803d;
+  --k-mic-a: #f97316;
+  --k-mic-b: #ea580c;
+  --k-card: #ffffff;
+  --k-top: #14532d;
+  --k-top-ink: #f0fdf4;
+  --k-on-page: #ffffff;
+  --k-on-page-dim: #dcfce7;
+  --k-page: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 56px, transparent 56px 112px), linear-gradient(155deg, #15803d 0%, #047857 55%, #0369a1 100%);
+}
+
+body.family.kids-theme-chalk {
+  --k-row: #fffbeb;
+  --k-row-edge: #fbbf24;
+  --k-ink: #1f2937;
+  --k-dim: #4b5563;
+  --k-heading: #92400e;
+  --k-accent: #be185d;
+  --k-accent-lip: #831843;
+  --k-accent-ink: #ffffff;
+  --k-word: #b45309;
+  --k-mic-a: #ec4899;
+  --k-mic-b: #be185d;
+  --k-card: #fffdf7;
+  --k-top: #92400e;
+  --k-top-ink: #fffbeb;
+  --k-on-page: #78350f;
+  --k-on-page-dim: #7c2d12;
+  --k-page: linear-gradient(160deg, #fef08a 0%, #fed7aa 52%, #fbcfe8 100%);
+}
+
+body.family.kids-theme-ocean {
+  --k-row: #f0fdfa;
+  --k-row-edge: #99f6e4;
+  --k-ink: #0c2d48;
+  --k-dim: #1e4e73;
+  --k-heading: #0f4c75;
+  --k-accent: #fbbf24;
+  --k-accent-lip: #d97706;
+  --k-accent-ink: #0c2d48;
+  --k-word: #0369a1;
+  --k-mic-a: #fb7185;
+  --k-mic-b: #0284c7;
+  --k-card: #ffffff;
+  --k-top: #0c4a6e;
+  --k-top-ink: #ecfeff;
+  --k-on-page: #ffffff;
+  --k-on-page-dim: #cffafe;
+  --k-page: linear-gradient(160deg, #0369a1 0%, #0e7490 52%, #0f766e 100%);
+}
+
+body.family.kids-world {
+  --k-good: #15803d;
+  --ink: var(--k-ink);
+  --ink-2: var(--k-dim);
+  --ink-3: var(--k-dim);
+  --navy: var(--k-heading);
+  --brand: var(--k-heading);
+  --surface: var(--k-card);
+  --surface-2: var(--k-row);
+  --tint-blue: var(--k-row);
+  --line: var(--k-row-edge);
+  --line-strong: var(--k-row-edge);
+  background: var(--k-page) fixed;
+}
+
+body.family.kids-world .top {
+  background: var(--k-top);
+}
+
+body.family.kids-world .top-row h1,
+body.family.kids-world .top-row h1 a,
+body.family.kids-world .top-row small {
+  color: var(--k-top-ink);
+}
+
+body.family.kids-world .section-banner {
+  background: none;
+  border: 0;
+}
+
+body.family.kids-world .sec-title-block h2 {
+  color: var(--k-on-page);
+}
+
+body.family.kids-world .sec-title-block p {
+  color: var(--k-on-page-dim);
+}
+
+body.family.kids-theme-chalk .kids-sec,
+body.family.kids-theme-chalk .kids .row {
+  border-style: dashed;
+}
+
+body.family .kids {
   display: grid;
   gap: 16px;
-  padding: 18px;
-  border-radius: 28px;
-  box-sizing: border-box;
   min-width: 0;
   color: var(--k-ink);
   font-family: "Baloo Thambi 2", "Baloo 2", "Baloo Chettan 2", system-ui, sans-serif;
   font-size: 18px;
   line-height: 1.45;
-  background: linear-gradient(155deg, #4f46e5 0%, #7c3aed 52%, #0ea5e9 100%);
-  box-shadow: 0 16px 36px -18px rgba(30, 27, 75, 0.45);
+}
+
+body.family .kids .kids-switch {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.family .kids .kid-look {
+  flex: none;
+}
+
+body.family .kids .kid-look-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--k-ink);
+  background: var(--k-card);
+  border: 2px solid var(--k-row-edge);
+  cursor: pointer;
+}
+
+body.family .kids .kid-look .menu-panel {
+  min-width: 180px;
+  background: var(--k-card);
+}
+
+body.family .kids .kid-theme {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--k-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+body.family .kids .kid-theme:hover {
+  background: var(--k-row);
+}
+
+body.family .kids .kid-theme.on {
+  color: var(--k-accent-ink);
+  background: var(--k-accent);
+}
+
+body.family .kids .kids-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+body.family .kids .kids-greet {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--k-on-page);
+}
+
+body.family .kids .kids-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  border-radius: 24px;
+  background: var(--k-card);
+}
+
+body.family .kids .kids-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 18px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--k-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+body.family .kids .kids-tab:hover {
+  background: var(--k-row);
+}
+
+body.family .kids .kids-tab.on {
+  color: var(--k-accent-ink);
+  background: var(--k-accent);
+}
+
+body.family .kids :is(.kids-tab, .kid-pick, .kid-theme, .kid-look-btn, .kids-tile, .play-cell, .btn, .tick, .mic-big):focus-visible {
+  outline: 3px solid var(--k-heading);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+body.family .kids .kids-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+body.family .kids .kids-panel > .kids-sec:only-child {
+  grid-column: 1 / -1;
+}
+
+body.family .kids .kids-panel:has(> .kids-sec:nth-child(3)) {
+  grid-template-rows: auto 1fr;
+}
+
+body.family .kids .kids-panel > .kids-sec:first-child:nth-last-child(3) {
+  grid-row: span 2;
+}
+
+body.family .kids h3.kids-group {
+  margin: 6px 0 -4px;
+  font-size: 23px;
+  color: var(--k-on-page);
+}
+
+body.family .kids .kids-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+body.family .kids .kids-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  font-size: 19px;
+  color: var(--k-ink);
+  text-decoration: none;
+  background: var(--k-row);
+  border: 2px solid var(--k-row-edge);
+}
+
+body.family .kids .kids-tile > span {
+  font-size: 32px;
+  line-height: 1;
+}
+
+body.family .kids .kids-tile:hover {
+  background: var(--k-card);
+  border-color: var(--k-heading);
+}
+
+body.family .kids .btn.live {
+  background: var(--k-mic-a);
+}
+
+body.family .kids .play-cell.line {
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+}
+
+body.family .kids .play-card {
+  justify-items: center;
+}
+
+body.family .kids .play-card h3 {
+  justify-self: start;
+}
+
+body.family .kids .play-start {
+  min-width: 220px;
+}
+
+body.family .kids .play-status {
+  position: relative;
+}
+
+body.family .kids .kq-play {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  font-size: 24px;
+  line-height: 1;
+  background: var(--k-heading);
+  color: #ffffff;
+}
+
+body.family .kids .kq-stories {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
 }
 
 body.family .kids *,
@@ -40,14 +352,6 @@ body.family .kids .muted {
   font-size: 16px;
   line-height: 1.45;
   color: var(--k-dim);
-}
-
-body.family .kids .kids-switch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 body.family .kids .kid-picks {
@@ -78,64 +382,10 @@ body.family .kids .kid-pick.on {
   box-shadow: 0 4px 0 var(--k-accent-lip);
 }
 
-body.family .kids .kid-themes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 2px solid rgba(255, 255, 255, 0.95);
-}
-
-body.family .kids .kid-theme {
-  min-height: 44px;
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 14px;
-  font: inherit;
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--k-ink);
-  background: transparent;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: transform 120ms ease, background 120ms ease;
-}
-
-body.family .kids .kid-theme.on {
-  color: var(--k-accent-ink);
-  background: var(--k-accent);
-  box-shadow: 0 3px 0 var(--k-accent-lip);
-}
-
-body.family .kids .kids-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px;
-  border-radius: 24px;
-  background: var(--k-hero-bg);
-  border: 3px solid var(--k-card-edge);
-  color: var(--k-ink);
-}
-
 body.family .kids .kids-hero-copy {
   display: grid;
   gap: 10px;
   min-width: 0;
-}
-
-body.family .kids .kids-greet {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--k-heading);
 }
 
 body.family .kids .kids-hero-art {
@@ -202,7 +452,9 @@ body.family .kids .kids-sec {
   padding: 18px;
   border-radius: 24px;
   background: var(--k-card);
-  border: 3px solid var(--k-card-edge);
+  border: 0;
+  box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.55);
+  align-content: start;
   color: var(--k-ink);
   min-width: 0;
 }
@@ -390,7 +642,7 @@ body.family .kids .task.done strong {
   color: var(--k-dim);
 }
 
-body.family .kids .big-word {
+body.family .kids .row .main .big-word {
   display: block;
   font-size: 32px;
   font-weight: 700;
@@ -555,6 +807,8 @@ body.family .kids .kq-answer {
 }
 
 body.family .kids .kq-story {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   padding: 14px 16px;
   border-radius: 18px;
   background: var(--k-row);
@@ -565,14 +819,6 @@ body.family .kids .kq-story {
 body.family .kids .kq-story p {
   font-size: 18px;
   color: var(--k-ink);
-}
-
-body.family .kids .kq-play {
-  width: 56px;
-  height: 56px;
-  font-size: 24px;
-  background: var(--k-heading);
-  color: #ffffff;
 }
 
 body.family .kids .skel .bar {
@@ -589,108 +835,11 @@ body.family .kids .skel .bar.short {
   margin-top: 8px;
 }
 
-body.family .kids.kids-theme-space {
-  --k-card: rgba(255, 255, 255, 0.96);
-  --k-card-edge: #c7d2fe;
-  --k-row: #f4f6ff;
-  --k-row-edge: #c7d2fe;
-  --k-ink: #1e1b4b;
-  --k-dim: #3730a3;
-  --k-heading: #312e81;
-  --k-accent: #facc15;
-  --k-accent-lip: #ca8a04;
-  --k-accent-ink: #1e1b4b;
-  --k-word: #4338ca;
-  --k-mic-a: #fb7185;
-  --k-mic-b: #6366f1;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  background:
-    radial-gradient(240px 240px at 92% 10%, rgba(253, 224, 71, 0.38), transparent 70%),
-    linear-gradient(155deg, #4338ca 0%, #6d28d9 50%, #0284c7 100%);
-}
-
-body.family .kids.kids-theme-space::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(2.5px 2.5px at 26px 34px, #fef08a, transparent),
-    radial-gradient(2px 2px at 140px 76px, #ffffff, transparent),
-    radial-gradient(2.5px 2.5px at 240px 150px, #bae6fd, transparent),
-    radial-gradient(2px 2px at 90px 190px, #fef08a, transparent);
-  background-size: 280px 220px;
-}
-
-body.family .kids.kids-theme-sports {
-  --k-card: rgba(255, 255, 255, 0.96);
-  --k-card-edge: #a7f3d0;
-  --k-row: #f0fdf4;
-  --k-row-edge: #86efac;
-  --k-ink: #0f291e;
-  --k-dim: #1f4d36;
-  --k-heading: #14532d;
-  --k-accent: #fde047;
-  --k-accent-lip: #ca8a04;
-  --k-accent-ink: #0f291e;
-  --k-word: #15803d;
-  --k-mic-a: #f97316;
-  --k-mic-b: #ea580c;
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 56px, transparent 56px 112px),
-    linear-gradient(155deg, #16a34a 0%, #059669 55%, #0284c7 100%);
-  border: 4px solid rgba(255, 255, 255, 0.75);
-}
-
-body.family .kids.kids-theme-chalk {
-  --k-card: #fffdf7;
-  --k-card-edge: #f59e0b;
-  --k-row: #fffbeb;
-  --k-row-edge: #fbbf24;
-  --k-ink: #1f2937;
-  --k-dim: #4b5563;
-  --k-heading: #92400e;
-  --k-accent: #be185d;
-  --k-accent-lip: #831843;
-  --k-accent-ink: #ffffff;
-  --k-word: #b45309;
-  --k-mic-a: #ec4899;
-  --k-mic-b: #be185d;
-  border: 6px solid #d97706;
-  background: linear-gradient(160deg, #fef08a 0%, #fed7aa 52%, #fbcfe8 100%);
-}
-
-body.family .kids.kids-theme-chalk .kids-sec,
-body.family .kids.kids-theme-chalk .kids-hero,
-body.family .kids.kids-theme-chalk .row {
-  border-style: dashed;
-}
-
-body.family .kids.kids-theme-ocean {
-  --k-card: rgba(255, 255, 255, 0.96);
-  --k-card-edge: #99f6e4;
-  --k-row: #f0fdfa;
-  --k-row-edge: #99f6e4;
-  --k-ink: #0c2d48;
-  --k-dim: #1e4e73;
-  --k-heading: #0f4c75;
-  --k-accent: #fbbf24;
-  --k-accent-lip: #d97706;
-  --k-accent-ink: #0c2d48;
-  --k-word: #0369a1;
-  --k-mic-a: #fb7185;
-  --k-mic-b: #0284c7;
-  background: linear-gradient(160deg, #0284c7 0%, #06b6d4 52%, #14b8a6 100%);
-}
-
 body.family .kids-teen {
   gap: 12px;
 }
 
-body.family .kids-teen .big-word {
+body.family .kids-teen .row .main .big-word {
   font-size: 26px;
 }
 
@@ -726,29 +875,50 @@ body.family .kids-little .row .main .text {
   font-size: 21px;
 }
 
+
+@media (max-width: 760px) {
+  body.family .kids .kids-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.family .kids .kids-panel > .kids-sec:first-child:nth-last-child(3) {
+    grid-row: auto;
+  }
+}
+
 @media (max-width: 560px) {
   body.family .kids {
-    padding: 12px;
-    border-radius: 22px;
     gap: 12px;
   }
-  body.family .kids .kids-switch {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  body.family .kids .kid-themes {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-  body.family .kids .kids-hero {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    padding: 14px 16px;
+  body.family .kids .kids-greet {
+    font-size: 26px;
   }
   body.family .kids .kids-art {
-    width: 96px;
-    height: 76px;
+    width: 84px;
+    height: 68px;
+  }
+  body.family .kids .stat {
+    padding: 6px 12px;
+  }
+  body.family .kids .kids-tabs {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.family .kids .kids-tab {
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 4px;
+    font-size: 16px;
+    line-height: 1.25;
+    text-align: center;
+  }
+  body.family .kids .kids-switch {
+    flex-wrap: wrap;
+  }
+  body.family .kids .kid-picks {
+    flex: 1 1 100%;
+  }
+  body.family .kids .kid-pick {
+    padding: 8px 12px;
   }
   body.family .kids .kids-sec {
     padding: 14px;

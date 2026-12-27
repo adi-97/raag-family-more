@@ -2,11 +2,24 @@ import { html, istStamp, join } from "../lib.js";
 import { canHear, hear } from "../talk.js";
 import { chip, empty } from "./ui.js";
 import { nudge, nudgeActions } from "./nudge.js";
+import { dayGroups, foldedRows, openSection, sectionActions, sectionTabs } from "./sections.js";
 
 const REFRESH_MS = 10000;
 const SLIPS = 8;
+const FEED_LIMIT = 100;
+const PAGE = "activity";
+const PER_GROUP = 3;
+const GROUPS = [
+  { id: "messages", icon: "💌", label: "Messages", kinds: ["message", "question", "answer"] },
+  { id: "alerts", icon: "🔔", label: "Alerts", kinds: ["alert"] },
+  { id: "calls", icon: "📞", label: "Calls", kinds: ["call", "conversation"] },
+  { id: "kids", icon: "🧒", label: "Kids", kinds: ["kid", "kid_note"] },
+  { id: "stories", icon: "📖", label: "Stories", kinds: ["story"] },
+  { id: "updates", icon: "🛒", label: "Needs & updates" },
+];
+const GROUPED = new Set(GROUPS.flatMap((g) => g.kinds ?? []));
 const TONE = { saved: "ok", private: "warn", escalated: "bad", ignored: "mute", open: "warn", handled: "ok", urgent: "bad", action: "warn", info: "mute", real: "ok", completed: "ok", failed: "bad", no_answer: "bad" };
-const ICON = { intake: "🎙️", need: "🛒", expense: "💰", alert: "🔔", message: "💌", story: "📖", call: "📞", conversation: "☎️" };
+const ICON = { intake: "🎙️", need: "🛒", expense: "💰", alert: "🔔", message: "💌", story: "📖", call: "📞", conversation: "☎️", kid_note: "✏️", kid: "🧒", question: "❓", answer: "💬" };
 let cache = null;
 let loadedAt = 0;
 
@@ -34,6 +47,27 @@ function row(ctx, item) {
     </li>`;
 }
 
+function groupsOf(feed) {
+  return GROUPS.map((g) => {
+    const items = feed.filter((i) => (g.kinds ? g.kinds.includes(i.kind) : !GROUPED.has(i.kind)));
+    return { ...g, items, count: items.length };
+  }).filter((g) => g.count);
+}
+
+function overview(ctx, groups) {
+  return html`<div class="group-grid">${join(groups.map((g) => html`
+    <section class="card section"><h2>${g.icon} ${ctx.tr(g.label)} <small>${g.count}</small></h2>${foldedRows(ctx, PAGE, g.id, g.items, (i) => row(ctx, i), PER_GROUP)}</section>`))}</div>`;
+}
+
+function feedView(ctx, feed) {
+  if (!feed.length) return html`<div class="card">${empty(ctx.tr("Nothing yet"))}</div>`;
+  const groups = groupsOf(feed);
+  const sections = [{ id: "overview", icon: "🗂️", label: "At a glance" }, ...groups];
+  const open = openSection(ctx, PAGE, sections);
+  return html`${sectionTabs(ctx, PAGE, sections)}
+    ${open.items ? html`<div class="card">${dayGroups(ctx, open.items, (i) => i.at, (i) => row(ctx, i))}</div>` : overview(ctx, groups)}`;
+}
+
 function slips(rows) {
   if (!rows.length) return "";
   return html`<div class="strip" aria-label="Sarvam">${join(rows.slice(0, SLIPS).map((r) => html`<span class="chip ${r.ok ? "" : "bad"}">${r.model} · ${r.op} · ${r.ms}ms</span>`))}</div>`;
@@ -52,7 +86,7 @@ export default {
   async load(ctx) {
     if (cache?.familyId === ctx.familyId && Date.now() - loadedAt < REFRESH_MS) return cache.data;
     const [feed, recent] = await Promise.all([
-      ctx.api(`/v1/families/${ctx.familyId}/activity`).catch(() => []),
+      ctx.api(`/v1/families/${ctx.familyId}/activity?limit=${FEED_LIMIT}`).catch(() => []),
       ctx.api(`/v1/families/${ctx.familyId}/sarvam/recent`).catch(() => []),
     ]);
     cache = { familyId: ctx.familyId, data: { feed, recent } };
@@ -71,9 +105,7 @@ export default {
             <button class="btn primary">${ctx.tr("Send")}</button>
           </form>
         </div>
-        <div class="card">
-          ${feed.length ? html`<ul class="rows">${join(feed.map((i) => row(ctx, i)))}</ul>` : empty(ctx.tr("Nothing yet"))}
-        </div>
+        ${feedView(ctx, feed)}
         <div class="card"><h2>${ctx.tr("Sarvam at work")}</h2>${slips(recent)}</div>
       </div>`;
   },
@@ -82,6 +114,7 @@ export default {
   },
   actions: {
     ...nudgeActions,
+    ...sectionActions,
     async mic(ctx, d, button) {
       const me = ctx.owner();
       if (!me) return;

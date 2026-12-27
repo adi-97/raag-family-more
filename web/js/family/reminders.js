@@ -2,6 +2,7 @@ import { html, istDate, join, rupees } from "../lib.js";
 import { chip, dayText, dualClock, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions, titleOf } from "./ui.js";
 import { describe, readSchedule, repeatOf, scheduleFields } from "./schedule.js";
 import { deleteGreeting, greetingActions, greetingForms, greetingsCard, isGreetingKey, loadGreetings } from "./greetings.js";
+import { byDay, foldedRows, openSection, sectionActions, sectionTabs } from "./sections.js";
 
 export const KIND = {
   medicine: "💊", check_in: "☎️", vaccine: "💉", appointment: "🩺", fee: "🏫", bill: "🧾", school: "🎒", brief: "📝", greeting: "🎉",
@@ -14,6 +15,8 @@ const ADDABLE = [
 const GROUPS = [
   ["health", "🩺", "Health"], ["bills", "🏠", "Bills & home"], ["kids", "🎒", "Kids"], ["family", "💛", "Family"], ["other", "📌", "Other"],
 ];
+const PAGE = "reminders";
+const PER_GROUP = 3;
 const MANAGED = { medicine: ["medical", "Edit in Medical"], bill: ["bills", "Edit in Bills"] };
 
 const key = (r) => `reminder:${r.id}`;
@@ -60,24 +63,31 @@ function row(ctx, r) {
 
 function groups(ctx) {
   const all = reminders(ctx);
-  if (!all.length) return html`<div class="card">${empty(ctx.tr("No reminders yet. Add one on the right."))}</div>`;
-  return join(GROUPS.map(([id, icon, label]) => {
-    const rows = all.filter((r) => r.category === id);
+  if (!all.length) return html`<div class="card">${empty(ctx.tr("No reminders yet."))}</div>`;
+  const known = GROUPS.map(([id]) => id);
+  return html`<div class="group-grid">${join(GROUPS.map(([id, icon, label]) => {
+    const rows = all.filter((r) => (known.includes(r.category) ? r.category : "other") === id);
     if (!rows.length) return "";
-    return html`<section class="card section"><h2>${icon} ${ctx.tr(label)} <small>${rows.length}</small></h2><ul class="rows">${join(rows.map((r) => row(ctx, r)))}</ul></section>`;
-  }));
+    return html`<section class="card section"><h2>${icon} ${ctx.tr(label)} <small>${rows.length}</small></h2>${foldedRows(ctx, PAGE, id, rows, (r) => row(ctx, r), PER_GROUP)}</section>`;
+  }))}</div>`;
+}
+
+const upcoming = (ctx) => ctx.data.upcoming.filter((u) => u.status === "delivered" || !ctx.isPast(u.at_ist));
+
+function upcomingRow(ctx, u) {
+  return html`
+    <li class="row">
+      <div class="main"><strong>${KIND[u.kind] ?? "📌"} ${titleOf(u)}</strong>
+        <small>${dualClock(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · ${ctx.tr("said “{text}”", { text: u.outcome_text })}` : ""}</small></div>
+      <div class="side">${chip(u.status)}${u.status === "delivered" && u.event_id ? html`<button class="btn sm" data-action="done" data-id="${u.event_id}">${ctx.tr("Done")}</button>` : ""}</div>
+    </li>`;
 }
 
 function upcomingList(ctx) {
-  const today = ctx.todayIst();
-  const rows = ctx.data.upcoming.filter((u) => u.status === "delivered" || !ctx.isPast(u.at_ist)).slice(0, 12);
-  if (!rows.length) return empty(ctx.tr("Nothing in the next few days."));
-  return html`<ul class="rows compact">${join(rows.map((u) => html`
-    <li class="row">
-      <div class="main"><strong>${KIND[u.kind] ?? "📌"} ${titleOf(u)}</strong>
-        <small>${dayText(istDate(u.at_ist), today)}, ${dualClock(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · ${ctx.tr("said “{text}”", { text: u.outcome_text })}` : ""}</small></div>
-      <div class="side">${chip(u.status)}${u.status === "delivered" && u.event_id ? html`<button class="btn sm" data-action="done" data-id="${u.event_id}">${ctx.tr("Done")}</button>` : ""}</div>
-    </li>`))}</ul>`;
+  const rows = upcoming(ctx);
+  if (!rows.length) return html`<div class="card">${empty(ctx.tr("Nothing in the next few days."))}</div>`;
+  return html`<div class="group-grid">${join(byDay(ctx, rows, (u) => u.at_ist).map((g) => html`
+    <section class="card section"><h2>${g.label} <small>${g.rows.length}</small></h2>${foldedRows(ctx, PAGE, g.day, g.rows, (u) => upcomingRow(ctx, u), PER_GROUP)}</section>`))}</div>`;
 }
 
 function addForm(ctx) {
@@ -94,6 +104,22 @@ function addForm(ctx) {
     </form>`;
 }
 
+const SECTIONS = {
+  coming: upcomingList,
+  all: groups,
+  greetings: greetingsCard,
+  add: (ctx) => html`<div class="card"><h2>${ctx.tr("Add a reminder")}</h2>${addForm(ctx)}</div>`,
+};
+
+function sectionsFor(ctx) {
+  return [
+    { id: "coming", icon: "⏰", label: "Coming up" },
+    { id: "all", icon: "📋", label: "All reminders", count: reminders(ctx).length },
+    ...(ctx.members("elder").length ? [{ id: "greetings", icon: "🎉", label: "Greetings" }] : []),
+    { id: "add", icon: "➕", label: "Add a reminder" },
+  ];
+}
+
 const url = (ctx, id) => `/v1/families/${ctx.familyId}/reminders${id ? `/${id}` : ""}`;
 
 export default {
@@ -104,18 +130,16 @@ export default {
     return Object.assign(list, { greetings });
   },
   render(ctx) {
+    const sections = sectionsFor(ctx);
     return html`
-      <div class="cols">
-        <div class="grid">${groups(ctx)}</div>
-        <div class="grid sticky">
-          ${greetingsCard(ctx)}
-          <div class="card"><h2>${ctx.tr("Add a reminder")}</h2>${addForm(ctx)}</div>
-          <div class="card"><h2>${ctx.tr("Coming up")} <small>${ctx.tr("Next few days")}</small></h2>${upcomingList(ctx)}</div>
-        </div>
+      <div class="grid">
+        ${sectionTabs(ctx, PAGE, sections)}
+        ${SECTIONS[openSection(ctx, PAGE, sections).id](ctx)}
       </div>`;
   },
   actions: {
     ...sharedActions,
+    ...sectionActions,
     ...greetingActions,
     done(ctx, d) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/events/${d.id}/done`, { method: "POST" }), ctx.tr("Marked done."));

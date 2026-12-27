@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.languages import LANGUAGE_NAMES
 from app.model_log import record
 from app.models import Member, Role
-from app.services import closeness, intake, joys, needs, prefs, video
+from app.services import closeness, due_now, intake, joys, needs, prefs, video
 from app.services.hearing import MAX_SPEAK_CHARS
 from app.services.kids import parent_of
 from app.services.lines import LINES, line
@@ -175,7 +175,7 @@ def _detail(kind: str) -> dict:
 QUOTE = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
 
 
-def tools_for(contacts: list[Member], open_activity: dict | None = None) -> list[dict]:
+def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = ()) -> list[dict]:
     tools = [
         _tool("reply", "The usual choice. Talk with her like a caring companion: answer what she actually said (greetings, questions, feelings, worries, small talk) in one to three short, warm sentences in her language. If she is lonely or sad, comfort her and offer to call someone in her family.", {"text": {"type": "string"}}),
         _tool("emergency", "Only when she is hurt or in danger right now: she has fallen, has chest pain, cannot breathe, is bleeding, feels faint, or begs to be saved. Never for help with a task, a story, a call or a question.", {"her_words": QUOTE}),
@@ -194,6 +194,8 @@ def tools_for(contacts: list[Member], open_activity: dict | None = None) -> list
     if contacts:
         video_args["member_id"] = {"type": "integer", "enum": [m.id for m in contacts], "description": "Only if she names one person."}
     tools.append(_tool("ask_video_call", "She wants a video call, to see her family's faces, with everyone or one person. Raag cannot place video calls; this asks the family to video call her on WhatsApp and tell her when.", video_args, ["her_words"]))
+    if due_ids:
+        tools.append(_tool("mark_done", "She says she has already done or taken a reminder that is due now, such as her medicine.", {"event_id": {"type": "integer", "enum": list(due_ids)}, "her_words": QUOTE}))
     if open_activity:
         tools.append(_tool("continue_activity", f"Her words are her answer to your last question in the {open_activity['activity']}: \"{open_activity['asked']}\". Not for greetings, questions to you, or requests.", {}))
     return tools
@@ -248,7 +250,7 @@ def system_prompt(elder: Member, contacts: list[Member], language: str, open_act
         "Use call_family only when she asks to call or talk to someone. If she wants a video call or to see someone's face, use ask_video_call, never call_family. "
         f"Always write to her in {tongue}, in simple words. "
         "For everyday questions, such as what to cook or eat, how to pass the time or a simple home tip, give a short, practical suggestion yourself, like a granddaughter would. "
-        "You cannot see the weather, the news, the time of her medicines or anything else outside this chat: never guess them; say kindly that you don't know, and offer to ask family. "
+        "You cannot see the weather, the news or anything else outside this chat and her reminders: never guess them; say kindly that you don't know, and offer to ask family. "
         "Never promise to pay, buy, book or send money yourself, never ask for money, OTPs or passwords, and never give medical advice beyond asking her to call family."
     )
 
@@ -270,13 +272,14 @@ def companion_prompt(session: Session, elder: Member, contacts: list[Member], la
         f"She speaks {tongue}, sometimes mixed with English. Always answer in natural spoken {tongue}, using its respectful forms (நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ), and call her {name}. "
         f"For context only, her family is: {people}. Mention them only if she brings them up. "
         + _part_of_day(now)
+        + due_now.day_text(session, elder, now)
         + "Talk naturally, like a real conversation. Answer exactly what she says or asks, directly and helpfully, on any topic: everyday life, cooking, festivals, temples, music, films, history, stories, health habits, how things work, her memories. "
         "If she asks a question, answer it properly with what you know. If she shares something, respond the way a warm, interested person would, with your own thought about it. "
         "Match the length to the moment: a sentence or two for small talk, more when she asks you to explain, tell or describe something, but stay easy to listen to. "
         "Ask a question back only when it comes naturally, not every time. Do not change the subject or steer her towards food, family or calls. "
         "Use the conversation so far to understand her, but never reuse a sentence you said before, and do not bring up old topics on your own. "
         "Never comment on how she speaks or the words she uses. "
-        "You are a voice in an app: you cannot do physical things, so never offer to. You do not have live news, weather, or her medicine times: if she asks about those, say you can't see them right now. "
+        "You are a voice in an app: you cannot do physical things, so never offer to. You do not have live news or weather: if she asks about those, say you can't see them right now. "
         "Never give a diagnosis or change medicines; for health worries, share general, safe information and suggest her doctor. Never ask about money, OTPs or passwords. "
         "No lists, emojis or headings: everything you say is read aloud."
     )
@@ -329,6 +332,8 @@ def doing_of(result: dict, contacts: list[Member]) -> str | None:
     names = {m.id: m.name for m in contacts}
     if (action := result.get("action")) and action.get("call") in names:
         return f"phoning {names[action['call']]} for her; the call is starting"
+    if done := result.get("done"):
+        return f"noting that she has finished {done['title']} for now; tell her warmly it is noted"
     if told := result.get("told"):
         return f"sending her message to {names.get(told.get('member_id'), 'her family')}, and they will see it soon"
     joy = result.get("joy") or {}
@@ -378,9 +383,10 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
     if quick is not None and (fast := act(session, elder, quick, contacts, text, now, language, family)) is not None:
         said = warm_reply(session, elder, contacts, text, now, language, turns, doing_of(fast, contacts))
         return {**fast, "reply": said} if said else fast
-    system = system_prompt(elder, contacts, language, open_, turns, kids, prefs.assistant_name(session, elder.family_id), now)
+    due = due_now.due(session, elder, now)
+    system = system_prompt(elder, contacts, language, open_, turns, kids, prefs.assistant_name(session, elder.family_id), now) + due_now.due_text(session, due)
     try:
-        call = get_planner().plan(system, text, tools_for(contacts, open_))
+        call = get_planner().plan(system, text, tools_for(contacts, open_, [e.id for e in due]))
         if call is not None and call.name == "continue_activity" and open_:
             if not asks(text):
                 return joys.joy_reply(session, elder, text, now, language)
@@ -421,6 +427,13 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         needs.create_request(session, elder, member, message[:REPLY_LIMIT], now)
         reply = str(call.args.get("reply", "")).strip() or message
         return {"reply": reply[:REPLY_LIMIT], "told": {"member_id": member.id, "postcard_id": card.id}}
+    if call.name == "mark_done":
+        if not closeness.said_in(call.args.get("her_words"), text):
+            return None
+        event = due_now.mark_done(session, elder, call.args.get("event_id"), now)
+        if event is None:
+            return None
+        return {"reply": line("noted_done", language, what=event.reminder.title), "done": {"event_id": event.id, "title": event.reminder.title}}
     if call.name == "ask_video_call":
         if not closeness.said_in(call.args.get("her_words"), text):
             return None

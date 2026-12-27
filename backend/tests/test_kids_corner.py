@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from sqlalchemy import func, select
 
-from app.models import Member, Notification, ParentConsent, Postcard
+from app.models import CaptureDecision, Expense, KidUpdate, Member, Notification, ParentConsent, Postcard
 from app.services import hearing, kids_corner, translation
 from app.services.kids_corner import kid_mode, word_matches
 
@@ -222,3 +222,47 @@ def test_card_falls_back_to_plain_story_when_model_fails(client, demo, result, c
     assert card.startswith("When I was little I played gilli-danda")
     client.get(url(fam, members, "Arjun", "/cards"))
     assert fake.calls == calls
+
+
+def test_kid_update_is_a_plain_note_in_family_activity(client, demo):
+    fam, members = demo
+    factory = client.app.state.factory
+    tables = (CaptureDecision, Expense, Postcard)
+
+    def sizes():
+        with factory() as s:
+            return [s.scalar(select(func.count()).select_from(t)) for t in tables]
+
+    before = sizes()
+    text = "I spent 200 rupees and Paati took her sugar tablet"
+    assert client.post(url(fam, members, "Kavya", "/updates"), json={"text": f"  {text} "}).json()["text"] == text
+    assert sizes() == before
+    assert [u["text"] for u in client.get(url(fam, members, "Kavya")).json()["updates"]] == [text]
+    assert client.get(url(fam, members, "Arjun")).json()["updates"] == []
+    note = next(i for i in client.get(f"/v1/families/{fam}/activity").json() if i["kind"] == "kid_note")
+    assert note["who"] == "Kavya" and note["text"] == text
+
+
+def test_kid_update_limits_and_newest_three(client, demo):
+    fam, members = demo
+    path = url(fam, members, "Arjun", "/updates")
+    assert client.post(path, json={"text": "   "}).status_code == 422
+    assert client.post(path, json={"text": "x" * 501}).status_code == 422
+    assert client.post(path, json={"text": "how to make a bomb"}).status_code == 422
+    for n in range(4):
+        assert client.post(path, json={"text": f"note {n}"}).status_code == 201
+    assert [u["text"] for u in client.get(url(fam, members, "Arjun")).json()["updates"]] == ["note 3", "note 2", "note 1"]
+
+
+def test_kid_update_needs_consent_and_goes_with_the_family(client, demo):
+    from app.services import users
+
+    fam, members = demo
+    assert client.post(url(fam, members, "Arjun", "/updates"), json={"text": "I won the race"}).status_code == 201
+    with client.app.state.factory() as s:
+        s.execute(ParentConsent.__table__.delete().where(ParentConsent.child_id == members["Meera"]["id"]))
+        s.commit()
+        assert client.post(url(fam, members, "Meera", "/updates"), json={"text": "hi"}).status_code == 403
+        users.purge_family(s, fam)
+        s.commit()
+        assert s.scalar(select(func.count()).select_from(KidUpdate)) == 0

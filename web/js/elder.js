@@ -2,7 +2,7 @@ import { $, api, esc, html, istDate, join, raw, toast, wireMenus } from "./lib.j
 import { HELLO, floatingSneham } from "./sneham.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
 import { brandName, dateText, pick, pickerOptions, storedLanguage } from "./languages.js";
-import { setVoiceToken, speak as talk } from "./talk.js";
+import { setVoiceToken, speak as talk, voiceState } from "./talk.js";
 import { mountHandsFree, repaintHandsFree, tryCommand } from "./elder-handsfree.js";
 import { playTracks } from "./elder-music.js";
 import { REPLY_ROLES, mountVoiceNotes, playVoice, replyTo } from "./elder-voice.js";
@@ -335,7 +335,7 @@ async function greetHer() {
   const g = await api(`/v1/link/${state.token}/greet`, { method: "POST", body: { language: state.lang } }).catch(() => null);
   if (g?.greeting) hi.say(g.greeting);
   hi.greet();
-  if (!g?.reply) return;
+  if (!g?.reply) return remindDue();
   bubble("helper", g.reply);
   speak(g.reply, g.language);
   if (g.messages?.length) {
@@ -350,8 +350,26 @@ async function greetHer() {
 const LIVE_MS = 30 * 1000;
 let lastSeen = "";
 
+const TOLD_KEY = "raag.told";
+const told = () => new Set(JSON.parse(localStorage.getItem(TOLD_KEY) || "[]"));
+
+async function remindDue() {
+  if (document.hidden || !state.token || voiceState() !== "quiet") return;
+  const due = await api(`/v1/link/${state.token}/due`).catch(() => []);
+  const seen = told();
+  const next = (Array.isArray(due) ? due : []).find((d) => !seen.has(d.event_id));
+  if (!next) return;
+  seen.add(next.event_id);
+  localStorage.setItem(TOLD_KEY, JSON.stringify([...seen].slice(-60)));
+  const res = await api(`/v1/link/${state.token}/due/${next.event_id}/say`, { method: "POST", body: { language: state.lang } }).catch(() => null);
+  if (!res?.text) return;
+  bubble("helper", `⏰ ${res.text}`);
+  speak(res.text, res.language);
+}
+
 async function refreshQuietly() {
   if (document.hidden || !state.token) return;
+  remindDue();
   const [data, postcards] = await Promise.all([api(`/v1/link/${state.token}`).catch(() => null), api(`/v1/link/${state.token}/postcards`).catch(() => null)]);
   if (!data) return;
   const cards = Array.isArray(postcards) ? postcards : postcards?.postcards ?? state.postcards;
