@@ -1,5 +1,6 @@
 import { html, join } from "../lib.js";
 import { ELDER_THEMES, FAMILY_THEMES, themeName } from "../themes.js";
+import { disablePush, enablePush, pushState } from "./alarm.js";
 
 const kidThemeName = (ctx, id) => ctx.t[`kid${id[0].toUpperCase()}${id.slice(1)}`] ?? id;
 const NAMERS = {
@@ -25,13 +26,39 @@ function elderFields(ctx, elder, prefs) {
     </fieldset>`;
 }
 
+const PUSH_NOTE = {
+  on: "Phone alerts are on for this device.",
+  off: "Get an alert on this phone or computer when something urgent happens, even with Raag closed.",
+  blocked: "Notifications are blocked for Raag. Allow them in your browser settings, then try again.",
+  unsupported: "This browser can't show alerts when Raag is closed. On iPhone, add Raag to the Home Screen first.",
+};
+
+function phoneAlerts(ctx) {
+  if (!ctx.authUser) return "";
+  const state = ctx.extra.settings?.push ?? "off";
+  const button = state === "on"
+    ? html`<button type="button" class="btn sm" data-action="push-off">${ctx.tr("Turn off")}</button>`
+    : state === "off" ? html`<button type="button" class="btn primary" data-action="push-on">🔔 ${ctx.tr("Turn on phone alerts")}</button>` : "";
+  return html`
+    <div class="card">
+      <h2>🔔 ${ctx.tr("Phone alerts")} <small>${ctx.tr(PUSH_NOTE[state])}</small></h2>
+      <div class="actions">${button}</div>
+    </div>`;
+}
+
 export default {
   id: "settings",
   label: "Customize",
+  load: async () => ({ push: await pushState().catch(() => "unsupported") }),
+  actions: {
+    "push-on": (ctx, d, b) => ctx.run(() => enablePush(ctx), ctx.tr("Phone alerts are on for this device."), b),
+    "push-off": (ctx, d, b) => ctx.run(() => disablePush(ctx), ctx.tr("Phone alerts are off for this device."), b),
+  },
   render(ctx) {
     const prefs = ctx.prefs();
     if (!prefs.theme_choices) return "";
     return html`
+      ${phoneAlerts(ctx)}
       <form class="card form-grid" data-form="settings">
         <h2>⚙️ ${ctx.tr("Customize")} <small>${ctx.tr("Names and looks for the whole family. Each phone can still pick its own theme from the ☰ menu.")}</small></h2>
         <label class="field">${ctx.tr("Assistant's name")}<input name="assistant_name" value="${prefs.assistant_name}" maxlength="24"></label>

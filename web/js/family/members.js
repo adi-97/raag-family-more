@@ -1,6 +1,6 @@
 import { html, join, raw, toast } from "../lib.js";
 import { DEFAULT_LANGUAGE, languageName, pickerOptions } from "../languages.js";
-import { deleteButton, editActions, isEditing, memberOptions, nameOf, phoneField, sharedActions } from "./ui.js";
+import { deleteButton, editActions, isEditing, memberOptions, nameOf, phoneField, sharedActions, viewerZone, zoneOptions } from "./ui.js";
 
 const ROLE = { me: "You", adult: "Adult", elder: "Parent Raag calls", child: "Child", relative: "Close relative" };
 
@@ -77,6 +77,7 @@ function fields(ctx, role, key, m = {}) {
     <datalist id="nickname-ideas">${join((ctx.prefs().nickname_suggestions ?? []).map((n) => html`<option value="${n}"></option>`))}</datalist>
     ${relationField(ctx, role, m.relation)}
     <label class="field">${ctx.tr("Language they speak")}<select name="language">${raw(pickerOptions(m.language ?? (role === "elder" ? DEFAULT_LANGUAGE : ctx.owner()?.language)))}</select></label>
+    ${["me", "adult"].includes(role) ? html`<label class="field">${ctx.tr("Where they live (time zone)")}<select name="time_zone">${zoneOptions(m.time_zone ?? (isNew ? viewerZone() : null))}</select></label>` : ""}
     ${phone}${elder}${child}`;
 }
 
@@ -84,6 +85,7 @@ function body(role, f, isNew) {
   const text = (name) => (f.get(name) ?? "").trim() || null;
   const out = { name: text("name"), language: f.get("language"), form_of_address: text("form_of_address"), relation: text("relation") };
   if (role !== "child") out.phone = text("phone");
+  if (["me", "adult"].includes(role)) out.time_zone = f.get("time_zone") || null;
   if (role === "elder") Object.assign(out, { device_type: f.get("device_type"), address: text("address"), call_window_start: f.get("from"), call_window_end: f.get("to") });
   if (role === "child") out.birth_date = f.get("birth_date") || null;
   if (isNew && role === "child") Object.assign(out, { parent_id: Number(f.get("parent_id")), parent_consent: f.get("parent_consent") === "on" });

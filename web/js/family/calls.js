@@ -2,7 +2,7 @@ import { fill, html, istDate, join } from "../lib.js";
 import { canHear, hear, setVoiceToken, speak, stopSpeaking } from "../talk.js";
 import { callButton, closenessFor, nudgeActions, starterText } from "./nudge.js";
 import { collectAnswer, renderPhone } from "./phone.js";
-import { agoText, chip, clock, dayText, tr } from "./ui.js";
+import { agoText, chip, dayText, dualClock, tr } from "./ui.js";
 
 const STATUS = { planned: "warn", queued: "warn", in_progress: "warn", completed: "ok", no_answer: "bad", failed: "bad", cancelled: "mute", unknown: "bad" };
 const PURPOSE = { reminders: "Reminders", consent: "Consent", practice: "Practice", emergency_callback: "Safety callback", order_confirm: "Order check", shop_order: "Shop", order_update: "Order update", delivery_followup: "Delivery check" };
@@ -33,7 +33,7 @@ function history(ctx) {
   if (!rows.length) return html`<p class="empty">${ctx.tr("No calls yet.")}</p>`;
   return html`<ul class="rows">${join(rows.map((c) => {
     const what = (c.script?.items || []).map((i) => i.prompt || i.name).filter(Boolean).join(" · ") || c.script?.prompt || c.script?.message || "";
-    return html`<li class="row"><div class="main"><strong>${dayText(istDate(c.at_ist), today)}, ${clock(c.at_ist)}</strong> · ${ctx.tr("{purpose} to {name}", { purpose: ctx.tr(PURPOSE[c.purpose] ?? c.purpose), name: c.member })}${c.attempt > 1 ? ` (${ctx.tr("try {n}", { n: c.attempt })})` : ""}<small>${what}</small></div><div class="side">${chip(c.status, STATUS)}</div></li>`;
+    return html`<li class="row"><div class="main"><strong>${dayText(istDate(c.at_ist), today)}, ${dualClock(c.at_ist)}</strong> · ${ctx.tr("{purpose} to {name}", { purpose: ctx.tr(PURPOSE[c.purpose] ?? c.purpose), name: c.member })}${c.attempt > 1 ? ` (${ctx.tr("try {n}", { n: c.attempt })})` : ""}<small>${what}</small></div><div class="side">${chip(c.status, STATUS)}</div></li>`;
   }))}</ul>`;
 }
 

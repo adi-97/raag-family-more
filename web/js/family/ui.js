@@ -9,6 +9,32 @@ export function clock(iso) {
   return new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 }
 
+export const HOME_ZONE = "Asia/Kolkata";
+const ALIASES = { "Asia/Calcutta": HOME_ZONE };
+export const viewerZone = () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
+  return ALIASES[zone] ?? zone;
+};
+const ZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Riyadh", "Asia/Qatar", "Asia/Kuwait", "Asia/Muscat", "Asia/Singapore", "Asia/Kuala_Lumpur", "Asia/Tokyo", "Europe/London", "Europe/Berlin", "Europe/Paris", "Europe/Dublin", "America/New_York", "America/Chicago", "America/Los_Angeles", "America/Toronto", "America/Vancouver", "Australia/Sydney", "Australia/Melbourne", "Pacific/Auckland", "Africa/Nairobi"];
+
+export function localClock(iso, zone) {
+  return new Date(iso).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: zone });
+}
+
+export function dualClock(iso) {
+  const zone = viewerZone();
+  if (!iso || zone === HOME_ZONE) return clock(iso);
+  const hers = clock(iso);
+  const yours = localClock(iso, zone);
+  return hers === yours ? hers : tr("{hers} her time · {yours} yours", { hers, yours });
+}
+
+export function zoneOptions(current) {
+  const pick = current || HOME_ZONE;
+  const list = [...new Set([...ZONES, viewerZone(), pick])];
+  return join(list.map((z) => html`<option value="${z}" ${z === pick ? "selected" : ""}>${z.replace(/^.*\//, "").replaceAll("_", " ")} (${z})</option>`));
+}
+
 export function dayText(dateStr, todayStr) {
   const label = dayLabel(dateStr, todayStr);
   if (label === "Today") return tr("Today");

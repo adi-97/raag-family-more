@@ -794,3 +794,5 @@ body.family .row.med-stock-row.low { background: #fff9f8; border: 1.5px solid #f
 .med-count-form { margin-top: 4px; }
 .med-inline-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .med-inline-label input { width: 108px; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line-strong); font: inherit; }
+
+.good-time span { display: block; }

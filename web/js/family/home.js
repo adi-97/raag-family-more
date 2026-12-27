@@ -1,5 +1,5 @@
 import { html, istDate, join } from "../lib.js";
-import { clock, nameOf, titleOf } from "./ui.js";
+import { dualClock, nameOf, titleOf } from "./ui.js";
 import { elderMedicines } from "./medicines.js";
 import { setupActions, setupCard } from "./setup.js";
 import { talkSetupActions, talkSetupCard, talkSetupForms } from "./talk-setup.js";
@@ -28,7 +28,7 @@ function elderStatusCard(ctx, elder, liveCalls) {
     ? ctx.tr("{done}/{total} medicines confirmed today", { done: doneMeds, total: meds.length })
     : ctx.tr("No medicines due today");
   const nextLine = nextItem
-    ? ctx.tr("{title} at {time}", { title: titleOf(nextItem), time: clock(nextItem.at_ist) })
+    ? ctx.tr("{title} at {time}", { title: titleOf(nextItem), time: dualClock(nextItem.at_ist) })
     : ctx.tr("Nothing else scheduled");
   const linkHref = elder.link_token ? `/link/${elder.link_token}` : "/elder";
 
