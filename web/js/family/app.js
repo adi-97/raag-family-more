@@ -201,7 +201,7 @@ function welcomeScreen() {
         <h2>${ctx.tr("Welcome to Raag")}</h2>
         <p class="muted">${ctx.tr("Start the demo family to explore Priya's family: Amma in Chennai (Tamil), Rahul, and the kids Arjun and Kavya.")}</p>
         <div class="welcome-actions">
-          <button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.tr("Start demo family")}</button>
+          ${ctx.demoMode !== false ? html`<button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.tr("Start demo family")}</button>` : ""}
           <a class="btn" href="/family/users" data-tab="users">🔐 ${ctx.tr("Sign in / Create account")}</a>
           <a class="btn" href="/">← ${ctx.tr("Raag Product Overview")}</a>
         </div>
@@ -296,7 +296,10 @@ function syncPrefs() {
 
 async function load() {
   const demoClock = await api("/v1/clock").catch(() => null);
+  ctx.demoMode = Boolean(demoClock);
   ctx.clockLocked = Boolean(demoClock?.locked);
+  const seedEl = $("#seed");
+  if (seedEl) seedEl.hidden = !ctx.demoMode;
   if (demoClock && demoClock.locked) {
     $("#clockbar").hidden = true;
     $("#clock-toggle").hidden = true;
@@ -325,23 +328,21 @@ async function load() {
     }
   }
   const tab = ctx.tab;
-  if (!ctx.familyId) {
-    if (tab.allowAnonymous && tab.load) ctx.extra[tab.id] = await tab.load(ctx);
-    return;
-  }
-  try {
-    const [data, extra] = await Promise.all([
-      api(`/v1/families/${ctx.familyId}/dashboard`),
-      tab.load ? tab.load(ctx) : null,
-    ]);
-    ctx.data = data;
-    if (tab.load) ctx.extra[tab.id] = extra;
-  } catch (err) {
-    if (String(err.message).includes("not found")) {
-      localStorage.removeItem("familyId");
-      ctx.familyId = null;
+  if (ctx.familyId) {
+    try {
+      ctx.data = await api(`/v1/families/${ctx.familyId}/dashboard`);
+    } catch (err) {
       ctx.data = null;
+      if (String(err.message).includes("not found") || !localStorage.getItem(AUTH_TOKEN_KEY)) {
+        localStorage.removeItem("familyId");
+        ctx.familyId = null;
+      }
     }
+  } else {
+    ctx.data = null;
+  }
+  if (tab.load && (ctx.familyId || tab.allowAnonymous)) {
+    ctx.extra[tab.id] = await tab.load(ctx).catch(() => ({}));
   }
 }
 
