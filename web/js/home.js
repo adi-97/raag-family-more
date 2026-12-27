@@ -34,6 +34,9 @@ const WORDS = {
   createAccount: ["Create account", "கணக்கை உருவாக்கு", "खाता बनाएँ", "അക്കൗണ്ട് സൃഷ്ടിക്കുക", "অ্যাকাউন্ট তৈরি করুন", "ખાતું બનાવો", "ಖಾತೆ ರಚಿಸಿ", "खाते तयार करा", "ଖାତା ତିଆରି କରନ୍ତୁ", "ਖਾਤਾ ਬਣਾਓ", "ఖాతా సృష్టించండి"],
   signedIn: ["Signed in.", "உள்நுழைந்தீர்கள்.", "साइन इन हो गया।", "സൈൻ ഇൻ ചെയ്തു.", "সাইন ইন হয়েছে।", "સાઇન ઇન થયું.", "ಸೈನ್ ಇನ್ ಆಗಿದೆ.", "साइन इन झाले.", "ସାଇନ୍ ଇନ୍ ହେଲା।", "ਸਾਈਨ ਇਨ ਹੋ ਗਿਆ।", "సైన్ ఇన్ అయింది."],
   accountCreated: ["Account created.", "கணக்கு உருவாக்கப்பட்டது.", "खाता बन गया।", "അക്കൗണ്ട് സൃഷ്ടിച്ചു.", "অ্যাকাউন্ট তৈরি হয়েছে।", "ખાતું બન્યું.", "ಖಾತೆ ರಚಿಸಲಾಗಿದೆ.", "खाते तयार झाले.", "ଖାତା ତିଆରି ହେଲା।", "ਖਾਤਾ ਬਣ ਗਿਆ।", "ఖాతా సృష్టించబడింది."],
+  parentEntry: ["Parents", "பெற்றோர்", "माता-पिता", "മാതാപിതാക്കൾ", "অভিভাবক", "માતા-પિતા", "ಪೋಷಕರು", "पालक", "ପିତାମାତା", "ਮਾਪੇ", "తల్లిదండ్రులు"],
+  ammaEntry: ["Grandparent", "தாத்தா/பாட்டி", "दादा/दादी", "മുത്തച്ഛൻ/മുത്തശ്ശി", "দাদু/দিদা", "દાદા/દાદી", "ಅಜ್ಜ/ಅಜ್ಜಿ", "आजोबा/आजी", "ଜେଜେବାପା/ଜେଜେମା", "ਦਾਦਾ/ਦਾਦੀ", "తాత/అమ్మమ్మ"],
+  kidEntry: ["Kids", "குழந்தைகள்", "बच्चे", "കുട്ടികൾ", "শিশুরা", "બાળકો", "ಮಕ್ಕಳು", "मुले", "ପିଲାମାନେ", "ਬੱਚੇ", "పిల్లలు"],
 };
 const LANG = storedLanguage("familyLang");
 const T = localize(WORDS, LANG);
@@ -127,7 +130,12 @@ function renderHomeAuth(user) {
   if (courtyard) courtyard.hidden = true;
   box.hidden = false;
   box.innerHTML = html`
+    <nav class="home-who">
+      <a class="home-who-btn" href="/login/amma"><span aria-hidden="true">👵</span>${T.ammaEntry}</a>
+      <a class="home-who-btn" href="/login/kid"><span aria-hidden="true">🧒</span>${T.kidEntry}</a>
+    </nav>
     <div class="home-auth-card">
+      <h2 class="home-auth-title">${T.parentEntry}</h2>
       <div class="home-auth-tabs">
         <button type="button" class="btn sm ${authMode === "login" ? "primary" : ""}" data-auth-mode="login">${T.signIn}</button>
         <button type="button" class="btn sm ${authMode === "register" ? "primary" : ""}" data-auth-mode="register">${T.createAccount}</button>
@@ -291,6 +299,8 @@ $("#role-gate").addEventListener("click", (ev) => {
   if (choice) chooseRole(choice.dataset.role);
 });
 
+const paired = localStorage.getItem("raag.paired");
+if (paired && !localStorage.getItem(AUTH_TOKEN_KEY) && /^\/(link|kid)\//.test(paired)) location.replace(paired);
 showGate(false);
 $("#menu-help").append(helpButton(LANG, () => tour("home", HOME_TOUR, { lang: LANG, force: true, names: tourNames() })));
 boot();

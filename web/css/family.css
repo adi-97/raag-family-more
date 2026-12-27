@@ -861,3 +861,6 @@ body.family .assist { bottom: 90px; }
   body.family #page form.update { flex-wrap: wrap; }
   body.family #page form.update input { flex: 1 1 100%; }
 }
+.row.pairing { flex-wrap: wrap; }
+.pair-code { flex: 1 0 100%; margin-top: 4px; padding: 12px 14px; border-radius: 12px; background: var(--tint-blue, #eef3ff); display: grid; gap: 4px; }
+.pair-digits { font-size: 30px; font-weight: 800; letter-spacing: 0.12em; }
