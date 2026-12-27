@@ -344,7 +344,7 @@ def extractor_prompt(elder: Member, medicines: list[Medicine], language: str, by
         "needs (items she ran out of, needs, or wants bought, with text and category), "
         "medicine_taken (medicine names taken), "
         "concerns (non-emergency symptoms), "
-        "stories (kind story/memory/recipe, text, question): only when she actually tells a story, memory or recipe, never for a question she asks. "
+        "stories (kind story/memory/recipe, text, question): only when she actually tells a story, memory or recipe, never for a question she asks, a request, or a message she wants passed on to someone. "
         "Every item must carry her_words: the exact words she said that show it. Record only what she actually said; never guess. "
         "If she asks not to tell the family, include affected categories in hold_back. "
         "For greetings, chitchat, or call/game requests, pass empty arrays."
@@ -883,6 +883,7 @@ def _grounded(proposal: Proposal, said: set[str], text: str, from_rules: bool) -
 
 
 STORY_ACTIVITIES = ("memory", "recipe", "story")
+STORY_MIN_WORDS = 10
 
 
 def _collecting_story(session: Session, elder: Member) -> bool:
@@ -930,6 +931,9 @@ def orchestrate(
     for proposal in extraction.proposals:
         if proposal.kind == "story" and masked.rstrip().endswith("?"):
             decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "a_question", now))
+            continue
+        if proposal.kind == "story" and len(masked.split()) < STORY_MIN_WORDS:
+            decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "too_short_for_a_story", now))
             continue
         if proposal.kind == "story" and collecting:
             decisions.append(_record_decision(session, elder, source, trace, ledger_utterance, proposal.kind, CaptureVerdict.DROPPED, "activity_saves_it", now))

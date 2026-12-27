@@ -98,3 +98,10 @@ def test_the_plain_line_stays_when_sarvam_cannot_word_it(home, companion):
     companion.error = True
     agent.set_planner(FakePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "Priya-வை கூப்பிடு"})))
     assert say("Priya-வை கூப்பிடு")["reply"] == "Priya-ஐ அழைக்கிறேன்…"
+
+
+def test_a_reply_that_calls_her_akka_is_refused():
+    from app.services import agent
+    assert agent.addresses_wrongly("சரிங்க அத்தீஸ்வாரி அக்கா, நான் சொல்றேன்.")
+    assert not agent.addresses_wrongly("சரிங்க அம்மாச்சி, நான் சொல்றேன்.")
+    assert "nothing else" in agent.address_rule("Ammachi", "Tamil")

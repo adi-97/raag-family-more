@@ -51,11 +51,6 @@ def _mount_web(app: FastAPI) -> None:
     def link_page(token: str):
         return _page("elder.html")
 
-    @app.get("/login", include_in_schema=False)
-    @app.get("/login/{who}", include_in_schema=False)
-    def login_page(who: str | None = None):
-        return _page("login.html")
-
     @app.get("/kid/{token}", include_in_schema=False)
     def kid_page(token: str):
         return _page("kid.html")

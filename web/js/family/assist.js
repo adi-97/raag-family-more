@@ -1,4 +1,4 @@
-import { FRAMES, HELLO, idleWave, snehamHello } from "../sneham.js";
+import { FRAMES, HELLO, draggable, idleWave, snehamHello } from "../sneham.js";
 import { canHear, hear } from "../talk.js";
 
 const HIDDEN_ON = new Set(["kids"]);
@@ -25,6 +25,7 @@ export function mountAssist(ctx, open) {
   const member = () => ctx.owner() ?? ctx.members("adult")[0];
   const hello = snehamHello(root, () => setOpen(true));
   idleWave(root.querySelector(".assist-face"));
+  draggable(root, root.querySelector(".assist-pill"), "family");
   const setOpen = (on) => {
     hello.dismiss();
     panel.hidden = !on;

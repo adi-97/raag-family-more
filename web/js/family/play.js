@@ -3,7 +3,7 @@ import { html, join } from "../lib.js";
 const POLL_MS = 10000;
 const state = { games: new Map(), kidId: null, timer: null, busy: false };
 
-const base = (ctx, id) => `/v1/families/${ctx.familyId}/kids/${id}/play`;
+const base = (ctx, id) => `${ctx.kidBase ?? `/v1/families/${ctx.familyId}/kids/${id}`}/play`;
 const sameGame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function keep(ctx, kidId, game) {

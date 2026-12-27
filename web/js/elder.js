@@ -246,6 +246,7 @@ async function signOut() {
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem("familyId");
   localStorage.removeItem("elderToken");
+  localStorage.removeItem("raag.device");
   location.assign("/");
 }
 
@@ -317,6 +318,10 @@ function setupVoice() {
 }
 
 function noLink() {
+  if (localStorage.getItem("raag.device")?.startsWith("/link/")) {
+    localStorage.removeItem("raag.device");
+    return location.replace("/");
+  }
   setConnectedState(false);
 }
 

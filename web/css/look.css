@@ -100,6 +100,9 @@ body.family .top .lang-select {
 .sneham-face img { display: block; width: 100%; height: 100%; }
 :is(.sneham-float, .elder-sneham):has(.assist-hello:not([hidden])) .sneham-face { transform: scale(0); opacity: 0; pointer-events: none; }
 :is(.sneham-float, .elder-sneham) .assist-hello { margin-bottom: -72px; }
+.assist .sneham-face, .assist .assist-pill { touch-action: none; cursor: grab; }
+.assist.dragging { user-select: none; }
+.assist.dragging :is(.sneham-face, .assist-pill) { cursor: grabbing; transform: none; }
 @keyframes sneham-pop { 0% { opacity: 0; transform: translate(-20px, 110px) scale(.2); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes sneham-say { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 @media (max-width: 560px) {
@@ -110,7 +113,7 @@ body.family .top .lang-select {
 }
 @media (prefers-reduced-motion: reduce) { .assist-doodle, .assist-hello-text, .assist-hello-close { animation: none; } }
 
-body.elder, body.games-page, body.family, body.home {
+body.elder, body.games-page, body.family {
   background-color: var(--bg);
   background-image: none;
 }
@@ -171,7 +174,7 @@ body.family .phone {
 .vn-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @keyframes vn-pulse { to { opacity: .35; } }
 
-body, body.elder, body.home, body.family, body.games-page { background: var(--glow) fixed, var(--bg); }
+body, body.elder, body.family, body.games-page { background: var(--glow) fixed, var(--bg); }
 a { color: var(--brand); }
 :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 
@@ -248,22 +251,6 @@ body.elder .family-link { font-size: 17px; color: var(--ink-2); }
 .more-game:hover, .more-game:focus-visible { background: var(--surface-2); }
 .more-text strong { font-size: 19px; }
 
-body.home .home-bar { background: rgba(143, 204, 163, .85); border-bottom: 0; }
-body.home .tagline { color: var(--ink-2); font-size: clamp(19px, 2.4vw, 23px); }
-body.home .airmail { display: none; }
-body.home .home-actions { margin-bottom: 26px; }
-body.home .tiles { grid-template-columns: 1fr; max-width: 520px; gap: 10px; }
-body.home .tile { min-height: 72px; background: var(--surface); border: 2px solid transparent; box-shadow: none; border-radius: 18px; }
-body.home .tile:hover, body.home .tile:focus-visible { border-color: var(--brand); background: var(--surface); transform: none; }
-body.home .tile-label { font-size: 19px; }
-body.home .stamp { width: 48px; height: 48px; font-size: 24px; }
-body.home .family-pill { background: var(--surface); border: 0; font-size: 15px; }
-body.home .elder-corner { background: var(--ok); border-color: var(--ok); color: #fff; }
-.role-gate { background: var(--glow), var(--bg); }
-.role-box { background: none; border: 0; box-shadow: none; }
-.role-choice { min-height: 76px; font-size: 19px; background: var(--surface); border: 2px solid transparent; }
-.role-choice:hover, .role-choice:focus-visible { border-color: var(--brand); background: var(--surface); }
-
 body.family { font-size: 17px; }
 body.family .top { background: rgba(143, 204, 163, .92); border-bottom: 0; box-shadow: none; }
 body.family .top .btn, body.family .top .lang-select { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
@@ -305,7 +292,6 @@ body.games-page .game-tab { min-height: 60px; }
   border: 2px dashed var(--ok); color: var(--ok); text-align: center;
 }
 .ticket strong { font-size: 22px; }
-
 
 body.family form.update { display: flex; gap: 8px; align-items: center; }
 body.family form.update input { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; background: #fff; border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; }

@@ -23,12 +23,14 @@ SCREENS = {
     "bills": "Money, then Bills: electricity, water, gas, internet and insurance due dates with pay links. Mark a bill paid with 'Paid'.",
     "expenses": "Money, then Expenses: money spent for {elder} this month, including cash she mentions on calls.",
     "orders": "Money, then Orders: things {elder} needs, who is getting them, and shop orders that wait for family approval.",
-    "family": "Family, then People: members, their languages, phone numbers and time zones, postcards and {elder}'s stories.",
+    "family": "Family, then People: members, their languages, phone numbers and time zones.",
+    "messages": "Family, then Messages: messages {elder} sent through {assistant} at the top with a Reply button, then sending her a voice postcard, sharing a milestone, short notes for her calls, and what the family sent.",
+    "stories": "Family, then Stories: the stories, memories and recipes {elder} told, what she enjoyed this week, and her favourite songs and shows.",
     "kids": "Family, then Kids: the grandchildren's corner with {kids_word} postcards, tasks and stars, riddles and a word a day.",
     "pets": "Family, then Pets: feeding, walks, vet visits and plant watering.",
     "applinks": "Family, then Apps: the payment, pharmacy and doctor apps Raag opens for you.",
     "guide": "☰, then Guide: how to do each thing in Raag, with a button to go there.",
-    "users": "☰, then Users & access: sign in, invite family members and choose who can see what.",
+    "users": "☰, then Users & access: sign-in IDs for {elder} and the grandkids, invite family members and choose who can see what.",
     "settings": "☰, then Customize: nicknames for {elder}, what the grandkids call her, the assistant's name, the hub title, themes and phone alerts.",
 }
 

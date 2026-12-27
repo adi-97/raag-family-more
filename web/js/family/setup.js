@@ -9,7 +9,7 @@ function steps(ctx) {
     { done: Boolean(elder), text: ctx.tr("Add {elder} under Family"), href: "/family/family" },
     { done: (ctx.data.upcoming ?? []).length > 0, text: ctx.tr("Add a medicine or reminder"), href: "/family/medical" },
     { done: elder?.consent_status === "given", text: ctx.tr("Place the consent call, so {elder} agrees to the calls"), href: "/family/calls" },
-    { done: (ctx.data.clips ?? []).length > 0, text: ctx.tr("Record a message from the grandkids for her calls"), href: "/family/family" },
+    { done: (ctx.data.clips ?? []).length > 0, text: ctx.tr("Record a message from the grandkids for her calls"), href: "/family/messages" },
     ...(smartphone ? [{ done: Boolean(ctx.prefs().elders?.[elder.id]?.ring_app), text: ctx.tr("Open her page on her phone and let calls ring there"), href: "/family/settings" }] : []),
   ];
 }

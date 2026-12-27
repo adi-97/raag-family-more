@@ -26,11 +26,11 @@ function savedPlace() {
 const place = savedPlace();
 const state = { kidId: place.kidId ?? null, section: place.section ?? {}, cards: new Map(), sent: [], answer: null, busy: new Set(), pop: false };
 
-const base = (ctx, id) => `/v1/families/${ctx.familyId}/kids/${id}`;
+const base = (ctx, id) => ctx.kidBase ?? `/v1/families/${ctx.familyId}/kids/${id}`;
 const kidsOf = (ctx) => ctx.members("child");
 const current = (ctx) => kidsOf(ctx).find((k) => k.id === state.kidId) ?? kidsOf(ctx)[0];
 const screenOf = (ctx) => ctx.extra.kids?.screen;
-const voice = (ctx, id) => `/v1/families/${ctx.familyId}/members/${id}/speak`;
+const voice = (ctx, id) => (ctx.kidBase ? `${ctx.kidBase}/speak` : `/v1/families/${ctx.familyId}/members/${id}/speak`);
 
 function rememberPlace() {
   sessionStorage.setItem(PLACE_KEY, JSON.stringify({ kidId: state.kidId, section: state.section }));

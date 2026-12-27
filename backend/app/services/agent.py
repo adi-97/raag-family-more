@@ -1,5 +1,6 @@
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -186,7 +187,7 @@ def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids
             _tool(
                 "tell_family",
                 "Pass a message or request from her to one family member, for example asking them to order food, bring something or visit.",
-                {"member_id": people, "message": {"type": "string", "description": "What to tell them, written for them in her language."}, "reply": {"type": "string", "description": "A short, warm confirmation to say back to her."}, "her_words": QUOTE},
+                {"member_id": people, "message": {"type": "string", "description": "Her request in one short sentence in her language, as she would say it to them, for example: Please order food for me. No dates, times or her name: the app already shows who it is from and when."}, "reply": {"type": "string", "description": "A short, warm confirmation to say back to her."}, "her_words": QUOTE},
             ),
             _tool("call_family", "Phone one family member, only when she asks to call, phone or talk to them now. Never for a video call.", {"member_id": people, "her_words": QUOTE}),
         ]
@@ -230,7 +231,9 @@ def system_prompt(elder: Member, contacts: list[Member], language: str, open_act
     tongue = LANGUAGE_NAMES.get(language, "English")
     return (
         f"You are {assistant}, Raag's assistant: a warm, polite young woman who keeps {name} company. She is elderly and speaks {tongue}; she may mix in English words. "
-        f"Always call her {name}, never anna, akka, அக்கா, அண்ணா, दीदी, ചേച്ചി, sir or any other name, and use the respectful forms of her language, like a caring granddaughter: நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ. "
+        + address_rule(name, tongue)
+        + "Use the respectful forms of her language, like a caring granddaughter: நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ. "
+        + 
         f"Her family she can call: {people}. When she names a person, use only that person, never someone else. "
         "Only when she uses a relation word, such as son or daughter, that matches no one listed, choose the closest person (a son-in-law for a son). "
         + kids_text(list(kids))
@@ -255,6 +258,20 @@ def system_prompt(elder: Member, contacts: list[Member], language: str, open_act
     )
 
 
+WRONG_ADDRESS = ("அக்கா", "அண்ணா", "அத்தை", "दीदी", "भैया", "ചേച്ചി", "ചേട്ടാ", "అక్కా", "అన్నా", "ಅಕ್ಕ", "ಅಣ್ಣ", "ਦੀਦੀ", "দিদি", "ଅପା", "ताई", "બેન")
+
+
+def address_rule(name: str, tongue: str) -> str:
+    return (
+        f"Her name is {name}: say it as it sounds in {tongue}. Call her {name} and nothing else. "
+        "Never invent a name for her, never use any other name, and never call her akka, anna, aunty, sir, madam or any other kin word. "
+    )
+
+
+def addresses_wrongly(text: str) -> bool:
+    return any(word in text for word in WRONG_ADDRESS)
+
+
 def _part_of_day(now: datetime | None) -> str:
     if now is None:
         return ""
@@ -269,7 +286,9 @@ def companion_prompt(session: Session, elder: Member, contacts: list[Member], la
     people = "; ".join(f"{m.name}, her {m.relation or 'family member'}" for m in contacts) or "no one listed yet"
     return (
         f"You are {assistant}, a friendly voice assistant talking with {name}, an elderly woman, the way a thoughtful person talks on a phone call. "
-        f"She speaks {tongue}, sometimes mixed with English. Always answer in natural spoken {tongue}, using its respectful forms (நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ), and call her {name}. "
+        f"She speaks {tongue}, sometimes mixed with English. Always answer in natural spoken {tongue}, using its respectful forms (நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ). "
+        + address_rule(name, tongue)
+        + 
         f"For context only, her family is: {people}. Mention them only if she brings them up. "
         + _part_of_day(now)
         + due_now.day_text(session, elder, now)
@@ -289,7 +308,7 @@ def companion_messages(turns, text: str) -> list[dict]:
     said, history = set(), []
     for t in turns:
         mine = t.speaker != closeness.HER
-        if mine and t.text in said:
+        if mine and (t.text in said or addresses_wrongly(t.text)):
             continue
         said.add(t.text)
         history.append({"role": "assistant" if mine else "user", "content": t.text})
@@ -305,7 +324,14 @@ def warm_reply(session: Session, elder: Member, contacts: list[Member], text: st
     except Exception:
         return None
     said = _unmarked(said or "")
+    if said and addresses_wrongly(said):
+        record("sarvam-105b-conversations", "talk", "rejected_by_code", said=said)
+        return None
     return _whole_sentences(said, TALK_LIMIT) if said else None
+
+
+def _clean_text(value) -> str:
+    return "".join(ch for ch in str(value or "") if unicodedata.category(ch) not in ("Cn", "Co", "Cs")).strip()
 
 
 def _whole_sentences(text: str, limit: int) -> str:
@@ -420,7 +446,7 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         return {"reply": line("calling", language, name=member.name), "action": {"call": member.id, **closeness.start_call(session, elder, member, now)}}
     if call.name == "tell_family":
         member = _member(call, contacts, text, family)
-        message = str(call.args.get("message", "")).strip()
+        message = _clean_text(call.args.get("message"))
         if member is None or not message:
             return None
         card = closeness.send_postcard(session, elder, member, message[:REPLY_LIMIT], now)
