@@ -307,3 +307,5 @@ img.avatar { object-fit: cover; background: var(--surface-2); }
 .story-actions { display: grid; gap: 12px; }
 @keyframes story-blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .story-dot { animation: none; } }
+.round.mic { flex-direction: column; gap: 0; line-height: 1; }
+.round.mic small { font-size: 12px; font-weight: 700; margin-top: 2px; }

@@ -1,18 +1,17 @@
-import { wav } from "./talk.js";
+import { openMic, wav } from "./talk.js";
 
 const FRAME = 2048;
 const MIN_LOUD = 0.018;
 const RATIO = { idle: 2.6, barge: 4.2 };
 const START_MS = 220;
 const MIN_MS = 450;
-const QUIET_MS = 900;
-const MAX_MS = 12000;
+const QUIET_MS = 1800;
+const MAX_MS = 20000;
 const PRE_MS = 350;
 const SETTLE_MS = 600;
 const CALM = 0.96;
 const FAST = 0.8;
-
-export function createListener({ onStart, onUtterance, onLevel } = {}) {
+export function createListener({ onStart, onUtterance, onLevel, onCancel } = {}) {
   let stream = null;
   let ctx = null;
   let source = null;
@@ -84,10 +83,10 @@ export function createListener({ onStart, onUtterance, onLevel } = {}) {
     async start() {
       if (stream) return true;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      } catch {
+        stream = await openMic({ channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+      } catch (err) {
         stream = null;
-        return false;
+        return err?.message === "mic_timeout" ? "busy" : false;
       }
       const Context = window.AudioContext || window.webkitAudioContext;
       ctx = new Context();
@@ -101,6 +100,7 @@ export function createListener({ onStart, onUtterance, onLevel } = {}) {
       return true;
     },
     stop() {
+      const cut = speaking;
       node?.disconnect();
       source?.disconnect();
       stream?.getTracks().forEach((t) => t.stop());
@@ -108,15 +108,18 @@ export function createListener({ onStart, onUtterance, onLevel } = {}) {
       stream = ctx = source = node = null;
       reset();
       pre = [];
+      if (cut) onCancel?.();
     },
     resume() {
       return ctx?.resume?.().catch(() => {});
     },
     setMode(next) {
       if (next === mode) return;
-      if (next === "off" && speaking) reset();
+      const cut = next === "off" && speaking;
+      if (cut) reset();
       mode = next;
       changedAt = performance.now();
+      if (cut) onCancel?.();
     },
     harder() {
       boost = Math.min(boost * 1.25, 2.5);

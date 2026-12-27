@@ -18,6 +18,13 @@ export const ELDER_THEMES = {
   contrast: { classes: ["amma-contrast"], names: ["🔆 Easy to read", "🔆 தெளிவாகப் படிக்க", "🔆 साफ़ पढ़ें", "🔆 വ്യക്തമായി വായിക്കാൻ", "🔆 পড়তে সহজ", "🔆 વાંચવામાં સરળ", "🔆 ಓದಲು ಸುಲಭ", "🔆 वाचायला सोपे", "🔆 ପଢିବାକୁ ସହଜ", "🔆 ਪੜ੍ਹਨ ਵਿੱਚ ਆਸਾਨ", "🔆 చదవడానికి సులభం"] },
 };
 
+export const KIDS_THEMES = {
+  space: { classes: ["kids-world", "kids-theme-space"] },
+  sports: { classes: ["kids-world", "kids-theme-sports"] },
+  chalk: { classes: ["kids-world", "kids-theme-chalk"] },
+  ocean: { classes: ["kids-world", "kids-theme-ocean"] },
+};
+
 const KEYS = { family: "raag.theme.family", elder: "raag.theme.elder" };
 const SETS = { family: FAMILY_THEMES, elder: ELDER_THEMES };
 
@@ -35,10 +42,15 @@ export function currentTheme(scope) {
   return id in SETS[scope] ? id : Object.keys(SETS[scope])[0];
 }
 
+const THEME_CLASSES = [...new Set([FAMILY_THEMES, ELDER_THEMES, KIDS_THEMES].flatMap((set) => Object.values(set).flatMap((t) => t.classes)))];
+
+export function wearClasses(classes) {
+  document.body.classList.remove(...THEME_CLASSES.filter((c) => !classes.includes(c)));
+  document.body.classList.add(...classes);
+}
+
 export function applyTheme(scope, id = currentTheme(scope)) {
-  const themes = SETS[scope];
-  new Set(Object.values(themes).flatMap((t) => t.classes)).forEach((c) => document.body.classList.remove(c));
-  themes[id].classes.forEach((c) => document.body.classList.add(c));
+  wearClasses(SETS[scope][id].classes);
   return id;
 }
 

@@ -20,6 +20,10 @@ class PostcardIn(BaseModel):
     riddle: bool = False
 
 
+class UpdateIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
 class TaskIn(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     at: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -62,6 +66,12 @@ def kid_cards(kid: service.Kid = Depends(_kid), session: Session = Depends(get_s
 def kid_postcard(body: PostcardIn, kid: service.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     card = _run(session, lambda: service.send_to_elder(session, kid, body.text, body.riddle, now))
     return {"id": card.id, "translated_text": card.translated_text}
+
+
+@router.post(BASE + "/updates", status_code=201)
+def kid_update(body: UpdateIn, kid: service.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    row = _run(session, lambda: service.log_update(session, kid, body.text, now))
+    return {"id": row.id, "text": row.text}
 
 
 @router.post(BASE + "/call-request")

@@ -1,5 +1,6 @@
 import { $, html, join } from "./lib.js";
 import { brandName, pick, storedLanguage } from "./languages.js";
+import { FROM_KIDS, GAMES_LANG_KEY } from "./games-place.js";
 import { helpButton, tour } from "./tour.js";
 import { GAMES_TOUR } from "./tours.js";
 
@@ -13,7 +14,7 @@ const LINKS = [
 ];
 
 const HEAD = ["More puzzles online", "இணையத்தில் மேலும் புதிர்கள்", "ऑनलाइन और पहेलियाँ", "ഓൺലൈനിൽ കൂടുതൽ കളികൾ", "আরও ধাঁধা অনলাইনে", "વધુ કોયડાઓ ઓનલાઇન", "ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಹೆಚ್ಚಿನ ಒಗಟುಗಳು", "आणखी कोडी ऑनलाईन", "ଅଧିକ ପଜଲ୍ ଅନଲାଇନରେ", "ਹੋਰ ਬੁਝਾਰਤਾਂ ਆਨਲਾਈਨ", "మరిన్ని పజిల్స్ ఆన్‌లైన్‌లో ఉన్నాయి"];
-const lang = () => storedLanguage("elderLang");
+const lang = () => storedLanguage(GAMES_LANG_KEY);
 
 const link = (l, code) => html`<a class="more-game" href="${l.url}" target="_blank" rel="noopener noreferrer"><span class="more-ico" aria-hidden="true">${l.icon}</span><span class="more-text"><strong>${l.name}</strong><small>${pick(l.note, code)}</small></span><span class="more-away" aria-hidden="true">↗</span></a>`;
 
@@ -34,6 +35,8 @@ function paint() {
   bar.append(helpButton(code, () => tour("games", GAMES_TOUR, { lang: lang(), force: true })));
 }
 
-paint();
-$("#lang").addEventListener("change", () => setTimeout(paint));
-setTimeout(() => tour("games", GAMES_TOUR, { lang: lang() }), 400);
+if (!FROM_KIDS) {
+  paint();
+  $("#lang").addEventListener("change", () => setTimeout(paint));
+  setTimeout(() => tour("games", GAMES_TOUR, { lang: lang() }), 400);
+}

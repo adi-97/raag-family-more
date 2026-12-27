@@ -4,8 +4,8 @@ import { authHeaders } from "./lib.js";
 const RATE = 16000;
 const LOUD = 0.02;
 const WAIT_MS = 5000;
-const QUIET_MS = 1200;
-const MAX_MS = 10000;
+const QUIET_MS = 2000;
+const MAX_MS = 20000;
 const KEEP = 30;
 
 const clips = new Map();
@@ -19,6 +19,19 @@ let saying = "";
 export const setVoiceToken = (value) => {
   token = value;
 };
+
+const OPEN_MS = 8000;
+
+export function openMic(constraints) {
+  const asked = navigator.mediaDevices.getUserMedia({ audio: constraints });
+  let late = false;
+  const timeout = new Promise((_, reject) => setTimeout(() => {
+    late = true;
+    reject(new Error("mic_timeout"));
+  }, OPEN_MS));
+  asked.then((s) => late && s.getTracks().forEach((t) => t.stop()), () => {});
+  return Promise.race([asked, timeout]);
+}
 
 export const canHear = () => Boolean(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
 
@@ -156,7 +169,7 @@ export function wav(chunks, from) {
 }
 
 function record() {
-  return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then((stream) => new Promise((resolve) => {
+  return openMic({ channelCount: 1, echoCancellation: true, noiseSuppression: true }).then((stream) => new Promise((resolve) => {
     const Context = window.AudioContext || window.webkitAudioContext;
     const ctx = new Context();
     const source = ctx.createMediaStreamSource(stream);

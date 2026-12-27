@@ -14,6 +14,7 @@ from app.models import (
     EventStatus,
     KidCard,
     KidStar,
+    KidUpdate,
     Member,
     Notification,
     ParentConsent,
@@ -43,6 +44,7 @@ SIMPLE_UNDER = 13
 CARD_CHARS = 400
 VOICE_ONLY = "🎙️"
 CARD_STORIES = 5
+UPDATES_SHOWN = 3
 CARD_KINDS = ("memory", "story", "recipe")
 TASK_KINDS = (ReminderKind.HABIT, ReminderKind.OTHER)
 CALL_TASK = "Call Paati"
@@ -298,14 +300,33 @@ def grown_up_topic(text: str) -> bool:
     return bool(GROWN_UP_RE.search(normalise(text)))
 
 
-def send_to_elder(session: Session, kid: Kid, text: str, riddle: bool, now: datetime) -> Postcard:
-    if kid.elder is None:
-        raise KidError(404, "no grandparent in this family")
+def _safe_words(kid: Kid, text: str) -> str:
     body = mask_secrets(text).strip()
     if not body:
         raise KidError(422, "write something first")
     if grown_up_topic(body):
         raise KidError(422, GROWN_UP.format(parent=kid.parent.form_of_address or kid.parent.name if kid.parent else "a grown-up"))
+    return body
+
+
+def log_update(session: Session, kid: Kid, text: str, now: datetime) -> KidUpdate:
+    row = KidUpdate(family_id=kid.child.family_id, child_id=kid.child.id, text=_safe_words(kid, text), created_at=now)
+    session.add(row)
+    session.flush()
+    return row
+
+
+def recent_updates(session: Session, kid: Kid) -> list[dict]:
+    rows = session.scalars(
+        select(KidUpdate).where(KidUpdate.child_id == kid.child.id).order_by(KidUpdate.created_at.desc(), KidUpdate.id.desc()).limit(UPDATES_SHOWN)
+    )
+    return [{"id": r.id, "text": r.text, "created_at_ist": ist_iso(r.created_at)} for r in rows]
+
+
+def send_to_elder(session: Session, kid: Kid, text: str, riddle: bool, now: datetime) -> Postcard:
+    if kid.elder is None:
+        raise KidError(404, "no grandparent in this family")
+    body = _safe_words(kid, text)
     try:
         return closeness.send_postcard(session, kid.child, kid.elder, f"{RIDDLE_PREFIX if riddle else ''}{body}", now, recorded_by=kid.parent)
     except closeness.ClosenessError as error:
@@ -395,6 +416,7 @@ def screen(session: Session, kid: Kid, now: datetime) -> dict:
         "postcards": [closeness.postcard_out(c, names) for c in inbox],
         "stories": [closeness.story_out(s, names) for s in bedtime],
         "tasks": tasks_today(session, kid, now),
+        "updates": recent_updates(session, kid),
         "stars_week": stars_this_week(stars, day),
         "streak": streak(stars, day),
         "word": {**today_word, "done": any(s.kind == "word" and s.ref == str(day) for s in stars)} if today_word else None,
@@ -408,6 +430,11 @@ def _star_items(session: Session, family_id: int, names: dict[int, str], limit: 
         activity.entry(s.at, "kid", s.id, names.get(s.child_id), f"⭐ {STAR_TEXT.get(s.kind, s.kind).format(label=s.label)}")
         for s in rows
     ]
+
+
+def _update_items(session: Session, family_id: int, names: dict[int, str], limit: int) -> list[dict]:
+    rows = session.scalars(select(KidUpdate).where(KidUpdate.family_id == family_id).order_by(KidUpdate.created_at.desc()).limit(limit))
+    return [activity.entry(r.created_at, "kid_note", r.id, names.get(r.child_id), r.text) for r in rows]
 
 
 def _weekly(demo: DemoFamily, child: Member, parent: Member, title: str, schedule: dict, kind: str = ReminderKind.HABIT) -> Reminder:
@@ -467,3 +494,4 @@ def seed_demo(session: Session, demo: DemoFamily, now: datetime) -> None:
 def register() -> None:
     register_seeder(seed_demo)
     activity.register_source(_star_items)
+    activity.register_source(_update_items)

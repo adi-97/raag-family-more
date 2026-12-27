@@ -23,7 +23,7 @@ import settings from "./settings.js";
 import guide from "./guide.js";
 import { mountAssist } from "./assist.js";
 import { askOnce, checkUrgent } from "./alarm.js";
-import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes.js";
+import { applyTheme, chooseTheme, fillPicker, setThemeDefaults, wearClasses } from "../themes.js";
 
 const keyedStrings = (lang) => Object.fromEntries(Object.entries(KEYED).map(([k, en]) => [k, translated(en, lang)]));
 
@@ -137,6 +137,7 @@ const ctx = {
   go: (id) => navigateTo(TABS.find((t) => t.id === id)),
   refresh: () => refresh(true),
   render: () => renderPage(true),
+  dress: () => dressPage(),
   memberName(id) {
     const m = ctx.data?.members.find((x) => x.id === id);
     return m ? m.form_of_address || m.name : "";
@@ -171,9 +172,19 @@ const ctx = {
 ctx.t = keyedStrings(ctx.lang);
 window.__raagCtx = ctx;
 wireMenus();
-applyTheme("family");
+function dressPage() {
+  const classes = ctx.tab.themeClasses?.(ctx);
+  $("#theme").hidden = Boolean(classes);
+  if (classes) wearClasses(classes);
+  else applyTheme("family");
+}
+
+dressPage();
 fillPicker($("#theme"), "family", ctx.lang);
-$("#theme").addEventListener("change", (ev) => chooseTheme("family", ev.target.value));
+$("#theme").addEventListener("change", (ev) => {
+  chooseTheme("family", ev.target.value);
+  dressPage();
+});
 const syncAssist = mountAssist(ctx, (id) => navigateTo(TABS.find((t) => t.id === id)));
 
 if (location.hash) {
@@ -188,7 +199,16 @@ function paint(el, markup) {
   const text = String(markup);
   if (painted.get(el) === text) return;
   painted.set(el, text);
+  const drafts = [...el.querySelectorAll("[data-keep]")].map((input) => ({ key: input.dataset.keep, value: input.value, focused: input === document.activeElement, at: input.selectionStart }));
   el.innerHTML = text;
+  for (const { key, value, focused, at } of drafts) {
+    const input = el.querySelector(`[data-keep="${key}"]`);
+    if (!input) continue;
+    input.value = value;
+    if (!focused) continue;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(at, at);
+  }
 }
 
 function isBusy() {
@@ -332,7 +352,7 @@ function syncPrefs() {
   if (seen === prefsSeen) return;
   prefsSeen = seen;
   setThemeDefaults(ctx.prefs().themes);
-  applyTheme("family");
+  dressPage();
   fillPicker($("#theme"), "family", ctx.lang);
   renderChrome();
 }
@@ -398,6 +418,7 @@ function refresh(force = false) {
   chain = chain
     .then(() => load())
     .then(() => {
+      dressPage();
       renderHeader();
       renderSectionBanner();
       renderSectionBar();
@@ -459,6 +480,7 @@ function navigateTo(tab, push = true) {
   if (push) history.pushState(null, "", routeUrl(tab));
   window.scrollTo({ top: 0, behavior: "instant" });
   clearDirty();
+  dressPage();
   renderSectionBanner();
   renderSectionBar();
   renderPage(true, true);

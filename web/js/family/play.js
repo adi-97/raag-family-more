@@ -48,7 +48,7 @@ export function playCard(ctx, screen) {
   const name = screen.grandparent.word;
   const game = state.games.get(screen.child.id);
   const over = game && game.status !== "playing";
-  return html`<section class="kids-sec play-card"><h3>${ctx.tr("Play tic-tac-toe with {name}", { name })}</h3>
+  return html`<section class="kids-sec play-card"><h3><span class="kids-sec-ico" aria-hidden="true">⭕</span> ${ctx.tr("Play tic-tac-toe with {name}", { name })}</h3>
     ${game ? html`<p class="play-status ${over ? "over" : ""}" aria-live="polite">${status(ctx, game, name)}</p>${board(game)}` : ""}
     ${!game || over ? html`<button class="btn primary play-start" data-action="play-start">${game ? ctx.tr("Play again") : ctx.tr("Start game")}</button>` : ""}
   </section>`;
