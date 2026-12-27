@@ -226,7 +226,7 @@ export default {
   forms: talkSetupForms,
   async load(ctx) {
     const [liveCalls, bills, medicines] = await Promise.all([
-      ctx.api(`/v1/sim/calls?family_id=${ctx.familyId}`).catch(() => []),
+      ctx.demoMode === false ? Promise.resolve([]) : ctx.api(`/v1/sim/calls?family_id=${ctx.familyId}`).catch(() => []),
       ctx.api(`/v1/families/${ctx.familyId}/bills`).catch(() => ({})),
       ctx.api(`/v1/families/${ctx.familyId}/medicines`).catch(() => []),
     ]);

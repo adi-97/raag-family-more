@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.core import Family, FamilySettings, Job, Member, Role
+from app.models.core import DeviceType, Family, FamilySettings, Job, Member, Role
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
 from app.timeutil import utcnow
 
@@ -198,6 +198,7 @@ def create_invite(
     email: str | None,
     member_id: int | None,
     now: datetime,
+    member_role: str | None = None,
 ) -> FamilyInvite:
     code = secrets.token_urlsafe(12)
     inv = FamilyInvite(
@@ -205,6 +206,7 @@ def create_invite(
         code=code,
         email=normalize_email(email) if email else None,
         role=role,
+        member_role=member_role,
         member_id=member_id,
         invited_by_id=invited_by_id,
         expires_at=utcnow() + timedelta(days=INVITE_DAYS),
@@ -229,18 +231,22 @@ def accept_invite(session: Session, *, code: str, user: UserAccount, now: dateti
         return existing
 
     linked_member_id = inv.member_id
-    if linked_member_id is None and inv.role != AccountRole.VIEWER:
-        adult = Member(
-            family_id=inv.family_id,
-            role=Role.ADULT,
-            name=user.name,
-            language=user.language,
-            phone=user.phone,
-            created_at=now,
-        )
-        session.add(adult)
-        session.flush()
-        linked_member_id = adult.id
+    if linked_member_id is None:
+        target_role = inv.member_role or (Role.ADULT if inv.role != AccountRole.VIEWER else None)
+        if target_role is not None:
+            extra = {"link_token": secrets.token_urlsafe(16), "device_type": DeviceType.SMARTPHONE} if target_role == Role.ELDER else {}
+            member = Member(
+                family_id=inv.family_id,
+                role=target_role,
+                name=user.name,
+                language=user.language,
+                phone=user.phone,
+                created_at=now,
+                **extra,
+            )
+            session.add(member)
+            session.flush()
+            linked_member_id = member.id
 
     mem = FamilyMembership(
         family_id=inv.family_id,

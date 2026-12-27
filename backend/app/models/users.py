@@ -72,6 +72,7 @@ class FamilyInvite(Base):
     code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     email: Mapped[str | None] = mapped_column(String(180))
     role: Mapped[str] = mapped_column(String(24), default=AccountRole.CAREGIVER)
+    member_role: Mapped[str | None] = mapped_column(String(16))
     member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
     invited_by_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id", ondelete="CASCADE"))
     accepted_by_id: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id", ondelete="SET NULL"))

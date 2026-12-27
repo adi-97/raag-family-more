@@ -5,10 +5,16 @@ import { deleteButton, editActions, isEditing, memberOptions, nameOf, phoneField
 const ROLE = { me: "You", adult: "Adult", elder: "Parent Raag calls", child: "Child", relative: "Close relative" };
 
 const CHOICES = [
-  { role: "elder", icon: "👵", title: "A parent Raag looks after", hint: "Raag calls them for medicines and check-ins" },
-  { role: "adult", icon: "🧑", title: "An adult in the family", hint: "Can pay bills and approve orders" },
-  { role: "child", icon: "🧒", title: "A child", hint: "Never contacted. Reminders go to a parent" },
-  { role: "relative", icon: "🤝", title: "A close relative or friend", hint: "Shows up on {elder}'s page so she can call them" },
+  { role: "elder", icon: "👵", title: "A parent Raag looks after", hint: "Invite by token so they join with their own account", access: "viewer" },
+  { role: "adult", icon: "🧑", title: "An adult in the family", hint: "Invite by token so they join with their own account", access: "caregiver" },
+  { role: "child", icon: "🧒", title: "A child", hint: "Invite by token so they join under the family", access: "viewer" },
+  { role: "relative", icon: "🤝", title: "A close relative or friend", hint: "Invite by token so they join with their own account", access: "viewer" },
+];
+
+const INVITE_ROLES = [
+  ["caregiver", "Caregiver · Manage care, bills & orders"],
+  ["admin", "Admin · Full access & invites"],
+  ["viewer", "Viewer · Read-only updates"],
 ];
 
 const RELATIONS = {
@@ -93,7 +99,78 @@ function body(role, f, isNew) {
   return out;
 }
 
+function myFamilyRole(ctx) {
+  if (!ctx.authUser) return null;
+  const membership = (ctx.authUser.families ?? []).find((f) => f.family_id === ctx.familyId);
+  return membership?.role ?? null;
+}
+
+function canInvite(ctx) {
+  const role = myFamilyRole(ctx);
+  return role === "owner" || role === "admin";
+}
+
+function inviteMemberStep(ctx, step) {
+  const choice = CHOICES.find((c) => c.role === step.role) ?? CHOICES[1];
+  if (!ctx.authUser) {
+    return html`<div class="onboard">
+      <h3>${choice.icon} ${ctx.tr(choice.title)}</h3>
+      <p class="muted">${ctx.tr("Family members join using an invite token linked to their own account. Sign in first to generate a token.")}</p>
+      <div class="actions">
+        <a class="btn primary" href="/family/users" data-tab="users">🔐 ${ctx.tr("Sign in")}</a>
+        <button type="button" class="btn sm" data-action="onboard-start">${ctx.tr("Back")}</button>
+        <button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button>
+      </div>
+    </div>`;
+  }
+  if (!canInvite(ctx)) {
+    return html`<div class="onboard">
+      <h3>${choice.icon} ${ctx.tr(choice.title)}</h3>
+      <p class="muted">${ctx.tr("Only a family owner or admin can generate invite tokens.")}</p>
+      <div class="actions"><button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Close")}</button></div>
+    </div>`;
+  }
+  const created = step.invite;
+  if (created) {
+    const link = `${location.origin}/family/users?invite=${encodeURIComponent(created.code)}`;
+    return html`<div class="onboard">
+      <h3>🎟️ ${ctx.tr("Share this invite token")}</h3>
+      <p class="muted">${ctx.tr("They can paste this token while creating a new account, or later under Users & access → Join a family.")}</p>
+      <div class="row" style="margin:10px 0">
+        <div class="main">
+          <strong class="code-box">${created.code}</strong>
+          <small>${link}</small>
+        </div>
+        <div class="side">
+          <button type="button" class="btn sm primary" data-action="invite-copy" data-text="${created.code}">${ctx.tr("Copy token")}</button>
+          <button type="button" class="btn sm" data-action="invite-copy" data-text="${link}">${ctx.tr("Copy link")}</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn sm" data-action="onboard-role" data-role="${step.role}">${ctx.tr("Create another token")}</button>
+        <button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Done")}</button>
+      </div>
+    </div>`;
+  }
+  return html`<div class="onboard">
+    <h3>${choice.icon} ${ctx.tr(choice.title)}</h3>
+    <p class="muted">${ctx.tr("Generate a token to share. Once they sign up or join with it, their profile is added to the family automatically.")}</p>
+    <form class="form" data-form="member-invite">
+      <label class="field">${ctx.tr("Access role")}<select name="role">${join(INVITE_ROLES.map(([k, label]) => html`<option value="${k}" ${k === choice.access ? "selected" : ""}>${ctx.tr(label)}</option>`))}</select></label>
+      <label class="field">${ctx.tr("Restrict to email (optional)")}<input name="email" type="email" placeholder="rahul@example.com"></label>
+      <div class="actions full">
+        <button class="btn primary">${ctx.tr("Generate invite token")}</button>
+        <button type="button" class="btn sm" data-action="onboard-start">${ctx.tr("Back")}</button>
+        <button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button>
+      </div>
+    </form>
+  </div>`;
+}
+
 function wizard(ctx) {
+  if (ctx.authUser && !canInvite(ctx)) {
+    return html`<p class="muted" style="margin-top:12px">${ctx.tr("Only a family owner or admin can invite new members.")}</p>`;
+  }
   const step = ctx.onboard;
   if (!step) return html`<button class="btn primary add-member" data-action="onboard-start">＋ ${ctx.tr("Add a family member or relative")}</button>`;
   if (!step.role) {
@@ -103,13 +180,7 @@ function wizard(ctx) {
       <div class="actions"><button class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button></div>
     </div>`;
   }
-  const choice = CHOICES.find((c) => c.role === step.role);
-  return html`<div class="onboard">
-    <h3>${choice.icon} ${ctx.tr(choice.title)}</h3>
-    <form class="form" data-form="member-add">${fields(ctx, step.role, "new", {})}
-      <div class="actions full"><button class="btn primary">${ctx.tr("Save and add")}</button><button type="button" class="btn sm" data-action="onboard-start">${ctx.tr("Back")}</button><button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button></div>
-    </form>
-  </div>`;
+  return inviteMemberStep(ctx, step);
 }
 
 function memberRow(ctx, m) {
@@ -254,6 +325,10 @@ export const memberActions = {
     ctx.photoDraft = null;
     ctx.render();
   },
+  "invite-copy"(ctx, d) {
+    navigator.clipboard?.writeText(d.text);
+    ctx.toast(ctx.tr("Copied to clipboard."));
+  },
   "photo-clear"(ctx, d, button) {
     ctx.photoDraft = { key: d.key, data: null };
     const pick = button.closest(".photo-pick");
@@ -275,6 +350,18 @@ export const memberForms = {
         await ctx.api(`/v1/families/${ctx.familyId}/rota`, { method: "PUT", body: { area, member_id: id ? Number(id) : null } });
       }
     }, ctx.tr("Saved."), form.querySelector(".btn.primary"));
+  },
+  "member-invite"(ctx, f, form) {
+    const memberRole = ctx.onboard.role;
+    const email = String(f.get("email") || "").trim() || null;
+    ctx.run(async () => {
+      const inv = await ctx.api(`/v1/families/${ctx.familyId}/invites`, {
+        method: "POST",
+        body: { role: f.get("role"), member_role: memberRole, email },
+      });
+      ctx.onboard = { role: memberRole, invite: inv };
+      form.reset();
+    }, ctx.tr("Invite token ready to share."), form.querySelector(".btn.primary"));
   },
   "member-add"(ctx, f, form) {
     const role = ctx.onboard.role;

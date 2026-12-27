@@ -114,12 +114,15 @@ async function showAccount() {
 async function signOut() {
   await api("/v1/auth/logout", { method: "POST" }).catch(() => null);
   localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem("familyId");
   toast(T.signedOut);
   showAccount();
+  boot();
 }
 
 async function boot() {
-  const dash = await current();
+  const [dash, demoClock] = await Promise.all([current(), api("/v1/clock").catch(() => null)]);
+  $("#start-demo").hidden = !demoClock;
   const elder = dash?.members?.find((m) => m.role === "elder" && m.link_token);
   if (elder) localStorage.setItem("elderToken", elder.link_token);
   const token = elder?.link_token ?? localStorage.getItem("elderToken");

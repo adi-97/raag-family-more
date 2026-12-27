@@ -75,6 +75,20 @@ def init_db(engine: Engine) -> None:
     _add_missing_columns(engine)
 
 
+def _default_literal(column) -> str | None:
+    default = column.default
+    if default is None or not default.is_scalar:
+        return None
+    value = default.arg
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        return "'" + value.replace("'", "''") + "'"
+    return None
+
+
 def _add_missing_columns(engine: Engine) -> None:
     if engine.dialect.name != "sqlite":
         return
@@ -83,5 +97,12 @@ def _add_missing_columns(engine: Engine) -> None:
         for table in Base.metadata.sorted_tables:
             present = {c["name"] for c in found.get_columns(table.name)}
             for column in table.columns:
-                if column.name not in present and column.nullable and not column.primary_key:
-                    connection.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {column.type.compile(engine.dialect)}'))
+                if column.name in present or column.primary_key:
+                    continue
+                col_type = column.type.compile(engine.dialect)
+                if column.nullable:
+                    connection.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}'))
+                elif (literal := _default_literal(column)) is not None:
+                    connection.execute(
+                        text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type} NOT NULL DEFAULT {literal}')
+                    )

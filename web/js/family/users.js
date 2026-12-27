@@ -8,8 +8,20 @@ const ROLES = [
   ["viewer", "Viewer · Read-only updates"],
 ];
 
+const MEMBER_ROLES = [
+  ["adult", "Adult in the family"],
+  ["elder", "Parent Raag looks after"],
+  ["child", "Child"],
+  ["relative", "Close relative or friend"],
+];
+
+function inviteFromUrl() {
+  return new URLSearchParams(location.search).get("invite")?.trim() || "";
+}
+
 function authLanding(ctx) {
-  const claimNote = ctx.familyId
+  const prefill = inviteFromUrl();
+  const claimNote = ctx.familyId && !prefill
     ? html`<p class="chip ok" style="justify-self:start">✓ ${ctx.tr("Active demo family #{id} will be linked to your new account", { id: ctx.familyId })}</p>`
     : "";
   return html`
@@ -38,7 +50,7 @@ function authLanding(ctx) {
             <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
             <label class="field">${ctx.tr("Phone (optional)")}<input name="phone" type="tel" placeholder="+91 98400 12345"></label>
             <label class="field">${ctx.tr("Password (8+ chars)")}<input name="password" type="password" minlength="8" placeholder="${ctx.tr("At least 8 characters")}" required></label>
-            <label class="field full">${ctx.tr("Invite code (optional — leave blank to create/claim family)")}<input name="invite_code" placeholder="${ctx.tr("Paste code if joining an existing family")}"></label>
+            <label class="field full">${ctx.tr("Invite token (optional — leave blank to create/claim family)")}<input name="invite_code" value="${prefill}" placeholder="${ctx.tr("Paste token if joining an existing family")}"></label>
             <div class="actions"><button class="btn primary">${ctx.tr("Create account")}</button></div>
           </form>
         </div>
@@ -157,10 +169,11 @@ function invitesCard(ctx, me, access) {
       ${canManage
         ? html`
           <form class="form" data-form="invite-create">
-            <label class="field">${ctx.tr("Role")}<select name="role">${join(ROLES.map(([k, label]) => html`<option value="${k}" ${k === "caregiver" ? "selected" : ""}>${ctx.tr(label)}</option>`))}</select></label>
-            <label class="field">${ctx.tr("Link to household member")}<select name="member_id"><option value="">${ctx.tr("Create new adult profile")}</option>${join(adultMembers.map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
-            <label class="field full">${ctx.tr("Restrict to email (optional)")}<input name="email" type="email" placeholder="rahul@example.com"></label>
-            <div class="actions"><button class="btn primary sm">${ctx.tr("Generate invite code")}</button></div>
+            <label class="field">${ctx.tr("Member role")}<select name="member_role">${join(MEMBER_ROLES.map(([k, label]) => html`<option value="${k}">${ctx.tr(label)}</option>`))}</select></label>
+            <label class="field">${ctx.tr("Access role")}<select name="role">${join(ROLES.map(([k, label]) => html`<option value="${k}" ${k === "caregiver" ? "selected" : ""}>${ctx.tr(label)}</option>`))}</select></label>
+            <label class="field">${ctx.tr("Link to household member")}<select name="member_id"><option value="">${ctx.tr("Create new profile on join")}</option>${join(adultMembers.map((m) => html`<option value="${m.id}">${m.form_of_address || m.name}</option>`))}</select></label>
+            <label class="field">${ctx.tr("Restrict to email (optional)")}<input name="email" type="email" placeholder="rahul@example.com"></label>
+            <div class="actions full"><button class="btn primary sm">${ctx.tr("Generate invite token")}</button></div>
           </form>`
         : html`<p class="muted">${ctx.tr(access.claimed ? "Only family owners and admins can create new invites." : "Claim this family first to invite others.")}</p>`}
 
@@ -172,11 +185,12 @@ function invitesCard(ctx, me, access) {
               (i) => html`
                 <li class="row">
                   <div class="main">
-                    <span class="code-box">${i.code}</span> <span class="role-tag ${i.role}">${ctx.tr(i.role)}</span>
+                    <span class="code-box">${i.code}</span> <span class="role-tag ${i.role}">${ctx.tr(i.role)}</span>${i.member_role ? html` <span class="role-tag">${ctx.tr(i.member_role)}</span>` : ""}
                     ${i.email ? html`<small>${ctx.tr("For {email}", { email: i.email })}</small>` : html`<small>${ctx.tr("Anyone with this code")}</small>`}
                   </div>
                   <div class="side">
-                    <button class="btn sm" type="button" data-action="copy-code" data-code="${i.code}">${ctx.tr("Copy")}</button>
+                    <button class="btn sm" type="button" data-action="copy-code" data-code="${i.code}">${ctx.tr("Copy token")}</button>
+                    <button class="btn sm" type="button" data-action="copy-code" data-code="${location.origin}/family/users?invite=${encodeURIComponent(i.code)}">${ctx.tr("Copy link")}</button>
                     ${canManage ? html`<button class="btn sm danger" type="button" data-action="revoke-invite" data-id="${i.id}">${ctx.tr("Revoke")}</button>` : ""}
                   </div>
                 </li>`,
@@ -187,12 +201,13 @@ function invitesCard(ctx, me, access) {
 }
 
 function joinWithCodeCard(ctx) {
+  const prefill = inviteFromUrl();
   return html`
     <div class="card">
-      <h2>${ctx.tr("Join another family")}</h2>
+      <h2>${ctx.tr("Join a family")}</h2>
       <form class="form" data-form="invite-accept">
-        <label class="field full">${ctx.tr("Invite code")}<input name="code" placeholder="${ctx.tr("Paste invite code from a family admin")}" required></label>
-        <div class="actions"><button class="btn sm primary">${ctx.tr("Accept invite")}</button></div>
+        <label class="field full">${ctx.tr("Invite token")}<input name="code" value="${prefill}" placeholder="${ctx.tr("Paste invite token from a family admin")}" required></label>
+        <div class="actions"><button class="btn sm primary">${ctx.tr("Join family")}</button></div>
       </form>
     </div>`;
 }
@@ -249,12 +264,13 @@ function sessionsCard(ctx, sessions) {
 async function applyAuthResult(ctx, res) {
   localStorage.setItem(AUTH_TOKEN_KEY, res.token);
   ctx.authUser = res.user;
-  const firstFam = res.user?.families?.[0]?.family_id;
-  if (!ctx.familyId && firstFam) {
-    ctx.familyId = firstFam;
-    localStorage.setItem("familyId", String(firstFam));
+  const fams = res.user?.families ?? [];
+  const hasCurrent = ctx.familyId && fams.some((f) => f.family_id === ctx.familyId);
+  if (!hasCurrent && fams[0]?.family_id) {
+    ctx.familyId = fams[0].family_id;
+    localStorage.setItem("familyId", String(ctx.familyId));
   }
-  delete ctx.extra.users;
+  ctx.extra = {};
 }
 
 export default {
@@ -309,13 +325,17 @@ export default {
       ctx.editing = null;
       ctx.render();
     },
-    "auth-logout"(ctx, _d, btn) {
-      ctx.run(async () => {
+    async "auth-logout"(ctx, _d, btn) {
+      await ctx.run(async () => {
         await ctx.api("/v1/auth/logout", { method: "POST" }).catch(() => null);
         localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem("familyId");
         ctx.authUser = null;
-        delete ctx.extra.users;
+        ctx.familyId = null;
+        ctx.data = null;
+        ctx.extra = {};
       }, ctx.tr("Signed out."), btn);
+      ctx.go("home");
     },
     "switch-family"(ctx, d) {
       ctx.familyId = Number(d.id);
@@ -369,18 +389,22 @@ export default {
     },
   },
   forms: {
-    "auth-login"(ctx, f, form) {
-      ctx.run(async () => {
+    async "auth-login"(ctx, f, form) {
+      let ok = false;
+      await ctx.run(async () => {
         const res = await ctx.api("/v1/auth/login", {
           method: "POST",
           body: { email: f.get("email"), password: f.get("password") },
         });
         await applyAuthResult(ctx, res);
         form.reset();
+        ok = true;
       }, ctx.tr("Signed in."));
+      if (ok) ctx.go("home");
     },
-    "auth-register"(ctx, f, form) {
-      ctx.run(async () => {
+    async "auth-register"(ctx, f, form) {
+      let ok = false;
+      await ctx.run(async () => {
         const code = String(f.get("invite_code") || "").trim() || null;
         const res = await ctx.api("/v1/auth/register", {
           method: "POST",
@@ -397,7 +421,9 @@ export default {
         await applyAuthResult(ctx, res);
         form.reset();
         ctx.setLanguage(res.user?.language);
+        ok = true;
       }, ctx.tr("Account created."));
+      if (ok) ctx.go("home");
     },
     "profile-save"(ctx, f) {
       ctx.run(async () => {
@@ -426,23 +452,27 @@ export default {
       ctx.run(async () => {
         const email = String(f.get("email") || "").trim() || null;
         const memberId = f.get("member_id") ? Number(f.get("member_id")) : null;
+        const memberRole = memberId ? null : (f.get("member_role") || null);
         await ctx.api(`/v1/families/${ctx.familyId}/invites`, {
           method: "POST",
-          body: { role: f.get("role"), email, member_id: memberId },
+          body: { role: f.get("role"), member_role: memberRole, email, member_id: memberId },
         });
         form.reset();
         delete ctx.extra.users;
-      }, ctx.tr("Invite code created."));
+      }, ctx.tr("Invite token created."));
     },
-    "invite-accept"(ctx, f, form) {
-      ctx.run(async () => {
+    async "invite-accept"(ctx, f, form) {
+      let ok = false;
+      await ctx.run(async () => {
         const code = String(f.get("code") || "").trim();
         const res = await ctx.api(`/v1/auth/invites/${encodeURIComponent(code)}/accept`, { method: "POST" });
         ctx.familyId = res.family_id;
         localStorage.setItem("familyId", String(res.family_id));
         ctx.extra = {};
         form.reset();
+        ok = true;
       }, ctx.tr("Joined family workspace."));
+      if (ok) ctx.go("home");
     },
   },
 };

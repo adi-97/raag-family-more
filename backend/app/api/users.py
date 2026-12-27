@@ -48,6 +48,7 @@ class ProfilePatch(BaseModel):
 
 class InviteIn(BaseModel):
     role: AccountRole = AccountRole.CAREGIVER
+    member_role: Role | None = None
     email: str | None = Field(default=None, pattern=EMAIL_RE, max_length=180)
     member_id: int | None = None
 
@@ -283,6 +284,7 @@ def list_family_users(
             "code": i.code,
             "email": i.email,
             "role": i.role,
+            "member_role": i.member_role,
             "member_id": i.member_id,
             "expires_at": i.expires_at,
         }
@@ -311,6 +313,8 @@ def create_family_invite(
     _admin_of(session, family_id, actor)
     if body.role == AccountRole.OWNER:
         raise HTTPException(422, "cannot invite a second owner; choose admin, caregiver, or viewer")
+    if body.member_role == Role.ME:
+        raise HTTPException(422, "choose elder, adult, child, or relative for member_role")
     if body.member_id is not None:
         member_in_family(session, family_id, body.member_id)
     inv = svc.create_invite(
@@ -318,12 +322,13 @@ def create_family_invite(
         family_id=family_id,
         invited_by_id=actor.id,
         role=body.role,
+        member_role=body.member_role,
         email=body.email,
         member_id=body.member_id,
         now=now,
     )
     session.commit()
-    return {"id": inv.id, "code": inv.code, "role": inv.role, "email": inv.email, "expires_at": inv.expires_at}
+    return {"id": inv.id, "code": inv.code, "role": inv.role, "member_role": inv.member_role, "email": inv.email, "expires_at": inv.expires_at}
 
 
 @router.delete("/v1/families/{family_id}/invites/{invite_id}", status_code=204)

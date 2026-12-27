@@ -202,3 +202,33 @@ def test_deleting_the_owner_hands_the_family_on_or_removes_it(client):
     assert listing["users"][0]["role"] == "owner"
     assert client.delete("/v1/auth/me", headers=auth_headers(caregiver["token"])).status_code == 204
     assert client.get(f"/v1/families/{fam_id}/dashboard").status_code == 404
+
+
+def test_invites_create_matching_member_roles_for_all_roles(client):
+    owner = _signup(client, "Priya", "priya.roles@example.com")
+    fam_id = owner["user"]["families"][0]["family_id"]
+    oh = auth_headers(owner["token"])
+
+    elder_inv = client.post(f"/v1/families/{fam_id}/invites", headers=oh, json={"role": "viewer", "member_role": "elder"})
+    assert elder_inv.status_code == 201
+    assert elder_inv.json()["member_role"] == "elder"
+    _signup(client, "Amma", "amma.roles@example.com", invite_code=elder_inv.json()["code"])
+
+    rel_inv = client.post(f"/v1/families/{fam_id}/invites", headers=oh, json={"role": "viewer", "member_role": "relative"})
+    assert rel_inv.status_code == 201
+    chitti = _signup(client, "Chitti", "chitti.roles@example.com")
+    acc = client.post(f"/v1/auth/invites/{rel_inv.json()['code']}/accept", headers=auth_headers(chitti["token"]))
+    assert acc.status_code == 200
+
+    child_inv = client.post(f"/v1/families/{fam_id}/invites", headers=oh, json={"role": "viewer", "member_role": "child"})
+    assert child_inv.status_code == 201
+    _signup(client, "Arjun", "arjun.roles@example.com", invite_code=child_inv.json()["code"])
+
+    bad_me = client.post(f"/v1/families/{fam_id}/invites", headers=oh, json={"role": "caregiver", "member_role": "me"})
+    assert bad_me.status_code == 422
+
+    dash = client.get(f"/v1/families/{fam_id}/dashboard", headers=oh).json()
+    by_name = {m["name"]: m for m in dash["members"]}
+    assert by_name["Amma"]["role"] == "elder" and by_name["Amma"]["link_token"]
+    assert by_name["Chitti"]["role"] == "relative"
+    assert by_name["Arjun"]["role"] == "child"
