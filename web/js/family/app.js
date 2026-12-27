@@ -303,6 +303,11 @@ function renderHeader() {
     accBtn.textContent = ctx.authUser ? `👤 ${ctx.authUser.name}` : `🔐 ${ctx.tr("Sign in")}`;
   }
   $("#signout").hidden = !ctx.authUser;
+  const topUser = $("#top-user");
+  if (topUser) {
+    topUser.hidden = !ctx.authUser;
+    if (ctx.authUser) $("#top-username").textContent = `👤 ${ctx.authUser.name}`;
+  }
   const d = ctx.data;
   const seedBtn = $("#seed");
   if (!d) {
@@ -492,7 +497,7 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button, a[data-action]");
   if (!b) return;
   if (b.dataset.action === "seed-now") return seedDemo(b);
-  if (b.id === "signout") return users.actions["auth-logout"](ctx, b.dataset, b);
+  if (b.id === "signout" || b.id === "top-signout") return users.actions["auth-logout"](ctx, b.dataset, b);
   if (b.dataset.jump) return run(() => jumpTo(b.dataset.jump), null, b);
   if (b.dataset.add) return run(() => moveClock(new Date(new Date(ctx.nowIst).getTime() + Number(b.dataset.add) * 60000)), null, b);
   const action = b.dataset.action && (ctx.tab.actions?.[b.dataset.action] ?? users.actions?.[b.dataset.action]);

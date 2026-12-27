@@ -327,6 +327,7 @@ export default {
         await ctx.api("/v1/auth/logout", { method: "POST" }).catch(() => null);
         localStorage.removeItem(AUTH_TOKEN_KEY);
         localStorage.removeItem("familyId");
+        localStorage.removeItem("elderToken");
         ctx.authUser = null;
         ctx.familyId = null;
         ctx.data = null;

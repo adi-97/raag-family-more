@@ -1,4 +1,4 @@
-import { $, api, esc, html, istDate, join, raw, toast, wireMenus } from "./lib.js";
+import { $, AUTH_TOKEN_KEY, api, esc, html, istDate, join, raw, toast, wireMenus } from "./lib.js";
 import { HELLO, floatingSneham } from "./sneham.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
 import { brandName, dateText, pick, pickerOptions, storedLanguage } from "./languages.js";
@@ -24,7 +24,7 @@ const COLORS = [
   "linear-gradient(135deg,#f0a58f,#c25a3a)",
   "linear-gradient(135deg,#c3a3ef,#7a4bb3)",
 ];
-const state = { token: null, data: null, postcards: [], lang: storedLanguage(LANG_KEY), t: null };
+const state = { token: null, data: null, authUser: null, postcards: [], lang: storedLanguage(LANG_KEY), t: null };
 state.t = strings(state.lang);
 
 function tokenFromPage() {
@@ -219,6 +219,35 @@ const IN_MY_LANGUAGE = ["In my language", "என் மொழியில்", 
 const REPLY = ["Reply", "பதில் சொல்", "जवाब दें", "മറുപടി", "উত্তর দিন", "જવાબ આપો", "ಉತ್ತರಿಸಿ", "उत्तर द्या", "ଉତ୍ତର ଦିଅନ୍ତୁ", "ਜਵਾਬ ਦਿਓ", "జవాబు ఇవ్వండి"];
 const canReply = (id) => (state.data?.contacts ?? []).some((c) => c.id === id && REPLY_ROLES.includes(c.role));
 const GAMES_LABEL = ["Games", "விளையாட்டு", "खेल", "കളികൾ", "গেমস", "રમતો", "ಆಟಗಳು", "खेळ", "ଖେଳଗୁଡ଼ିକ", "ਖੇਡਾਂ", "ఆటలు"];
+const SIGN_OUT = ["Sign out", "வெளியேறு", "साइन आउट", "പുറത്തിറങ്ങുക", "সাইন আউট", "સાઇન આઉટ", "ಸೈನ್ ಔಟ್", "साइन आउट", "ସାଇନ୍ ଆଉଟ୍", "ਸਾਈਨ ਆਊਟ", "సైన్ అవుట్"];
+
+function renderTopUser() {
+  const box = $("#top-user");
+  if (!box) return;
+  const name = state.authUser?.name || state.data?.name || "";
+  box.hidden = !name;
+  if (name) $("#top-username").textContent = `👤 ${name}`;
+  const btn = $("#top-signout");
+  if (btn) btn.textContent = pick(SIGN_OUT, state.lang);
+}
+
+async function loadAuthUser() {
+  if (!localStorage.getItem(AUTH_TOKEN_KEY)) return;
+  const res = await api("/v1/auth/me").catch(() => null);
+  state.authUser = res?.user ?? null;
+  if (!state.authUser) localStorage.removeItem(AUTH_TOKEN_KEY);
+  renderTopUser();
+}
+
+async function signOut() {
+  if (localStorage.getItem(AUTH_TOKEN_KEY)) {
+    await api("/v1/auth/logout", { method: "POST" }).catch(() => null);
+  }
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem("familyId");
+  localStorage.removeItem("elderToken");
+  location.assign("/");
+}
 
 const tourNames = () => ({ assistant: state.data?.assistant ?? "", elder: state.data ? localName(state.lang, state.data.name) : "" });
 
@@ -254,6 +283,7 @@ function renderChrome() {
   $("#elder-seed").textContent = `✨ ${t.startDemo}`;
   $("#go-family-btn").textContent = `${t.openFamily} →`;
   repaintHandsFree();
+  renderTopUser();
 }
 
 function setConnectedState(connected) {
@@ -431,5 +461,7 @@ $("#composer").addEventListener("submit", (ev) => {
   input.value = "";
 });
 
+$("#top-signout")?.addEventListener("click", signOut);
 setupVoice();
+loadAuthUser();
 load();

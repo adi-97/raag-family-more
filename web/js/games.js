@@ -1,4 +1,4 @@
-import { $, $$, api, fill, html, join } from "./lib.js";
+import { $, $$, AUTH_TOKEN_KEY, api, fill, html, join } from "./lib.js";
 import { localName } from "./i18n.js";
 import { brandName, pickerOptions, speechCode, storedLanguage } from "./languages.js";
 import { gardenStrings, initGarden, mountGarden, renderGarden, steerGarden, stopGardenLoop, togglePauseGarden } from "./garden.js";
@@ -1678,7 +1678,30 @@ $("#lang").addEventListener("change", (ev) => {
   renderStage();
 });
 
+async function mountTopUser() {
+  const box = $("#top-user");
+  if (!box) return;
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  const res = token ? await api("/v1/auth/me").catch(() => null) : null;
+  const user = res?.user ?? null;
+  if (token && !user) localStorage.removeItem(AUTH_TOKEN_KEY);
+  const name = user?.name || (elderToken() ? localStorage.getItem("elderName") : "") || "";
+  box.hidden = !name;
+  if (name) $("#top-username").textContent = `👤 ${name}`;
+}
+
+$("#top-signout")?.addEventListener("click", async () => {
+  if (localStorage.getItem(AUTH_TOKEN_KEY)) {
+    await api("/v1/auth/logout", { method: "POST" }).catch(() => null);
+  }
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem("familyId");
+  localStorage.removeItem("elderToken");
+  location.assign("/");
+});
+
 initSudoku(4, 0);
 initCrossword(0);
 renderChrome();
 renderStage();
+mountTopUser();

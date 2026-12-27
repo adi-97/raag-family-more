@@ -192,6 +192,11 @@ async function showAccount() {
   if (!user) localStorage.removeItem(AUTH_TOKEN_KEY);
   $("#account").textContent = user ? `👤 ${user.name}` : `🔐 ${T.signIn}`;
   $("#signout").hidden = !user;
+  const topUser = $("#top-user");
+  if (topUser) {
+    topUser.hidden = !user;
+    if (user) $("#top-username").textContent = `👤 ${user.name}`;
+  }
   renderHomeAuth(user);
 }
 
@@ -199,6 +204,7 @@ async function signOut() {
   await api("/v1/auth/logout", { method: "POST" }).catch(() => null);
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem("familyId");
+  localStorage.removeItem("elderToken");
   toast(T.signedOut);
   showAccount();
   boot();
@@ -246,6 +252,7 @@ function paintStatic() {
   $("#switch-role").textContent = T.switch;
   $("#theme").setAttribute("aria-label", T.theme);
   $("#signout").textContent = T.signOut;
+  if ($("#top-signout")) $("#top-signout").textContent = T.signOut;
   $(".tagline").textContent = T.tagline;
   $("#start-demo").textContent = T.start;
   $("#role-title").textContent = T.who;
@@ -259,6 +266,7 @@ const tourNames = () => ({ elder: localStorage.getItem("elderName") ?? "" });
 
 $("#start-demo").addEventListener("click", (ev) => startDemo(ev.currentTarget));
 $("#signout").addEventListener("click", signOut);
+$("#top-signout")?.addEventListener("click", signOut);
 $("#home-auth")?.addEventListener("click", (ev) => {
   const btn = ev.target.closest("[data-auth-mode]");
   if (!btn) return;
