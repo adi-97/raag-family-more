@@ -178,6 +178,7 @@ class Member(Base):
     photo_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     address: Mapped[str | None] = mapped_column(Text)
     link_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    login_id: Mapped[str | None] = mapped_column(String(32), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     family: Mapped[Family] = relationship(back_populates="members")

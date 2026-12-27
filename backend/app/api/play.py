@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_now, get_session, refused
-from app.api.kids import BASE, _kid
+from app.api.kids import BASE, OWN, _kid
 from app.api.link import elder_for_token
 from app.services import kids_corner
 from app.services import play as service
@@ -31,18 +31,21 @@ def _elder(kid: kids_corner.Kid):
 
 
 @router.get(BASE + "/play")
+@router.get(OWN + "/play")
 def kid_play(kid: kids_corner.Kid = Depends(_kid), session: Session = Depends(get_session)):
     game = service.latest_for_kid(session, kid.child, _elder(kid))
     return {"game": service.out(session, game, "kid") if game else None}
 
 
 @router.post(BASE + "/play", status_code=201)
+@router.post(OWN + "/play", status_code=201)
 def kid_play_start(kid: kids_corner.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     game = _run(session, lambda: service.start(session, kid.child, _elder(kid), now))
     return {"game": service.out(session, game, "kid")}
 
 
 @router.post(BASE + "/play/move")
+@router.post(OWN + "/play/move")
 def kid_play_move(body: MoveIn, kid: kids_corner.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     def act():
         game = service.latest_for_kid(session, kid.child, _elder(kid))

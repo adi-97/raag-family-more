@@ -117,7 +117,7 @@ function inviteMemberStep(ctx, step) {
       <h3>${choice.icon} ${ctx.tr(choice.title)}</h3>
       <p class="muted">${ctx.tr("Family members join using an invite token linked to their own account. Sign in first to generate a token.")}</p>
       <div class="actions">
-        <a class="btn primary" href="/family/users" data-tab="users">🔐 ${ctx.tr("Sign in")}</a>
+        <a class="btn primary" href="/">🔐 ${ctx.tr("Sign in")}</a>
         <button type="button" class="btn sm" data-action="onboard-start">${ctx.tr("Back")}</button>
         <button type="button" class="btn sm" data-action="onboard-cancel">${ctx.tr("Cancel")}</button>
       </div>
@@ -132,7 +132,7 @@ function inviteMemberStep(ctx, step) {
   }
   const created = step.invite;
   if (created) {
-    const link = `${location.origin}/family/users?invite=${encodeURIComponent(created.code)}`;
+    const link = `${location.origin}/?invite=${encodeURIComponent(created.code)}`;
     return html`<div class="onboard">
       <h3>🎟️ ${ctx.tr("Share this invite token")}</h3>
       <p class="muted">${ctx.tr("They can paste this token while creating a new account, or later under Users & access → Join a family.")}</p>
@@ -183,16 +183,6 @@ function wizard(ctx) {
   return inviteMemberStep(ctx, step);
 }
 
-function pairingNote(ctx, m) {
-  const p = ctx.pairing;
-  if (!p || p.member_id !== m.id) return "";
-  const where = m.role === "child" ? ctx.tr("Kids") : ctx.tr("Grandparent");
-  return html`<div class="pair-code" role="status">
-    <span class="pair-digits">${p.code.replace(/(\d{3})(\d{3})/, "$1 $2")}</span>
-    <small>${ctx.tr("On {name}'s phone, open Raag, tap {where} and type this number. It works once, for {n} minutes.", { name: m.form_of_address || m.name, where, n: p.minutes })}</small>
-  </div>`;
-}
-
 function memberRow(ctx, m) {
   const key = memberKey(m);
   if (isEditing(ctx, key)) {
@@ -208,9 +198,8 @@ function memberRow(ctx, m) {
       ? html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="active">${ctx.tr("Resume calls")}</button>`
       : html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="paused">${ctx.tr("Pause calls")}</button>`;
   const remove = m.role === "me" ? "" : deleteButton(ctx, key, ctx.tr("Remove"));
-  const setup = m.role === "elder" || m.role === "child" ? html`<button class="btn sm" data-action="pair-code" data-member="${m.id}">📱 ${ctx.tr("Set up their phone")}</button>` : "";
   const billsNote = ctx.confirming === key ? html`<small class="muted">${ctx.tr("The bills {name} pays will move to the main caregiver.", { name: m.name })}</small>` : "";
-  return html`<li class="row${ctx.pairing?.member_id === m.id ? " pairing" : ""}"><div class="member">${avatar(m)}<div class="main"><strong>${m.name}${m.form_of_address ? ` (${m.form_of_address})` : ""}</strong><small>${bits.join(" · ")}</small>${billsNote}</div></div><div class="side">${setup}${pause}<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${remove}</div>${pairingNote(ctx, m)}</li>`;
+  return html`<li class="row"><div class="member">${avatar(m)}<div class="main"><strong>${m.name}${m.form_of_address ? ` (${m.form_of_address})` : ""}</strong><small>${bits.join(" · ")}</small>${billsNote}</div></div><div class="side">${pause}<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${remove}</div></li>`;
 }
 
 function nudge(ctx) {
@@ -312,18 +301,6 @@ async function savePhoto(ctx, key, id) {
 
 export const memberActions = {
   ...sharedActions,
-  async "pair-code"(ctx, d, button) {
-    button?.classList.add("busy");
-    try {
-      const made = await ctx.api(`/v1/families/${ctx.familyId}/members/${d.member}/pairing-code`, { method: "POST" });
-      ctx.pairing = { member_id: Number(d.member), code: made.code, minutes: made.minutes };
-      ctx.render();
-    } catch (err) {
-      ctx.toast(err.message);
-    } finally {
-      button?.classList.remove("busy");
-    }
-  },
   edit(ctx, d) {
     ctx.photoDraft = null;
     ctx.onboard = null;

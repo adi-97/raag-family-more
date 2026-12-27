@@ -38,6 +38,8 @@ def hello(session: Session, elder: Member, now: datetime, language: str) -> str:
     except Exception:
         said = None
     said = agent._unmarked(said or "")
+    if said and agent.addresses_wrongly(said):
+        said = ""
     return agent._whole_sentences(said, 240) if said else line("greet_open", language, name=name)
 
 

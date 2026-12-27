@@ -15,8 +15,10 @@ import bills from "./bills.js";
 import expenses from "./expenses.js";
 import orders from "./orders.js";
 import people from "./people.js";
+import messages from "./messages.js";
+import stories from "./stories.js";
 import applinks from "./applinks.js";
-import users, { authLanding } from "./users.js";
+import users from "./users.js";
 import kids from "./kids.js";
 import pets from "./pets.js";
 import settings from "./settings.js";
@@ -27,7 +29,7 @@ import { applyTheme, chooseTheme, fillPicker, setThemeDefaults, wearClasses } fr
 
 const keyedStrings = (lang) => Object.fromEntries(Object.entries(KEYED).map(([k, en]) => [k, translated(en, lang)]));
 
-const TABS = [home, activity, today, calls, reminders, medical, medicines, records, bills, expenses, orders, people, applinks, users, kids, pets, settings, guide];
+const TABS = [home, activity, today, calls, reminders, medical, medicines, records, bills, expenses, orders, people, messages, stories, applinks, users, kids, pets, settings, guide];
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 15000;
 const ENTER_MS = 1400;
@@ -44,6 +46,8 @@ const TAB_ICONS = {
   expenses: "💰",
   orders: "🛒",
   family: "👪",
+  messages: "📬",
+  stories: "📖",
   applinks: "🔗",
   users: "🔐",
   kids: "🧒",
@@ -65,7 +69,9 @@ const TAB_DESC = {
   expenses: "Monthly household and care spending by category",
   orders: "Requests from parents and orders to trusted local shops",
   applinks: "Preferred apps and websites for bills and doctor bookings",
-  family: "Family members, voice postcards and recorded stories",
+  family: "Family members, their languages, numbers and time zones",
+  messages: "Messages from {elder}, postcards to her and notes for her calls",
+  stories: "Stories, memories and recipes she told, and what she enjoyed",
   kids: "Games, riddles, stories and questions for grandparents",
   users: "Account sign-in, caregiver invites and permissions",
   settings: "Names, nicknames and colour themes for every screen",
@@ -75,7 +81,7 @@ const SECTIONS = [
   { id: "health", icon: "🩺", label: "Health", tabs: [medicines, records, medical] },
   { id: "calls", icon: "📞", label: "Calls", tabs: [calls, activity, reminders] },
   { id: "money", icon: "💰", label: "Money", tabs: [bills, expenses, orders] },
-  { id: "family", icon: "👪", label: "Family", tabs: [people, kids, pets, applinks] },
+  { id: "family", icon: "👪", label: "Family", tabs: [people, messages, stories, kids, pets, applinks] },
 ];
 const MENU_TABS = [guide, users, settings];
 const PILL = {
@@ -91,6 +97,8 @@ const PILL = {
   expenses: "Expenses",
   orders: "Orders",
   family: "People",
+  messages: "Messages",
+  stories: "Stories",
   kids: "Kids",
   pets: "Pets",
   applinks: "Apps",
@@ -266,9 +274,12 @@ function renderSectionBar() {
 }
 
 function welcomeScreen() {
+  if (!ctx.authUser) {
+    location.replace("/");
+    return "";
+  }
   return html`
     <div class="grid" style="gap:14px;justify-items:center">
-      ${ctx.authUser ? "" : authLanding(ctx)}
       ${ctx.demoMode !== false ? html`<button class="btn sm" type="button" data-action="seed-now">✨ ${ctx.tr("Start demo family")}</button>` : ""}
     </div>`;
 }
@@ -329,6 +340,15 @@ function renderHeader() {
     if (ctx.authUser) $("#top-username").textContent = `👤 ${ctx.authUser.name}`;
   }
   const d = ctx.data;
+  const her = d?.members?.find((m) => m.role === "elder");
+  const herScreen = $("#elder-screen");
+  if (herScreen) {
+    herScreen.hidden = !her;
+    if (her) {
+      herScreen.href = her.link_token ? `/link/${her.link_token}` : "/elder";
+      $("#elder-screen-label").textContent = ctx.tr("{name}'s screen →", { name: her.form_of_address || her.name });
+    }
+  }
   const seedBtn = $("#seed");
   if (!d) {
     if (seedBtn) seedBtn.textContent = ctx.tr("Start demo family");

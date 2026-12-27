@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_now, get_session, refused
-from app.api.kids import BASE, _kid
+from app.api.kids import BASE, OWN, _kid
 from app.files import stored_file
 from app.models import KidQuestion, Story, StoryClip
 from app.services import kids_corner as corner
@@ -39,6 +39,7 @@ def _question_out(session: Session, question: KidQuestion, language: str) -> dic
 
 
 @router.get(BASE + "/questions")
+@router.get(OWN + "/questions")
 def list_questions(kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session)):
     if kid.elder is not None:
         service.release_stale(session, kid.elder.id)
@@ -51,6 +52,7 @@ def list_questions(kid: corner.Kid = Depends(_kid), session: Session = Depends(g
 
 
 @router.post(BASE + "/questions", status_code=201)
+@router.post(OWN + "/questions", status_code=201)
 def ask_question(body: QuestionIn, kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     with refused(session, corner.KidError):
         question = service.ask(session, kid.child, body.text, now)
@@ -60,6 +62,7 @@ def ask_question(body: QuestionIn, kid: corner.Kid = Depends(_kid), session: Ses
 
 
 @router.delete(BASE + "/questions/{question_id}", status_code=204)
+@router.delete(OWN + "/questions/{question_id}", status_code=204)
 def delete_question(question_id: int, kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session)):
     with refused(session, corner.KidError):
         service.remove(session, kid, question_id)
@@ -76,6 +79,7 @@ def _visible(session: Session, kid: corner.Kid, story_id: int) -> Story:
 
 
 @router.get(BASE + "/stories")
+@router.get(OWN + "/stories")
 def kid_stories(kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session)):
     if kid.elder is None:
         return []
@@ -102,6 +106,7 @@ def _story_card(session: Session, story: Story, language: str) -> dict:
 
 
 @router.get(BASE + "/stories/{story_id}/audio")
+@router.get(OWN + "/stories/{story_id}/audio")
 def kid_story_audio(story_id: int, kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session)):
     story = _visible(session, kid, story_id)
     clip = session.get(StoryClip, story.id)
@@ -111,6 +116,7 @@ def kid_story_audio(story_id: int, kid: corner.Kid = Depends(_kid), session: Ses
 
 
 @router.post(BASE + "/stories/{story_id}/played")
+@router.post(OWN + "/stories/{story_id}/played")
 def kid_story_played(story_id: int, kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     story = _visible(session, kid, story_id)
     story.played_at = story.played_at or now

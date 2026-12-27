@@ -84,7 +84,68 @@ export function floatingSneham(onTap) {
   root.className = "assist sneham-float";
   root.innerHTML = `<button type="button" class="sneham-face" aria-label="Sneham"><img src="${FRAMES[0]}" alt="" width="72" height="72"></button>`;
   document.body.append(root);
-  root.querySelector(".sneham-face").addEventListener("click", onTap);
-  idleWave(root.querySelector(".sneham-face img"));
+  const face = root.querySelector(".sneham-face");
+  face.addEventListener("click", onTap);
+  idleWave(face.querySelector("img"));
+  draggable(root, face, `float-${location.pathname.split("/")[1] || "home"}`);
   return snehamHello(root, onTap);
+}
+
+const GAP = 8;
+const SLOP = 6;
+
+export function draggable(root, handle, key) {
+  const store = `raag.drag.${key}`;
+  let saved = { x: 0, y: 0 };
+  try { saved = { ...saved, ...JSON.parse(localStorage.getItem(store) || "{}") }; } catch {}
+  let now = { x: 0, y: 0 };
+  let start = null;
+  let moved = false;
+
+  const place = (x, y) => {
+    const r = root.getBoundingClientRect();
+    if (!r.width) return;
+    const left = r.left - now.x, top = r.top - now.y;
+    x = Math.min(Math.max(x, GAP - left), innerWidth - GAP - left - r.width);
+    y = Math.min(Math.max(y, GAP - top), innerHeight - GAP - top - r.height);
+    now = { x, y };
+    root.style.transform = x || y ? `translate(${x}px, ${y}px)` : "";
+  };
+  const fit = () => place(saved.x, saved.y);
+
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    start = { px: ev.clientX, py: ev.clientY, x: now.x, y: now.y, id: ev.pointerId };
+    moved = false;
+  });
+  addEventListener("pointermove", (ev) => {
+    if (!start || ev.pointerId !== start.id) return;
+    const dx = ev.clientX - start.px, dy = ev.clientY - start.py;
+    if (!moved && Math.hypot(dx, dy) < SLOP) return;
+    if (!moved) {
+      moved = true;
+      root.classList.add("dragging");
+    }
+    place(start.x + dx, start.y + dy);
+  });
+  const end = () => {
+    if (!start) return;
+    start = null;
+    root.classList.remove("dragging");
+    if (!moved) return;
+    saved = { ...now };
+    localStorage.setItem(store, JSON.stringify(saved));
+    setTimeout(() => { moved = false; });
+  };
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+  addEventListener("click", (ev) => {
+    if (moved) {
+      ev.stopPropagation();
+      ev.preventDefault();
+    }
+  }, true);
+  addEventListener("resize", fit);
+  new ResizeObserver(() => { if (!start) fit(); }).observe(root);
+  return { fit };
 }

@@ -1,76 +1,125 @@
-import { $, AUTH_TOKEN_KEY, api, html, istDate, join, raw, toast, wireMenus } from "./lib.js";
-import { helpButton, tour } from "./tour.js";
-import { HOME_TOUR } from "./tours.js";
-import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "./themes.js";
+import { $, AUTH_TOKEN_KEY, api, html, istDate, raw, toast } from "./lib.js";
 import { brandName, pickerOptions, storedLanguage } from "./languages.js";
-import { localName, localize, strings } from "./i18n.js";
+import { localize } from "./i18n.js";
 
 const WORDS = {
-  overview: ["Overview", "அறிமுகம்", "अवलोकन", "അവലോകനം", "পর্যালোচনা", "ઝાંખી", "ವಿವರಣೆ", "ओव्हरव्ह्यू", "ସମୀକ୍ଷା", "ਸੰਖੇਪ ਜਾਣਕਾਰੀ", "సారాంశం"],
-  today: ["Today", "இன்று", "आज", "ഇന്ന്", "আজ", "આજે", "ಇಂದು", "आज", "ଆଜି", "ਅੱਜ", "ఈ రోజు"],
-  calls: ["Calls", "அழைப்புகள்", "कॉल", "വിളികൾ", "কলসমূহ", "કોલ્સ", "ಕರೆಗಳು", "कॉल", "କଲ୍", "ਕਾਲਾਂ", "కాల్స్"],
-  reminders: ["Reminders", "நினைவூட்டல்கள்", "अनुस्मारक", "ഓർമ്മപ്പെടുത്തലുകൾ", "অনুস্মারক", "યાદીકરણ", "ಜ್ಞಾಪನೆಗಳು", "आठवण करून देणारी माहिती", "ମନେ ପକାଇବାକୁ ଦିଆଯାଉଥିବା ବିଷୟ", "ਯਾਦ ਦਿਵਾਉਣ ਵਾਲੇ", "గుర్తుచేసేవి"],
-  medical: ["Medical", "மருத்துவம்", "चिकित्सा", "മെഡിക്കൽ", "মেডিকেল", "તબીબી", "ವೈದ್ಯಕೀಯ", "वैद्यकीय", "ମେଡିକାଲ୍", "ਮੈਡੀਕਲ", "వైద్యం"],
-  bills: ["Bills", "பில்கள்", "बिल", "ബില്ലുകൾ", "বিলসমূহ", "બિલ્સ", "ಬಿಲ್‌ಗಳು", "देयके", "ବିଲ୍ସ", "ਬਿੱਲ", "బిల్లులు"],
-  expenses: ["Expenses", "செலவுகள்", "खर्चे", "ചെലവുകൾ", "খরচ", "ખર્ચ", "ಖರ್ಚುಗಳು", "खर्च", "ଖର୍ଚ୍ଚ", "ਖਰਚੇ", "ఖర్చులు"],
-  orders: ["Orders", "ஆர்டர்கள்", "आदेश", "ഓർഡറുകൾ", "অর্ডারসমূহ", "ઓર્ડર", "ಆದೇಶಗಳು", "ऑर्डर्स", "ଅର୍ଡରଗୁଡ଼ିକ", "ਆਰਡਰ", "ఆర్డర్‌లు"],
-  family: ["Family", "குடும்பம்", "परिवार", "കുടുംബം", "পরিবার", "કુટુંબ", "ಕುಟುಂಬ", "कुटुंब", "ପରିବାର", "ਪਰਿਵਾਰ", "కుటుంబం"],
-  users: ["Users & access", "பயனர்கள் & அணுகல்", "उपयोगकर्ता और एक्सेस", "ഉപയോക്താക്കളും പ്രവേശനവും", "ব্যবহারকারী ও প্রবেশাধিকার", "વપરાશકર્તાઓ અને પ્રવેશ", "ಬಳಕೆದಾರರು ಮತ್ತು ಪ್ರವೇಶ", "वापरकर्ते आणि प्रवेश", "ଉପଭୋକ୍ତା ଏବଂ ପ୍ରବେଶ", "ਵਰਤੋਂਕਾਰ ਅਤੇ ਪਹੁੰਚ", "వినియోగదారులు & యాక్సెస్"],
-  apps: ["Apps", "செயலிகள்", "ऐप्स", "ആപ്ലിക്കേഷനുകൾ", "অ্যাপস", "એપ્સ", "ಅಪ್ಲಿಕೇಶನ್‌ಗಳು", "ॲप्स", "ଆପ୍ସ", "ਐਪਸ", "యాప్స్"],
-  voice: ["Voice messages", "குரல் செய்திகள்", "ध्वनि संदेश", "വോയിസ് സന്ദേശങ്ങൾ", "ভয়েস মেসেজ", "વૉઇસ મેસેજ", "ಧ್ವನಿ ಸಂದೇಶಗಳು", "व्हॉइस मेसेजेस", "ଭଏସ୍ ମେସେଜ୍", "ਵੌਇਸ ਸੁਨੇਹੇ", "వాయిస్ మెసేజ్‌లు"],
-  herScreen: ["Her screen", "அவளுடைய திரை", "उसकी स्क्रीन", "അവളുടെ സ്ക്രീൻ", "তার পর্দা", "તેણીની સ્ક્રીન", "ಅವಳ ಪರದೆ", "तिचा पडदा", "ତାଙ୍କର ପରଦା", "ਉਸਦੀ ਸਕਰੀਨ", "ఆమె తెర"],
-  screenOf: ["{name}'s screen", "{name}-இன் திரை", "{name} की स्क्रीन", "{name}-ൻ്റെ സ്ക്രീൻ", "{name}-এর পর্দা", "{name} ની સ્ક્રીન", "{name} ರ ಪರದೆ", "{name} चा स्क्रीन", "{name}ର ସ୍କ୍ରିନ୍", "{name} ਦੀ ਸਕਰੀਨ", "{name} యొక్క స్క్రీన్"],
-  switch: ["Switch user", "பயனரை மாற்று", "उपयोगकर्ता बदलें", "ഉപയോക്താവിനെ മാറ്റുക", "ব্যবহারকারী পরিবর্তন করুন", "વપરાશકર્તા બદલો", "ಬಳಕೆದಾರರನ್ನು ಬದಲಿಸಿ", "वापरकर्ता बदला", "ଉପଭୋକ୍ତା ବଦଳାନ୍ତୁ", "ਯੂਜ਼ਰ ਬਦਲੋ", "వినియోగదారుని మార్చు"],
-  theme: ["Theme", "தீம்", "विषयवस्तु", "തീം", "বিষয়বস্তু", "થીમ", "ವಿಷಯ", "थीम", "ଥିମ୍", "ਥੀਮ", "థీమ్"],
-  signIn: ["Sign in", "உள்நுழைக", "साइन इन करें", "സൈൻ ഇൻ ചെയ്യുക", "সাইন ইন করুন", "સાઇન ઇન કરો", "ಸೈನ್ ಇನ್ ಮಾಡಿ", "साइन इन करा", "ସାଇନ୍ ଇନ୍ କରନ୍ତୁ", "ਸਾਈਨ ਇਨ ਕਰੋ", "సైన్ ఇన్ చేయండి"],
-  signOut: ["Sign out", "வெளியேறு", "साइन आउट करें", "സൈൻ ഔട്ട് ചെയ്യുക", "সাইন আউট করুন", "સાઇન આઉટ કરો", "ಸೈನ್ ಔಟ್ ಮಾಡಿ", "साइन आउट करा", "ସାଇନ୍ ଆଉଟ୍ କରନ୍ତୁ", "ਸਾਈਨ ਆਊਟ ਕਰੋ", "సైన్ అవుట్ చేయండి"],
-  signedOut: ["Signed out.", "வெளியேற்றப்பட்டார்.", "साइन आउट किया गया।", "സൈൻ ഔട്ട് ചെയ്തു.", "সাইন আউট করা হয়েছে।", "સાઇન આઉટ કર્યું.", "ಸೈನ್ ಔಟ್ ಮಾಡಲಾಗಿದೆ.", "साइन आउट केले.", "ସାଇନ୍ ଆଉଟ୍ ହେଲା।", "ਸਾਈਨ ਆਊਟ ਕੀਤਾ ਗਿਆ।", "సైన్ అవుట్ చేయబడింది."],
-  start: ["Start demo family", "டெமோ குடும்பத்தைத் தொடங்குங்கள்", "डेमो परिवार शुरू करें", "കുടുംബ ഡെമോ ആരംഭിക്കുക", "ডেমো পরিবার শুরু করুন", "ડેમો પરિવાર શરૂ કરો", "ಕುಟುಂಬದ ಡೆಮೊವನ್ನು ಪ್ರಾರಂಭಿಸಿ", "डेमो कुटुंब सुरू करा", "ପରିବାର ଡେମୋ ଆରମ୍ଭ କରନ୍ତୁ", "ਪਰਿਵਾਰਕ ਡੈਮੋ ਸ਼ੁਰੂ ਕਰੋ", "డెమో కుటుంబాన్ని ప్రారంభించండి"],
-  reset: ["Reset demo family", "டெமோ குடும்பத்தை மீட்டமைக்கவும்", "डेमो परिवार को रीसेट करें", "ഡെമോ കുടുംബം പുനഃസ്ഥാപിക്കുക", "ডেমো পরিবার রিসেট করুন", "ડેમો પરિવારને ફરીથી સેટ કરો", "ಮರುಹೊಂದಿಸಿ ಡೆಮೊ ಕುಟುಂಬ", "डेमो कुटुंब रीसेट करा", "ପୁନଃ ସେଟ୍ ଡେମୋ ପରିବାର", "ਪਰਿਵਾਰਕ ਡੈਮੋ ਰੀਸੈੱਟ ਕਰੋ", "డెమో కుటుంబాన్ని రీసెట్ చేయండి"],
-  who: ["Who is using this phone?", "யார் இந்த தொலைபேசியைப் பயன்படுத்துகிறார்கள்?", "यह फ़ोन कौन इस्तेमाल कर रही है?", "ആരാണ് ഈ ഫോൺ ഉപയോഗിക്കുന്നത്?", "এই ফোনটি কে ব্যবহার করছে?", "આ ફોન કોણ વાપરી રહી છે?", "ಈ ಫೋನ್ ಅನ್ನು ಯಾರು ಬಳಸುತ್ತಿದ್ದಾರೆ?", "हा फोन कोण वापरत आहे?", "ଏହି ଫୋନ୍ କିଏ ବ୍ୟବହାର କରୁଛି?", "ਇਹ ਫ਼ੋਨ ਕੌਣ ਵਰਤ ਰਹੀ ਹੈ?", "ఈ ఫోన్ ఎవరు వాడుతున్నారు?"],
-  admin: ["Family admin", "குடும்ப நிர்வாகி", "परिवार व्यवस्थापक", "കുടുംബ അഡ്മിൻ", "পরিবার প্রশাসক", "પરિવાર સંચાલક", "ಕುಟುಂಬ ನಿರ್ವಾಹಕಿ", "कुटुंब प्रशासक", "ପରିବାର ପ୍ରଶାସିକା", "ਪਰਿਵਾਰਕ ਪ੍ਰਬੰਧਕ", "కుటుంబ నిర్వాహకురాలు"],
-  grand: ["Grandparent", "தாத்தா/பாட்டி", "दादी/नानी", "മുത്തശ്ശി/മുത്തശ്ശി (അമ്മൂമ്മ/മുത്തശ്ശി)", "দাদী/দিদা/নানী/ঠাকুমা", "દાદી/નાની", "ಅಜ್ಜಿ/ಅಜ್ಜಿ", "आजी/आजी आई", "ଜେଜେମା/ଜେଜେମା'", "ਦਾਦੀ/ਨਾਨੀ", "తాతయ్య/నానమ్మ"],
   tagline: ["Where care sounds like family.", "அங்கு கவனிப்பு என்பது குடும்பம் போல ஒலிக்கிறது.", "जहाँ देखभाल परिवार जैसी लगती है।", "കരുതൽ ഒരു കുടുംബം പോലെ തോന്നുന്നിടത്ത്.", "যেখানে যত্নকে পরিবারের মতো মনে হয়।", "જ્યાં સંભાળ પરિવાર જેવી લાગે છે.", "ಯಾವಲ್ಲಿ ಕಾಳಜಿಯು ಕುಟುಂಬದಂತೆ ಭಾಸವಾಗುತ್ತದೆಯೋ.", "जिथे काळजी कुटुंबासारखी वाटते.", "ଯେଉଁଠାରେ ଯତ୍ନ ପରିବାର ପରି ଶୁଣାଯାଏ।", "ਜਿੱਥੇ ਦੇਖਭਾਲ ਪਰਿਵਾਰ ਵਰਗੀ ਲੱਗਦੀ ਹੈ।", "సంరక్షణ అనేది కుటుంబంలా అనిపించే చోట."],
+  signIn: ["Sign in", "உள்நுழைக", "साइन इन करें", "സൈൻ ഇൻ ചെയ്യുക", "সাইন ইন করুন", "સાઇન ઇન કરો", "ಸೈನ್ ಇನ್ ಮಾಡಿ", "साइन इन करा", "ସାଇନ୍ ଇନ୍ କରନ୍ତୁ", "ਸਾਈਨ ਇਨ ਕਰੋ", "సైన్ ఇన్ చేయండి"],
+  who: ["Email or sign-in ID", "மின்னஞ்சல் அல்லது உள்நுழைவு ID", "ईमेल या साइन-इन ID", "ഇമെയിൽ അല്ലെങ്കിൽ സൈൻ-ഇൻ ID", "ইমেল বা সাইন-ইন ID", "ઇમેઇલ અથવા સાઇન-ઇન ID", "ಇಮೇಲ್ ಅಥವಾ ಸೈನ್-ಇನ್ ID", "ईमेल किंवा साइन-इन ID", "ଇମେଲ୍ କିମ୍ବା ସାଇନ୍-ଇନ୍ ID", "ਈਮੇਲ ਜਾਂ ਸਾਈਨ-ਇਨ ID", "ఇమెయిల్ లేదా సైన్-ఇన్ ID"],
+  hint: ["Grandparents and kids: type the ID your family gave you.", "தாத்தா, பாட்டி, குழந்தைகள்: குடும்பம் கொடுத்த ID-ஐத் தட்டச்சு செய்யுங்கள்.", "दादा-दादी और बच्चे: परिवार की दी हुई ID लिखें।", "മുത്തച്ഛനും മുത്തശ്ശിയും കുട്ടികളും: കുടുംബം തന്ന ID ടൈപ്പ് ചെയ്യുക.", "দাদু-দিদা ও শিশুরা: পরিবারের দেওয়া ID লিখুন।", "દાદા-દાદી અને બાળકો: પરિવારે આપેલી ID લખો.", "ಅಜ್ಜ-ಅಜ್ಜಿ ಮತ್ತು ಮಕ್ಕಳು: ಕುಟುಂಬ ಕೊಟ್ಟ ID ಟೈಪ್ ಮಾಡಿ.", "आजी-आजोबा आणि मुले: कुटुंबाने दिलेला ID टाइप करा.", "ଜେଜେବାପା-ଜେଜେମା ଓ ପିଲାମାନେ: ପରିବାର ଦେଇଥିବା ID ଲେଖନ୍ତୁ।", "ਦਾਦਾ-ਦਾਦੀ ਅਤੇ ਬੱਚੇ: ਪਰਿਵਾਰ ਵੱਲੋਂ ਦਿੱਤੀ ID ਲਿਖੋ।", "తాత-అమ్మమ్మలు, పిల్లలు: కుటుంబం ఇచ్చిన ID టైప్ చేయండి."],
+  password: ["Password", "கடவுச்சொல்", "पासवर्ड", "പാസ്‌വേഡ്", "পাসওয়ার্ড", "પાસવર્ડ", "ಪಾಸ್‌ವರ್ಡ್", "पासवर्ड", "ପାସୱାର୍ଡ", "ਪਾਸਵਰਡ", "పాస్‌వర్డ్"],
+  newPassword: ["Password (8+ characters)", "கடவுச்சொல் (8+ எழுத்துகள்)", "पासवर्ड (8+ अक्षर)", "പാസ്‌വേഡ് (8+ അക്ഷരങ്ങൾ)", "পাসওয়ার্ড (৮+ অক্ষর)", "પાસવર્ડ (8+ અક્ષર)", "ಪಾಸ್‌ವರ್ಡ್ (8+ ಅಕ್ಷರಗಳು)", "पासवर्ड (8+ अक्षरे)", "ପାସୱାର୍ଡ (8+ ଅକ୍ଷର)", "ਪਾਸਵਰਡ (8+ ਅੱਖਰ)", "పాస్‌వర్డ్ (8+ అక్షరాలు)"],
+  go: ["Open my screen", "என் திரையைத் திற", "मेरी स्क्रीन खोलें", "എന്റെ സ്ക്രീൻ തുറക്കുക", "আমার স্ক্রিন খুলুন", "મારી સ્ક્રીન ખોલો", "ನನ್ನ ಪರದೆ ತೆರೆಯಿರಿ", "माझी स्क्रीन उघडा", "ମୋ ସ୍କ୍ରିନ୍ ଖୋଲନ୍ତୁ", "ਮੇਰੀ ਸਕਰੀਨ ਖੋਲ੍ਹੋ", "నా స్క్రీన్ తెరవండి"],
   createAccount: ["Create account", "கணக்கை உருவாக்கு", "खाता बनाएँ", "അക്കൗണ്ട് സൃഷ്ടിക്കുക", "অ্যাকাউন্ট তৈরি করুন", "ખાતું બનાવો", "ಖಾತೆ ರಚಿಸಿ", "खाते तयार करा", "ଖାତା ତିଆରି କରନ୍ତୁ", "ਖਾਤਾ ਬਣਾਓ", "ఖాతా సృష్టించండి"],
-  signedIn: ["Signed in.", "உள்நுழைந்தீர்கள்.", "साइन इन हो गया।", "സൈൻ ഇൻ ചെയ്തു.", "সাইন ইন হয়েছে।", "સાઇન ઇન થયું.", "ಸೈನ್ ಇನ್ ಆಗಿದೆ.", "साइन इन झाले.", "ସାଇନ୍ ଇନ୍ ହେଲା।", "ਸਾਈਨ ਇਨ ਹੋ ਗਿਆ।", "సైన్ ఇన్ అయింది."],
-  accountCreated: ["Account created.", "கணக்கு உருவாக்கப்பட்டது.", "खाता बन गया।", "അക്കൗണ്ട് സൃഷ്ടിച്ചു.", "অ্যাকাউন্ট তৈরি হয়েছে।", "ખાતું બન્યું.", "ಖಾತೆ ರಚಿಸಲಾಗಿದೆ.", "खाते तयार झाले.", "ଖାତା ତିଆରି ହେଲା।", "ਖਾਤਾ ਬਣ ਗਿਆ।", "ఖాతా సృష్టించబడింది."],
-  parentEntry: ["Parents", "பெற்றோர்", "माता-पिता", "മാതാപിതാക്കൾ", "অভিভাবক", "માતા-પિતા", "ಪೋಷಕರು", "पालक", "ପିତାମାତା", "ਮਾਪੇ", "తల్లిదండ్రులు"],
-  ammaEntry: ["Grandparent", "தாத்தா/பாட்டி", "दादा/दादी", "മുത്തച്ഛൻ/മുത്തശ്ശി", "দাদু/দিদা", "દાદા/દાદી", "ಅಜ್ಜ/ಅಜ್ಜಿ", "आजोबा/आजी", "ଜେଜେବାପା/ଜେଜେମା", "ਦਾਦਾ/ਦਾਦੀ", "తాత/అమ్మమ్మ"],
-  kidEntry: ["Kids", "குழந்தைகள்", "बच्चे", "കുട്ടികൾ", "শিশুরা", "બાળકો", "ಮಕ್ಕಳು", "मुले", "ପିଲାମାନେ", "ਬੱਚੇ", "పిల్లలు"],
+  newHere: ["New to Raag? Create an account", "Raag-க்குப் புதியவரா? கணக்கை உருவாக்குங்கள்", "Raag पर नए हैं? खाता बनाएँ", "Raag-ൽ പുതിയതാണോ? അക്കൗണ്ട് സൃഷ്ടിക്കുക", "Raag-এ নতুন? অ্যাকাউন্ট তৈরি করুন", "Raag માં નવા છો? ખાતું બનાવો", "Raag ಗೆ ಹೊಸಬರೇ? ಖಾತೆ ರಚಿಸಿ", "Raag वर नवीन आहात? खाते तयार करा", "Raag ରେ ନୂଆ? ଖାତା ତିଆରି କରନ୍ତୁ", "Raag 'ਤੇ ਨਵੇਂ ਹੋ? ਖਾਤਾ ਬਣਾਓ", "Raag కి కొత్తవారా? ఖాతా సృష్టించండి"],
+  haveAccount: ["Already have an account? Sign in", "ஏற்கனவே கணக்கு உள்ளதா? உள்நுழையுங்கள்", "पहले से खाता है? साइन इन करें", "ഇതിനകം അക്കൗണ്ട് ഉണ്ടോ? സൈൻ ഇൻ ചെയ്യുക", "আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন করুন", "પહેલેથી ખાતું છે? સાઇન ઇન કરો", "ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ? ಸೈನ್ ಇನ್ ಮಾಡಿ", "आधीच खाते आहे? साइन इन करा", "ଆଗରୁ ଖାତା ଅଛି? ସାଇନ୍ ଇନ୍ କରନ୍ତୁ", "ਪਹਿਲਾਂ ਹੀ ਖਾਤਾ ਹੈ? ਸਾਈਨ ਇਨ ਕਰੋ", "ఇప్పటికే ఖాతా ఉందా? సైన్ ఇన్ చేయండి"],
+  name: ["Your name", "உங்கள் பெயர்", "आपका नाम", "നിങ്ങളുടെ പേര്", "আপনার নাম", "તમારું નામ", "ನಿಮ್ಮ ಹೆಸರು", "तुमचे नाव", "ଆପଣଙ୍କ ନାମ", "ਤੁਹਾਡਾ ਨਾਮ", "మీ పేరు"],
+  email: ["Email", "மின்னஞ்சல்", "ईमेल", "ഇമെയിൽ", "ইমেল", "ઇમેઇલ", "ಇಮೇಲ್", "ईमेल", "ଇମେଲ୍", "ਈਮੇਲ", "ఇమెయిల్"],
+  language: ["Language", "மொழி", "भाषा", "ഭാഷ", "ভাষা", "ભાષા", "ಭಾಷೆ", "भाषा", "ଭାଷା", "ਭਾਸ਼ਾ", "భాష"],
+  invite: ["Invite token (if your family sent one)", "அழைப்பு டோக்கன் (குடும்பம் அனுப்பியிருந்தால்)", "निमंत्रण टोकन (अगर परिवार ने भेजा है)", "ക്ഷണ ടോക്കൺ (കുടുംബം അയച്ചിട്ടുണ്ടെങ്കിൽ)", "আমন্ত্রণ টোকেন (পরিবার পাঠালে)", "આમંત્રણ ટોકન (જો પરિવારે મોકલ્યું હોય)", "ಆಹ್ವಾನ ಟೋಕನ್ (ಕುಟುಂಬ ಕಳುಹಿಸಿದ್ದರೆ)", "आमंत्रण टोकन (कुटुंबाने पाठवले असल्यास)", "ନିମନ୍ତ୍ରଣ ଟୋକେନ୍ (ପରିବାର ପଠାଇଥିଲେ)", "ਸੱਦਾ ਟੋਕਨ (ਜੇ ਪਰਿਵਾਰ ਨੇ ਭੇਜਿਆ ਹੈ)", "ఆహ్వాన టోకెన్ (కుటుంబం పంపితే)"],
+  noInvite: ["Leave empty to start a new family", "புதிய குடும்பத்தைத் தொடங்க காலியாக விடுங்கள்", "नया परिवार शुरू करने के लिए खाली छोड़ें", "പുതിയ കുടുംബം തുടങ്ങാൻ ശൂന്യമായി വിടുക", "নতুন পরিবার শুরু করতে খালি রাখুন", "નવો પરિવાર શરૂ કરવા ખાલી રાખો", "ಹೊಸ ಕುಟುಂಬ ಆರಂಭಿಸಲು ಖಾಲಿ ಬಿಡಿ", "नवीन कुटुंब सुरू करण्यासाठी रिकामे ठेवा", "ନୂଆ ପରିବାର ଆରମ୍ଭ କରିବାକୁ ଖାଲି ଛାଡନ୍ତୁ", "ਨਵਾਂ ਪਰਿਵਾਰ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਖਾਲੀ ਛੱਡੋ", "కొత్త కుటుంబం మొదలుపెట్టడానికి ఖాళీగా వదలండి"],
+  idWrong: ["That ID didn't work. Ask your family to check it.", "அந்த ID வேலை செய்யவில்லை. குடும்பத்தினரிடம் சரிபார்க்கச் சொல்லுங்கள்.", "यह ID काम नहीं की। परिवार से इसे जाँचने को कहें।", "ആ ID പ്രവർത്തിച്ചില്ല. കുടുംബത്തോട് പരിശോധിക്കാൻ പറയുക.", "এই ID কাজ করেনি। পরিবারকে দেখে নিতে বলুন।", "આ ID કામ ન કર્યું. પરિવારને તપાસવા કહો.", "ಆ ID ಕೆಲಸ ಮಾಡಲಿಲ್ಲ. ಕುಟುಂಬದವರಿಗೆ ಪರಿಶೀಲಿಸಲು ಹೇಳಿ.", "हा ID चालला नाही. कुटुंबाला तो तपासायला सांगा.", "ସେହି ID କାମ କଲା ନାହିଁ। ପରିବାରକୁ ଯାଞ୍ଚ କରିବାକୁ କୁହନ୍ତୁ।", "ਇਹ ID ਕੰਮ ਨਹੀਂ ਕੀਤੀ। ਪਰਿਵਾਰ ਨੂੰ ਜਾਂਚਣ ਲਈ ਕਹੋ।", "ఆ ID పనిచేయలేదు. కుటుంబాన్ని తనిఖీ చేయమని అడగండి."],
+  idWait: ["Too many tries. Wait a few minutes and try again.", "பல முறை முயற்சித்தீர்கள். சில நிமிடங்கள் கழித்து மீண்டும் முயலுங்கள்.", "बहुत बार कोशिश हो गई। कुछ मिनट रुककर फिर कोशिश करें।", "വളരെയധികം ശ്രമങ്ങൾ. കുറച്ച് മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.", "অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।", "ઘણા પ્રયાસ થયા. થોડી મિનિટ પછી ફરી પ્રયાસ કરો.", "ತುಂಬಾ ಪ್ರಯತ್ನಗಳು. ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "खूप प्रयत्न झाले. काही मिनिटांनी पुन्हा प्रयत्न करा.", "ବହୁତ ଥର ଚେଷ୍ଟା ହେଲା। କିଛି ମିନିଟ୍ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।", "ਬਹੁਤ ਵਾਰ ਕੋਸ਼ਿਸ਼ ਹੋਈ। ਕੁਝ ਮਿੰਟਾਂ ਬਾਅਦ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।", "చాలా ప్రయత్నాలు. కొన్ని నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి."],
+  wrongLogin: ["That email and password don't match.", "அந்த மின்னஞ்சலும் கடவுச்சொல்லும் பொருந்தவில்லை.", "ईमेल और पासवर्ड मेल नहीं खाते।", "ആ ഇമെയിലും പാസ്‌വേഡും പൊരുത്തപ്പെടുന്നില്ല.", "ইমেল আর পাসওয়ার্ড মিলছে না।", "ઇમેઇલ અને પાસવર્ડ મેળ ખાતા નથી.", "ಆ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.", "ईमेल आणि पासवर्ड जुळत नाहीत.", "ଇମେଲ୍ ଓ ପାସୱାର୍ଡ ମେଳ ଖାଉନାହିଁ।", "ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ।", "ఆ ఇమెయిల్ మరియు పాస్‌వర్డ్ సరిపోలడం లేదు."],
+  demo: ["Try the demo family", "டெமோ குடும்பத்தை முயற்சிக்கவும்", "डेमो परिवार आज़माएँ", "ഡെമോ കുടുംബം പരീക്ഷിക്കുക", "ডেমো পরিবার চেষ্টা করুন", "ડેમો પરિવાર અજમાવો", "ಡೆಮೊ ಕುಟುಂಬ ಪ್ರಯತ್ನಿಸಿ", "डेमो कुटुंब वापरून पाहा", "ଡେମୋ ପରିବାର ଚେଷ୍ଟା କରନ୍ତୁ", "ਡੈਮੋ ਪਰਿਵਾਰ ਅਜ਼ਮਾਓ", "డెమో కుటుంబాన్ని ప్రయత్నించండి"],
 };
 const LANG = storedLanguage("familyLang");
 const T = localize(WORDS, LANG);
+const DEVICE = "raag.device";
+const inviteFromUrl = () => new URLSearchParams(location.search).get("invite")?.trim() || "";
 
-const FEATURES = [
-  { icon: "✨", key: "overview", href: "/family" },
-  { icon: "📅", key: "today", href: "/family/today" },
-  { icon: "📞", key: "calls", href: "/family/calls" },
-  { icon: "⏰", key: "reminders", href: "/family/reminders" },
-  { icon: "🩺", key: "medical", href: "/family/medical" },
-  { icon: "🧾", key: "bills", href: "/family/bills" },
-  { icon: "💰", key: "expenses", href: "/family/expenses" },
-  { icon: "🛒", key: "orders", href: "/family/orders" },
-  { icon: "👪", key: "family", href: "/family/family" },
-  { icon: "🔐", key: "users", href: "/family/users" },
-  { icon: "🔗", key: "apps", href: "/family/applinks" },
-  { icon: "🎙️", key: "voice", href: "/family/family" },
-];
+let mode = inviteFromUrl() ? "register" : "login";
+let demo = false;
 
-const tile = (t) => html`<a class="tile" href="${t.href}"><span class="stamp" aria-hidden="true">${t.icon}</span><span class="tile-label">${T[t.key]}</span></a>`;
-
-function paint(elderHref) {
-  $("#features").innerHTML = join(FEATURES.map(tile)).__html;
-  $("#elder-link").href = elderHref;
+function signInForm() {
+  return html`
+    <form class="home-auth-card home-form" data-form="login">
+      <label class="field">${T.who}<input name="who" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus></label>
+      <small class="muted">${T.hint}</small>
+      <label class="field home-password" hidden>${T.password}<input name="password" type="password" autocomplete="current-password"></label>
+      <p class="home-msg" role="alert" hidden></p>
+      <button class="btn primary home-go">${T.go}</button>
+      <button class="btn ghost home-switch" type="button" data-mode="register">${T.newHere}</button>
+      ${demo ? html`<button class="btn sm home-demo" type="button" data-demo>✨ ${T.demo}</button>` : ""}
+    </form>`;
 }
 
-async function current() {
-  const familyId = Number(localStorage.getItem("familyId"));
-  if (!familyId) return null;
+function registerForm() {
+  return html`
+    <form class="home-auth-card home-form" data-form="register">
+      <label class="field">${T.name}<input name="name" required maxlength="120" autocomplete="name"></label>
+      <label class="field">${T.email}<input name="email" type="email" required autocomplete="email"></label>
+      <label class="field">${T.newPassword}<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="field">${T.language}<select name="language">${raw(pickerOptions(LANG))}</select></label>
+      <label class="field">${T.invite}<input name="invite_code" value="${inviteFromUrl()}" placeholder="${T.noInvite}"></label>
+      <p class="home-msg" role="alert" hidden></p>
+      <button class="btn primary">${T.createAccount}</button>
+      <button class="btn ghost home-switch" type="button" data-mode="login">${T.haveAccount}</button>
+    </form>`;
+}
+
+function paint() {
+  $("#home-auth").innerHTML = (mode === "login" ? signInForm() : registerForm()).__html;
+}
+
+function show(form, text) {
+  const msg = form.querySelector(".home-msg");
+  msg.textContent = text;
+  msg.hidden = !text;
+}
+
+function isEmail(value) {
+  return value.includes("@");
+}
+
+function fitWho(form) {
+  const email = isEmail(form.who.value);
+  form.querySelector(".home-password").hidden = !email;
+  form.password.required = email;
+  form.querySelector(".home-go").textContent = email ? T.signIn : T.go;
+}
+
+function enter(res) {
+  localStorage.setItem(AUTH_TOKEN_KEY, res.token);
+  localStorage.removeItem(DEVICE);
+  const fams = res.user?.families ?? [];
+  const active = fams[0] ?? null;
+  if (active?.family_id) localStorage.setItem("familyId", String(active.family_id));
+  location.replace(active?.elder_link ?? "/family");
+}
+
+async function signInById(form, value) {
+  const res = await fetch("/v1/sign-in/id", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login_id: value }) });
+  if (!res.ok) return show(form, res.status === 429 ? T.idWait : T.idWrong);
+  const out = await res.json();
+  localStorage.setItem(DEVICE, out.path);
+  if (out.kind === "elder") localStorage.setItem("elderToken", out.path.split("/").pop());
+  location.replace(out.path);
+}
+
+async function submit(form) {
+  const btn = form.querySelector(".btn.primary");
+  btn.classList.add("busy");
+  show(form, "");
+  const f = new FormData(form);
   try {
-    return await api(`/v1/families/${familyId}/dashboard`);
-  } catch (_) {
-    localStorage.removeItem("familyId");
-    return null;
+    if (form.dataset.form === "register") {
+      return enter(await api("/v1/auth/register", {
+        method: "POST",
+        body: { name: f.get("name"), email: f.get("email"), password: f.get("password"), language: f.get("language"), claim_family_id: Number(localStorage.getItem("familyId")) || null, invite_code: String(f.get("invite_code") || "").trim() || null },
+      }));
+    }
+    const who = String(f.get("who") || "").trim();
+    if (!isEmail(who)) return await signInById(form, who);
+    try {
+      enter(await api("/v1/auth/login", { method: "POST", body: { email: who, password: f.get("password") } }));
+    } catch (_) {
+      show(form, T.wrongLogin);
+    }
+  } catch (err) {
+    show(form, err.message);
+  } finally {
+    btn.classList.remove("busy");
   }
 }
 
@@ -83,224 +132,56 @@ async function startDemo(button) {
     const res = await api("/v1/demo/seed", { method: "POST" });
     localStorage.setItem("familyId", res.id);
     await api("/v1/tick", { method: "POST" }).catch(() => null);
-    await boot();
+    location.assign("/family");
   } catch (err) {
     toast(err.message);
-  } finally {
     button.classList.remove("busy");
   }
 }
 
-const ROLE_KEY = "raagRole";
-const elderHref = () => {
-  const token = localStorage.getItem("elderToken");
-  return token ? `/link/${token}` : "/elder";
-};
-const freshLaunch = () => !document.referrer || new URL(document.referrer).origin !== location.origin;
-
-function showGate(open) {
-  $("#role-gate").hidden = !open;
-  document.body.classList.toggle("gated", open);
-}
-
-function chooseRole(role) {
-  localStorage.setItem(ROLE_KEY, role);
-  if (role === "user") return location.assign(elderHref());
-  showGate(false);
-  tour("home", HOME_TOUR, { lang: LANG, names: tourNames() });
-}
-
-function inviteFromUrl() {
-  return new URLSearchParams(location.search).get("invite")?.trim() || "";
-}
-
-let authMode = inviteFromUrl() ? "register" : "login";
-
-function renderHomeAuth(user) {
-  const box = $("#home-auth");
-  const courtyard = $(".courtyard");
-  if (!box) return;
-  if (user) {
-    box.hidden = true;
-    box.innerHTML = "";
-    if (courtyard) courtyard.hidden = false;
-    return;
+async function route() {
+  const device = localStorage.getItem(DEVICE);
+  if (localStorage.getItem(AUTH_TOKEN_KEY)) {
+    const me = await api("/v1/auth/me").catch(() => null);
+    if (me?.user) return location.replace(me.user.families?.[0]?.elder_link ?? "/family"), true;
+    localStorage.removeItem(AUTH_TOKEN_KEY);
   }
-  const prefill = inviteFromUrl();
-  if (courtyard) courtyard.hidden = true;
-  box.hidden = false;
-  box.innerHTML = html`
-    <nav class="home-who">
-      <a class="home-who-btn" href="/login/amma"><span aria-hidden="true">👵</span>${T.ammaEntry}</a>
-      <a class="home-who-btn" href="/login/kid"><span aria-hidden="true">🧒</span>${T.kidEntry}</a>
-    </nav>
-    <div class="home-auth-card">
-      <h2 class="home-auth-title">${T.parentEntry}</h2>
-      <div class="home-auth-tabs">
-        <button type="button" class="btn sm ${authMode === "login" ? "primary" : ""}" data-auth-mode="login">${T.signIn}</button>
-        <button type="button" class="btn sm ${authMode === "register" ? "primary" : ""}" data-auth-mode="register">${T.createAccount}</button>
-      </div>
-      ${authMode === "login"
-        ? html`
-          <form class="home-auth-form" data-home-auth="login">
-            <label class="field">Email<input name="email" type="email" placeholder="priya@example.com" required></label>
-            <label class="field">Password<input name="password" type="password" placeholder="••••••••" required></label>
-            <div class="home-auth-actions"><button class="btn primary">${T.signIn}</button></div>
-          </form>`
-        : html`
-          <form class="home-auth-form" data-home-auth="register">
-            <label class="field">Name<input name="name" placeholder="Priya" required maxlength="120"></label>
-            <label class="field">Email<input name="email" type="email" placeholder="priya@example.com" required></label>
-            <label class="field">Password (8+ chars)<input name="password" type="password" minlength="8" placeholder="At least 8 characters" required></label>
-            <label class="field">Language<select name="language">${raw(pickerOptions(LANG))}</select></label>
-            <label class="field">Invite token (optional)<input name="invite_code" value="${prefill}" placeholder="Leave blank to create family"></label>
-            <div class="home-auth-actions"><button class="btn primary">${T.createAccount}</button></div>
-          </form>`}
-    </div>`.__html;
-}
-
-async function submitHomeAuth(form) {
-  const kind = form.dataset.homeAuth;
-  const f = new FormData(form);
-  const btn = form.querySelector("button[type=submit], .btn.primary");
-  btn?.classList.add("busy");
-  try {
-    const familyId = Number(localStorage.getItem("familyId")) || null;
-    const res = kind === "login"
-      ? await api("/v1/auth/login", { method: "POST", body: { email: f.get("email"), password: f.get("password") } })
-      : await api("/v1/auth/register", {
-          method: "POST",
-          body: {
-            name: f.get("name"),
-            email: f.get("email"),
-            password: f.get("password"),
-            language: f.get("language"),
-            claim_family_id: familyId,
-            invite_code: String(f.get("invite_code") || "").trim() || null,
-          },
-        });
-    localStorage.setItem(AUTH_TOKEN_KEY, res.token);
-    localStorage.setItem(ROLE_KEY, "admin");
-    const fams = res.user?.families ?? [];
-    const active = fams.find((x) => x.family_id === familyId) ?? fams[0] ?? null;
-    if (active?.family_id) {
-      localStorage.setItem("familyId", String(active.family_id));
-    }
-    toast(kind === "login" ? T.signedIn : T.accountCreated);
-    location.assign(active?.elder_link ?? "/family");
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    btn?.classList.remove("busy");
-  }
-}
-
-async function showAccount() {
-  const user = localStorage.getItem(AUTH_TOKEN_KEY) ? (await api("/v1/auth/me").catch(() => null))?.user : null;
-  if (!user) localStorage.removeItem(AUTH_TOKEN_KEY);
-  $("#account").textContent = user ? `👤 ${user.name}` : `🔐 ${T.signIn}`;
-  $("#signout").hidden = !user;
-  const topUser = $("#top-user");
-  if (topUser) {
-    topUser.hidden = !user;
-    if (user) $("#top-username").textContent = `👤 ${user.name}`;
-  }
-  renderHomeAuth(user);
-}
-
-async function signOut() {
-  await api("/v1/auth/logout", { method: "POST" }).catch(() => null);
-  localStorage.removeItem(AUTH_TOKEN_KEY);
-  localStorage.removeItem("familyId");
-  localStorage.removeItem("elderToken");
-  toast(T.signedOut);
-  showAccount();
-  boot();
+  if (device && /^\/(link|kid)\//.test(device)) return location.replace(device), true;
+  return false;
 }
 
 async function boot() {
-  const [dash, demoClock] = await Promise.all([current(), api("/v1/clock").catch(() => null)]);
-  $("#start-demo").hidden = !demoClock;
-  const elder = dash?.members?.find((m) => m.role === "elder" && m.link_token);
-  if (elder) localStorage.setItem("elderToken", elder.link_token);
-  const token = elder?.link_token ?? localStorage.getItem("elderToken");
-  paint(token ? `/link/${token}` : "/elder");
-  const pill = $("#family-pill");
-  pill.hidden = !dash;
-  if (dash) pill.textContent = dash.members.filter((m) => m.role !== "child").map((m) => m.form_of_address || m.name).join(" · ");
-  $("#start-demo").textContent = dash ? T.reset : T.start;
-  const name = elder ? elder.form_of_address || elder.name : localStorage.getItem("elderName");
-  if (name) {
-    localStorage.setItem("elderName", name);
-    $("#elder-label").textContent = T.screenOf.replace("{name}", name);
-    $("#role-elder").textContent = `${name} · ${localName(LANG, name)}`;
-  }
-  setThemeDefaults(dash?.settings?.themes);
-  applyTheme("family");
-  fillPicker($("#theme"), "family", LANG);
-}
-
-function chooseLanguage(lang) {
-  if (lang === LANG) return;
-  localStorage.setItem("familyLang", lang);
-  location.reload();
-}
-
-function paintStatic() {
   document.documentElement.lang = LANG.slice(0, 2);
-  for (const id of ["#home-lang", "#gate-lang"]) {
-    $(id).innerHTML = pickerOptions(LANG);
-    $(id).setAttribute("aria-label", strings(LANG).language ?? "Language");
-    $(id).addEventListener("change", (ev) => chooseLanguage(ev.target.value));
-  }
-  const menu = $(".menu-btn");
-  menu.setAttribute("aria-label", strings(LANG).menu);
-  menu.title = strings(LANG).menu;
-  $("#elder-label").textContent = T.herScreen;
-  $("#switch-role").textContent = T.switch;
-  $("#theme").setAttribute("aria-label", T.theme);
-  $("#signout").textContent = T.signOut;
-  if ($("#top-signout")) $("#top-signout").textContent = T.signOut;
   $(".tagline").textContent = T.tagline;
-  $("#start-demo").textContent = T.start;
-  $("#role-title").textContent = T.who;
-  $("[data-role=admin] span:last-child").textContent = T.admin;
-  $("#role-elder").textContent = T.grand;
   $(".home-logo img").alt = brandName(LANG);
-  $("#features").setAttribute("aria-label", brandName(LANG));
+  $("#home-lang").innerHTML = pickerOptions(LANG);
+  $("#home-lang").addEventListener("change", (ev) => {
+    localStorage.setItem("familyLang", ev.target.value);
+    location.reload();
+  });
+  if (await route()) return;
+  demo = Boolean(await api("/v1/clock").catch(() => null));
+  paint();
 }
 
-const tourNames = () => ({ elder: localStorage.getItem("elderName") ?? "" });
-
-$("#start-demo").addEventListener("click", (ev) => startDemo(ev.currentTarget));
-$("#signout").addEventListener("click", signOut);
-$("#top-signout")?.addEventListener("click", signOut);
-$("#home-auth")?.addEventListener("click", (ev) => {
-  const btn = ev.target.closest("[data-auth-mode]");
-  if (!btn) return;
-  authMode = btn.dataset.authMode;
-  renderHomeAuth(null);
+$("#home-auth").addEventListener("input", (ev) => {
+  const form = ev.target.closest("form[data-form=login]");
+  if (form && ev.target.name === "who") fitWho(form);
 });
-$("#home-auth")?.addEventListener("submit", (ev) => {
-  const form = ev.target.closest("form[data-home-auth]");
+$("#home-auth").addEventListener("click", (ev) => {
+  const swap = ev.target.closest("[data-mode]");
+  if (swap) {
+    mode = swap.dataset.mode;
+    return paint();
+  }
+  const button = ev.target.closest("[data-demo]");
+  if (button) startDemo(button);
+});
+$("#home-auth").addEventListener("submit", (ev) => {
+  const form = ev.target.closest("form");
   if (!form) return;
   ev.preventDefault();
-  submitHomeAuth(form);
-});
-paintStatic();
-wireMenus();
-applyTheme("family");
-fillPicker($("#theme"), "family", LANG);
-$("#theme").addEventListener("change", (ev) => chooseTheme("family", ev.target.value));
-showAccount();
-$("#switch-role").addEventListener("click", () => showGate(true));
-$("#role-gate").addEventListener("click", (ev) => {
-  const choice = ev.target.closest("[data-role]");
-  if (choice) chooseRole(choice.dataset.role);
+  submit(form);
 });
 
-const paired = localStorage.getItem("raag.paired");
-if (paired && !localStorage.getItem(AUTH_TOKEN_KEY) && /^\/(link|kid)\//.test(paired)) location.replace(paired);
-showGate(false);
-$("#menu-help").append(helpButton(LANG, () => tour("home", HOME_TOUR, { lang: LANG, force: true, names: tourNames() })));
 boot();

@@ -4,7 +4,7 @@ const POLL_MS = 15000;
 const STARTERS_SHOWN = 4;
 const state = { asked: new Map(), stories: new Map(), loaded: new Set(), busy: false, playing: null };
 
-const base = (ctx, id) => `/v1/families/${ctx.familyId}/kids/${id}`;
+const base = (ctx, id) => ctx.kidBase ?? `/v1/families/${ctx.familyId}/kids/${id}`;
 const STATUS = { waiting: "Waiting", asked: "Asked", answered: "Answered", skipped: "Skipped" };
 
 async function load(ctx, kidId) {

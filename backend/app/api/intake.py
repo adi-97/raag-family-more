@@ -146,10 +146,13 @@ async def member_speak(family_id: int, member_id: int, body: MemberSpeakIn, sess
             kids_corner.kid_of(session, family_id, member_id)
         except kids_corner.KidError as error:
             raise HTTPException(error.status, str(error)) from error
-    text = body.text.strip()
+    return await speak_reply(body.text, (body.language or Language(member.language)).value)
+
+
+async def speak_reply(raw: str, code: str) -> Response:
+    text = raw.strip()
     if not text:
         raise HTTPException(422, "say something to read aloud")
-    code = (body.language or Language(member.language)).value
     with work_slip() as slip:
         try:
             audio = await run_in_threadpool(spoken, text, code)

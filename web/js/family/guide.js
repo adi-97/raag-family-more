@@ -11,6 +11,8 @@ const TASKS = [
   ["💰", "Note what was spent", "Open Money, then Expenses.", "expenses"],
   ["🛒", "Order something from a local shop", "Open Money, then Orders.", "orders"],
   ["👪", "Add a family member or set where they live", "Open Family, then People. Edit a member to set their time zone.", "family"],
+  ["📬", "Read and answer messages from {elder}", "Open Family, then Messages. Her messages are at the top; press Reply to answer.", "messages"],
+  ["📖", "Hear the stories {elder} told", "Open Family, then Stories.", "stories"],
   ["🔐", "Invite a caregiver or choose who sees what", "Open ☰, then Users & access.", "users"],
   ["🔔", "Get urgent alerts on your phone", "Open ☰, then Customize, and turn on phone alerts.", "settings"],
 ];

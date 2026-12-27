@@ -269,3 +269,10 @@ def test_a_question_is_never_saved_as_her_story(env):
     intake.set_extractor(FakeExtractor(intake.ExtractionResult([intake.Proposal("story", {"kind": "memory", "text": "If it rains today", "her_words": "மழை வருமா"})], set())))
     res = client.post(f"/v1/link/{token}/intake", json={"text": "இன்னைக்கு மழை வருமா?"})
     assert {(d["kind"], d["reason"]) for d in res.json()["decisions"]} == {("story", "a_question")}
+
+
+def test_a_message_to_pass_on_is_not_saved_as_her_story(env):
+    client, _, _, _, token = env
+    intake.set_extractor(FakeExtractor(intake.ExtractionResult([intake.Proposal("story", {"kind": "story", "text": "Sanjay should order food", "her_words": "sanjay ta solli food order pannanum"})], set())))
+    res = client.post(f"/v1/link/{token}/intake", json={"text": "sanjay ta solli food order pannanum avanuku message anupu"})
+    assert {(d["kind"], d["reason"]) for d in res.json()["decisions"]} == {("story", "too_short_for_a_story")}

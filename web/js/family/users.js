@@ -19,36 +19,6 @@ function inviteFromUrl() {
   return new URLSearchParams(location.search).get("invite")?.trim() || "";
 }
 
-export function authLanding(ctx) {
-  const prefill = inviteFromUrl();
-  const mode = ctx.authMode ?? (prefill ? "register" : "login");
-  return html`
-    <div class="auth-shell" style="max-width:440px">
-      <div class="card">
-        <div style="display:flex;gap:8px;margin-bottom:16px">
-          <button type="button" class="btn sm ${mode === "login" ? "primary" : ""}" data-action="auth-tab" data-mode="login">${ctx.tr("Sign in")}</button>
-          <button type="button" class="btn sm ${mode === "register" ? "primary" : ""}" data-action="auth-tab" data-mode="register">${ctx.tr("Create account")}</button>
-        </div>
-        ${mode === "login"
-          ? html`
-            <form class="form" data-form="auth-login">
-              <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
-              <label class="field full">${ctx.tr("Password")}<input name="password" type="password" placeholder="••••••••" required></label>
-              <div class="actions full"><button class="btn primary">${ctx.tr("Sign in")}</button></div>
-            </form>`
-          : html`
-            <form class="form" data-form="auth-register">
-              <label class="field full">${ctx.tr("Your name")}<input name="name" placeholder="Priya" required maxlength="120"></label>
-              <label class="field full">${ctx.tr("Email")}<input name="email" type="email" placeholder="priya@example.com" required></label>
-              <label class="field full">${ctx.tr("Password (8+ chars)")}<input name="password" type="password" minlength="8" placeholder="${ctx.tr("At least 8 characters")}" required></label>
-              <label class="field full">${ctx.tr("Language")}<select name="language">${raw(pickerOptions(ctx.lang))}</select></label>
-              <label class="field full">${ctx.tr("Invite token (optional)")}<input name="invite_code" value="${prefill}" placeholder="${ctx.tr("Leave blank to create a new family")}"></label>
-              <div class="actions full"><button class="btn primary">${ctx.tr("Create account")}</button></div>
-            </form>`}
-      </div>
-    </div>`;
-}
-
 function accountSummaryCard(ctx, me) {
   const fams = me.families ?? [];
   const editingProfile = ctx.editing === "me:profile";
@@ -181,7 +151,7 @@ function invitesCard(ctx, me, access) {
                   </div>
                   <div class="side">
                     <button class="btn sm" type="button" data-action="copy-code" data-code="${i.code}">${ctx.tr("Copy token")}</button>
-                    <button class="btn sm" type="button" data-action="copy-code" data-code="${location.origin}/family/users?invite=${encodeURIComponent(i.code)}">${ctx.tr("Copy link")}</button>
+                    <button class="btn sm" type="button" data-action="copy-code" data-code="${location.origin}/?invite=${encodeURIComponent(i.code)}">${ctx.tr("Copy link")}</button>
                     ${canManage ? html`<button class="btn sm danger" type="button" data-action="revoke-invite" data-id="${i.id}">${ctx.tr("Revoke")}</button>` : ""}
                   </div>
                 </li>`,
@@ -203,28 +173,28 @@ function joinWithCodeCard(ctx) {
     </div>`;
 }
 
-function elderLinksCard(ctx, access) {
-  const links = access.elder_links ?? [];
-  if (!links.length) return "";
+function signInIdsCard(ctx, access, ids) {
+  if (!ids.length) return "";
+  const linked = new Set((access.elder_links ?? []).map((e) => e.member_id));
   return html`
-    <div class="card tint-card-lilac">
-      <h2>👵 ${ctx.tr("Elder companion screen access")}</h2>
-      <p class="muted" style="font-size:14px;margin-bottom:10px">${ctx.tr("Parents open their screen via a private link without needing a password. Rotate the link if it was shared by mistake.")}</p>
+    <div class="card tint-card-lilac phone-signin">
+      <h2>📱 ${ctx.tr("Sign-in IDs")}</h2>
+      <p class="muted" style="font-size:14px;margin-bottom:10px">${ctx.tr("Give each grandparent and child their own ID. They type it on the Raag sign-in screen to open their screen. No password needed.")}</p>
       <ul class="rows compact">${join(
-        links.map((e) => {
-          const path = `${location.origin}/link/${e.link_token}`;
+        ids.map((m) => {
+          const elder = m.role === "elder";
           return html`
             <li class="row">
-              <div class="main">
-                <strong>${e.name}</strong>
-                <small class="code-box" style="margin-top:4px">${path}</small>
-                <div class="link-qr" data-qr="${e.member_id}" hidden></div>
-              </div>
-              <div class="side">
-                <button class="btn sm" type="button" data-action="copy-code" data-code="${path}">${ctx.tr("Copy URL")}</button>
-                <button class="btn sm" type="button" data-action="show-qr" data-member="${e.member_id}">${ctx.tr("Show QR code")}</button>
-                <button class="btn sm" type="button" data-action="rotate-link" data-member="${e.member_id}">${ctx.tr("Rotate link")}</button>
-              </div>
+              <form class="id-form" data-form="sign-in-id" data-member="${m.member_id}">
+                <label class="field"><span><strong>${m.name}</strong> · ${ctx.tr(elder ? "Grandparent" : "Kids")}</span><input name="login_id" value="${m.login_id ?? ""}" placeholder="${ctx.tr("No ID yet")}" maxlength="32" autocapitalize="none" spellcheck="false"></label>
+                <button class="btn sm primary">${ctx.tr("Save ID")}</button>
+              </form>
+              ${elder && linked.has(m.member_id) ? html`
+                <div class="side">
+                  <button class="btn sm" type="button" data-action="show-qr" data-member="${m.member_id}">${ctx.tr("Show QR code")}</button>
+                  <button class="btn sm danger" type="button" data-action="rotate-link" data-member="${m.member_id}">${ctx.tr("Sign out her old phone")}</button>
+                </div>
+                <div class="link-qr" data-qr="${m.member_id}" hidden></div>` : ""}
             </li>`;
         }),
       )}</ul>
@@ -252,20 +222,6 @@ function sessionsCard(ctx, sessions) {
     </div>`;
 }
 
-async function applyAuthResult(ctx, res) {
-  localStorage.setItem(AUTH_TOKEN_KEY, res.token);
-  ctx.authUser = res.user;
-  ctx.authMode = null;
-  const fams = res.user?.families ?? [];
-  const active = fams.find((f) => f.family_id === ctx.familyId) ?? fams[0] ?? null;
-  if (active?.family_id) {
-    ctx.familyId = active.family_id;
-    localStorage.setItem("familyId", String(active.family_id));
-  }
-  ctx.extra = {};
-  return active?.elder_link ?? null;
-}
-
 export default {
   id: "users",
   label: "Users & access",
@@ -288,18 +244,22 @@ export default {
     const access = ctx.familyId
       ? await ctx.api(`/v1/families/${ctx.familyId}/users`).catch(() => ({ claimed: false, users: [], invites: [], elder_links: [] }))
       : { claimed: false, users: [], invites: [], elder_links: [] };
-    return { me, sessions, access };
+    const ids = ctx.familyId && me ? await ctx.api(`/v1/families/${ctx.familyId}/sign-in-ids`).catch(() => []) : [];
+    return { me, sessions, access, ids };
   },
   render(ctx) {
     const info = ctx.extra.users ?? {};
-    if (!info.me) return authLanding(ctx);
+    if (!info.me) {
+      location.replace("/");
+      return "";
+    }
     return html`
       <div class="grid">
         ${accountSummaryCard(ctx, info.me)}
         <div class="cols">
           <div class="grid">
             ${familyAccessCard(ctx, info.me, info.access ?? {})}
-            ${elderLinksCard(ctx, info.access ?? {})}
+            ${signInIdsCard(ctx, info.access ?? {}, info.ids ?? [])}
             ${sessionsCard(ctx, info.sessions ?? [])}
           </div>
           <div class="grid">
@@ -310,10 +270,6 @@ export default {
       </div>`;
   },
   actions: {
-    "auth-tab"(ctx, d) {
-      ctx.authMode = d.mode;
-      ctx.render();
-    },
     "user-edit"(ctx, d) {
       ctx.editing = d.key;
       ctx.render();
@@ -333,7 +289,7 @@ export default {
         ctx.data = null;
         ctx.extra = {};
       }, ctx.tr("Signed out."), btn);
-      ctx.go("home");
+      location.replace("/");
     },
     "switch-family"(ctx, d) {
       ctx.familyId = Number(d.id);
@@ -383,54 +339,10 @@ export default {
         const res = await ctx.api(`/v1/families/${ctx.familyId}/members/${d.member}/rotate_link`, { method: "POST" });
         if (res?.link_token) localStorage.setItem("elderToken", res.link_token);
         delete ctx.extra.users;
-      }, ctx.tr("Companion link rotated."), btn);
+      }, ctx.tr("Her old phone is signed out. She can sign in again with her ID."), btn);
     },
   },
   forms: {
-    async "auth-login"(ctx, f, form) {
-      let ok = false;
-      let elderLink = null;
-      await ctx.run(async () => {
-        const res = await ctx.api("/v1/auth/login", {
-          method: "POST",
-          body: { email: f.get("email"), password: f.get("password") },
-        });
-        elderLink = await applyAuthResult(ctx, res);
-        form.reset();
-        ok = true;
-      }, ctx.tr("Signed in."));
-      if (ok) {
-        if (elderLink) location.assign(elderLink);
-        else ctx.go("home");
-      }
-    },
-    async "auth-register"(ctx, f, form) {
-      let ok = false;
-      let elderLink = null;
-      await ctx.run(async () => {
-        const code = String(f.get("invite_code") || "").trim() || null;
-        const res = await ctx.api("/v1/auth/register", {
-          method: "POST",
-          body: {
-            name: f.get("name"),
-            email: f.get("email"),
-            password: f.get("password"),
-            language: f.get("language"),
-            phone: String(f.get("phone") || "").trim() || null,
-            claim_family_id: ctx.familyId,
-            invite_code: code,
-          },
-        });
-        elderLink = await applyAuthResult(ctx, res);
-        form.reset();
-        ctx.setLanguage(res.user?.language);
-        ok = true;
-      }, ctx.tr("Account created."));
-      if (ok) {
-        if (elderLink) location.assign(elderLink);
-        else ctx.go("home");
-      }
-    },
     "profile-save"(ctx, f) {
       ctx.run(async () => {
         const res = await ctx.api("/v1/auth/me", {
@@ -453,6 +365,20 @@ export default {
         form.reset();
         delete ctx.extra.users;
       }, ctx.tr("Password updated."));
+    },
+    async "sign-in-id"(ctx, f, form) {
+      const btn = form.querySelector(".btn.primary");
+      btn?.classList.add("busy");
+      try {
+        await ctx.api(`/v1/families/${ctx.familyId}/members/${form.dataset.member}/sign-in-id`, { method: "PUT", body: { login_id: String(f.get("login_id") || "").trim() || null } });
+        ctx.toast(ctx.tr("Sign-in ID saved."));
+        delete ctx.extra.users;
+        ctx.refresh();
+      } catch (err) {
+        ctx.toast(ctx.tr(err.message));
+      } finally {
+        btn?.classList.remove("busy");
+      }
     },
     "invite-create"(ctx, f, form) {
       ctx.run(async () => {

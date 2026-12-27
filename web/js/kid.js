@@ -1,5 +1,5 @@
 import { $, api, fill, toast } from "./lib.js";
-import { storedLanguage } from "./languages.js";
+import { pick, storedLanguage } from "./languages.js";
 import { KEYED, translated } from "./family/catalog.js";
 import { applyTheme, wearClasses } from "./themes.js";
 import kids from "./family/kids.js";
@@ -42,6 +42,7 @@ const ctx = {
     }
   },
 };
+window.__raagCtx = ctx;
 
 function dress() {
   const classes = kids.themeClasses?.(ctx);
@@ -64,19 +65,29 @@ async function load() {
 async function start() {
   view = await api(`/v1/kid/${token}`).catch(() => null);
   if (!view) {
-    localStorage.removeItem("raag.paired");
-    location.replace("/login/kid");
+    localStorage.removeItem("raag.device");
+    location.replace("/");
     return;
   }
-  localStorage.setItem("raag.paired", location.pathname);
+  localStorage.setItem("raag.device", location.pathname);
   ctx.familyId = view.family_id;
+  ctx.kidBase = `/v1/kid/${token}/corner`;
   ctx.lang = storedLanguage("familyLang", view.language);
   ctx.t = keyed(ctx.lang);
+  $("#kid-signout").textContent = pick(SIGN_OUT, ctx.lang);
   ctx.data = { members: [view.child], settings: view.settings };
   await load();
 }
 
+const SIGN_OUT = ["Sign out", "வெளியேறு", "साइन आउट", "സൈൻ ഔട്ട്", "সাইন আউট", "સાઇન આઉટ", "ಸೈನ್ ಔಟ್", "साइन आउट", "ସାଇନ୍ ଆଉଟ୍", "ਸਾਈਨ ਆਊਟ", "సైన్ అవుట్"];
+
+function signOut() {
+  localStorage.removeItem("raag.device");
+  location.replace("/");
+}
+
 document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#kid-signout")) return signOut();
   const b = ev.target.closest("button, a[data-action]");
   const action = b?.dataset.action && kids.actions?.[b.dataset.action];
   if (action) {
