@@ -7,7 +7,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from app.model_log import record, watched
-from app.services.agent import NullDecider, NullPlanner, ToolCall, parse_call, set_decider, set_planner
+from app.services.agent import NullCompanion, NullDecider, NullPlanner, ToolCall, parse_call, set_companion, set_decider, set_planner
 from app.services.hearing import NullSpeaker, NullTranscriber, audio_kind, set_speaker, set_transcriber
 from app.services.kids_corner import NullRewriter, set_rewriter
 from app.services.intake import ExtractionResult, NullExtractor, parse_extraction, set_extractor
@@ -19,6 +19,7 @@ from app.services.translation import NullIdentifier, NullTranslator, set_identif
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 PLANNER_MODEL = "sarvam-105b"
+CHAT_MODEL = "sarvam-105b-conversations"
 STT_MODEL = "saaras:v4"
 TRANSLATE_MODEL = "sarvam-translate:v1"
 TRANSLATE_CACHE = 256
@@ -112,6 +113,25 @@ class SarvamPlanner(_SarvamClient):
         if call is None:
             record(self.model, "plan", "no_tool_call", said=text, finish=finish)
         return call
+
+
+class SarvamCompanion(_SarvamClient):
+    DEFAULT_MODEL = CHAT_MODEL
+
+    def talk(self, system: str, messages: list[dict]) -> str | None:
+        with watched(self.model, "talk", said=messages[-1]["content"] if messages else ""):
+            response = self.client.chat.completions(
+                model=self.model,
+                messages=[{"role": "system", "content": system}, *messages],
+                reasoning_effort="low",
+                max_tokens=700,
+            )
+        choice = response.choices[0]
+        content = (choice.message.content or "").strip()
+        if not content or choice.finish_reason == "length":
+            record(self.model, "talk", "empty" if not content else "cut_off", said=messages[-1]["content"] if messages else "", finish=choice.finish_reason)
+            return None
+        return content
 
 
 class SarvamTranscriber(_SarvamClient):
@@ -296,6 +316,7 @@ def configure() -> bool:
     enabled = bool(key) and os.environ.get("SARVAM_AGENT", "1") == "1"
     set_planner(SarvamPlanner(key) if enabled else NullPlanner())
     set_decider(SarvamDecider(key) if enabled else NullDecider())
+    set_companion(SarvamCompanion(key) if enabled else NullCompanion())
     set_identifier(SarvamIdentifier(key) if enabled else NullIdentifier())
     set_transcriber(SarvamTranscriber(key) if enabled else NullTranscriber())
     set_speaker(SarvamSpeaker(key) if enabled else NullSpeaker())

@@ -248,3 +248,7 @@ body.theme-ocean .card, body.theme-ocean .tile, body.theme-ocean .hub-card { bor
 @keyframes ocean-waves { from { background-position: 0 100%, 200px 100%; } to { background-position: 800px 100%, -600px 100%; } }
 body.castle-world, body.theme-garden, body.theme-chalk, body.theme-ocean { position: relative; z-index: 0; }
 @media (prefers-reduced-motion: reduce) { body.theme-chalk::before, body.theme-ocean::before, body.theme-ocean::after { animation: none; } }
+body.castle-world .menu-panel { color: #2c3846; }
+body.castle-world .menu-panel .menu-label { color: #5a4a32; opacity: 1; }
+body.castle-world.family .sub-pill.on { background: var(--gold); border-color: var(--gold); color: #2c2412; }
+body.castle-world.theme-night.family .section-banner h2, body.castle-world.theme-night.family .section-banner p { color: #f6efe1; }

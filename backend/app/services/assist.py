@@ -12,20 +12,24 @@ from app.services.kids import grandparent_word
 
 REPLY_LIMIT = 400
 SCREENS = {
-    "activity": "Family activity: one live timeline of {elder}'s updates, needs, expenses, alerts and messages. Type or speak an update at the top.",
-    "home": "Home: the family hub with every section as a tile.",
-    "today": "Today: whether everyone is okay, open alerts, approvals waiting and the family calendar.",
-    "calls": "Calls to parents: Raag's reminder calls, call history, consent, 'Speak as {elder}' and the Call & Log button.",
-    "reminders": "Reminders: add or change medicine, bill, kids and family reminders. Press 'Add reminder', pick who it is for, the time and how often.",
-    "medical": "Medical records: {elder}'s health profile, medicines (add with 'Add medicine'), BP and sugar charts, visits and doctor booking links.",
-    "bills": "House bills: electricity, water, gas, internet and insurance due dates with pay links. Mark a bill paid with 'Paid'.",
-    "expenses": "Expenses: money spent for {elder} this month, including cash she mentions on calls.",
-    "orders": "Needs & orders: things {elder} needs, who is getting them, and shop orders that wait for family approval.",
-    "family": "Family: members, their languages and phone numbers, postcards and {elder}'s stories.",
-    "kids": "Kids: the grandchildren's corner with {kids_word} postcards, tasks and stars, riddles and a word a day.",
-    "applinks": "Apps: the payment, pharmacy and doctor apps Raag opens for you.",
-    "users": "Users & access: sign in, invite family members and choose who can see what.",
-    "settings": "Customize: nicknames for {elder}, what the grandkids call her, the assistant's name, the hub title and default themes.",
+    "home": "Home: what {elder} is doing now, what needs you, and the five sections.",
+    "today": "Home, then Today: whether everyone is okay, open alerts, approvals waiting and the family calendar.",
+    "medicines": "Health, then Medicines: every medicine for {elder} and the family, with its times, tablet count, refills and restock orders. Add one with 'Add a medicine', change one with 'Edit', stop it with 'Stop'.",
+    "records": "Health, then Papers: upload a photo or PDF of a prescription or lab report; Raag reads it and its medicines can be added in one tap.",
+    "medical": "Health, then Readings: {elder}'s health profile, BP and sugar readings and charts, doctor visits and notes, and doctor booking links.",
+    "calls": "Calls: Raag's reminder calls, call history with a short summary of each, consent, 'Speak as {elder}' and the Call & Log button.",
+    "activity": "Calls, then Family activity: one timeline of {elder}'s updates, needs, expenses, alerts and messages. Type or speak an update at the top.",
+    "reminders": "Calls, then Reminders: daily calls and reminders for {elder} and the family. Press 'Add reminder', pick who, the time and how often.",
+    "bills": "Money, then Bills: electricity, water, gas, internet and insurance due dates with pay links. Mark a bill paid with 'Paid'.",
+    "expenses": "Money, then Expenses: money spent for {elder} this month, including cash she mentions on calls.",
+    "orders": "Money, then Orders: things {elder} needs, who is getting them, and shop orders that wait for family approval.",
+    "family": "Family, then People: members, their languages, phone numbers and time zones, postcards and {elder}'s stories.",
+    "kids": "Family, then Kids: the grandchildren's corner with {kids_word} postcards, tasks and stars, riddles and a word a day.",
+    "pets": "Family, then Pets: feeding, walks, vet visits and plant watering.",
+    "applinks": "Family, then Apps: the payment, pharmacy and doctor apps Raag opens for you.",
+    "guide": "☰, then Guide: how to do each thing in Raag, with a button to go there.",
+    "users": "☰, then Users & access: sign in, invite family members and choose who can see what.",
+    "settings": "☰, then Customize: nicknames for {elder}, what the grandkids call her, the assistant's name, the hub title, themes and phone alerts.",
 }
 
 
@@ -57,7 +61,7 @@ def system_prompt(member: Member, screen: str | None, language: str, names: dict
     return (
         f"You are {names['assistant']}, Raag's assistant inside the family app, talking with {member.name}, who looks after {names['elder']}, their elderly parent. "
         f"{here}The app's screens: {guide} "
-        "Use exactly one tool. If they report something that happened, use record_update. If they ask how to do something, use answer and name the screen and button. "
+        "Use exactly one tool. If they report something that happened, use record_update. If they ask how to do something, use answer and name the section, the tab and the button, as in 'Health, then Medicines, then Add a medicine'. "
         "If they want to see something, use open_screen. Never invent features that are not listed, never give medical or money advice, "
         f"and reply in {tongue}, briefly."
     )

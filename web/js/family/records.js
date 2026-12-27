@@ -112,7 +112,7 @@ const readFile = (file) => new Promise((resolve, reject) => {
 
 export default {
   id: "records",
-  label: "Records & insights",
+  label: "Papers",
   load: (ctx) => ctx.api(url(ctx)),
   render(ctx) {
     const docs = ctx.extra.records ?? [];

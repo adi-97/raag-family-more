@@ -322,6 +322,14 @@ def test_sarvam_can_raise_an_emergency_from_her_words(client, home):
     use(ToolCall("emergency", {"her_words": "என் கால் சுளுக்கிடுச்சு எழுந்திருக்க முடியல"}))
     r = say("என் கால் சுளுக்கிடுச்சு எழுந்திருக்க முடியல")
     assert "112" in r["reply"]
+    use(ToolCall("emergency", {"her_words": "எனக்கு ஒரு மாதிரி இருக்கு"}))
+    assert "அடிபட்டிருக்கா" in say("எனக்கு ஒரு மாதிரி இருக்கு")["reply"]
+    use(ToolCall("reply", {"text": "சரி."}))
+    assert "112" in say("ஆமா")["reply"]
+    use(ToolCall("emergency", {"her_words": "சித்திரை திருவிழா அப்போ ரொம்ப கூட்டமா இருக்கும்"}))
+    assert "அடிபட்டிருக்கா" in say("சித்திரை திருவிழா அப்போ ரொம்ப கூட்டமா இருக்கும்")["reply"]
+    use(ToolCall("reply", {"text": "சரி அம்மா."}))
+    assert "112" not in say("இல்ல, நல்லா தான் இருக்கேன்")["reply"]
     use(ToolCall("emergency", {"her_words": "made up"}))
     assert "112" not in say("இன்னிக்கு நல்ல வெயில்")["reply"]
 

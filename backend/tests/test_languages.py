@@ -117,6 +117,6 @@ def test_localised_replies_fill_their_placeholders():
     from app.services.lines import LINES, line
 
     for key, table in LINES.items():
-        fields = {"name": "Priya", "parts": "x", "elder": "Amma"}
+        fields = {"name": "Priya", "parts": "x", "elder": "Amma", "time": "6:30 PM", "text": "hello"}
         for language in Language:
             assert "{" not in line(key, language, **fields), (key, language)

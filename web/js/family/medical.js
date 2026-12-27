@@ -53,39 +53,6 @@ function profileCard(ctx, data) {
     <div class="card-actions"><button class="btn sm" data-action="edit" data-key="profile">${ctx.tr(filled.length ? "Edit profile" : "Add profile")}</button></div>`;
 }
 
-function medicineRow(ctx, m) {
-  const key = `medicine:${m.id}`;
-  if (isEditing(ctx, key)) {
-    return html`<li class="row editing"><form class="form" data-form="medicine-edit" data-id="${m.id}">
-      <label class="field">${ctx.tr("Medicine")}<input name="name" value="${m.name}" required></label>
-      <label class="field">${ctx.tr("When")}<input name="instructions" value="${m.instructions ?? ""}" placeholder="${ctx.tr("after breakfast")}"></label>
-      <label class="field">${ctx.tr("Times")}<input name="times" value="${(m.times ?? []).join(", ")}" placeholder="09:00, 21:00" required></label>
-      ${editActions()}
-    </form></li>`;
-  }
-  const buttons = m.active
-    ? html`<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${deleteButton(ctx, key, "Stop")}`
-    : html`<button class="btn sm" data-action="restart-medicine" data-id="${m.id}">${ctx.tr("Restart")}</button>${deleteButton(ctx, `purge:${m.id}`, "Delete for good")}`;
-  return html`<li class="row ${m.active ? "" : "paused"}">
-    <div class="main"><strong>💊 ${m.name}</strong><small>${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}${m.active ? "" : ` · ${ctx.tr("stopped")}`}</small></div>
-    <div class="side wrap">${buttons}</div>
-  </li>`;
-}
-
-function medicinesCard(ctx, data, member) {
-  const rows = data.medicines ?? [];
-  return html`
-    ${rows.length ? html`<ul class="rows">${join(rows.map((m) => medicineRow(ctx, m)))}</ul>` : empty(ctx.tr("No medicines yet."))}
-    <details class="add" ${rows.length ? "" : "open"}><summary>+ ${ctx.tr("Add a medicine")}</summary>
-      <form class="form" data-form="medicine-add">
-        <label class="field">${ctx.tr("Medicine")}<input name="name" placeholder="Amlodipine 5 mg" required></label>
-        <label class="field">${ctx.tr("When")}<input name="instructions" placeholder="${ctx.tr("after breakfast")}"></label>
-        <label class="field">${ctx.tr("Times")}<input name="times" placeholder="09:00, 21:00" required></label>
-        <div class="actions"><button class="btn primary sm">${ctx.tr("Add medicine")}</button><small class="muted">${ctx.tr(member.role === "elder" ? "She gets a call at these times." : "A notification at these times.")}</small></div>
-      </form>
-    </details>`;
-}
-
 function vitalChart(ctx, kind, readings) {
   const cfg = READINGS[kind];
   const rows = readings.filter((r) => r.kind === kind);
@@ -203,11 +170,10 @@ function body(f, keys) {
   return Object.fromEntries(keys.map((k) => [k, (f.get(k) ?? "").toString().trim() || null]));
 }
 
-const timesOf = (f) => String(f.get("times")).split(",").map((t) => t.trim()).filter(Boolean).map((t) => t.padStart(5, "0"));
 
 export default {
   id: "medical",
-  label: "Medical records",
+  label: "Profile & readings",
   load(ctx) {
     const member = selected(ctx);
     if (!member) return Promise.resolve({});
@@ -225,10 +191,9 @@ export default {
         <div class="grid">
           <div class="card"><h2>🩺 ${ctx.tr("Health profile")} <small>${nameOf(member)}</small></h2>${profileCard(ctx, data)}</div>
           <div class="card"><h2>📈 ${ctx.tr("Readings")} ${(data.readings ?? []).length ? html`<button class="btn sm" type="button" data-action="download-csv">⬇ ${ctx.tr("Download CSV")}</button>` : ""}</h2>${readingsCard(ctx, data)}</div>
-          <div class="card"><h2>🗂️ ${ctx.tr("Visits, reports & prescriptions")}</h2>${recordsCard(ctx, data)}</div>
         </div>
-        <div class="grid sticky">
-          <div class="card"><h2><span>💊 ${ctx.tr("Medicines")}</span><a class="btn sm" href="/family/medicines" data-tab="medicines">${ctx.tr("Stock & refills →")}</a></h2>${medicinesCard(ctx, data, member)}</div>
+        <div class="grid">
+          <div class="card"><h2>🗂️ ${ctx.tr("Doctor visits & notes")}</h2>${recordsCard(ctx, data)}<p class="muted"><small>📄 ${ctx.tr("Prescriptions and lab reports live in Papers.")} <a href="/family/records" data-tab="records">${ctx.tr("Open Papers →")}</a> · <a href="/family/medicines" data-tab="medicines">💊 ${ctx.tr("Medicines →")}</a></small></p></div>
         </div>
       </div>`;
   },
@@ -253,20 +218,10 @@ export default {
     "download-csv"(ctx) {
       downloadReadingsCsv(ctx);
     },
-    "restart-medicine"(ctx, d, b) {
-      ctx.confirming = null;
-      ctx.run(() => ctx.api(`${base(ctx)}/medicines/${d.id}`, { method: "PATCH", body: { active: true } }), ctx.tr("Medicine restarted. Reminders are active again."), b);
-    },
     delete(ctx, d, b) {
-      const [kind, id] = d.key.split(":");
-      const path = kind === "medicine" ? `medicines/${id}` : kind === "purge" ? `medicines/${id}/purge` : `medical/records/${id}`;
-      const msg = kind === "medicine"
-        ? "Medicine stopped. No more reminders for it."
-        : kind === "purge"
-          ? "Medicine deleted."
-          : "Record removed.";
+      const id = d.key.split(":")[1];
       ctx.confirming = null;
-      ctx.run(() => ctx.api(`${base(ctx)}/${path}`, { method: "DELETE" }), ctx.tr(msg), b);
+      ctx.run(() => ctx.api(`${base(ctx)}/medical/records/${id}`, { method: "DELETE" }), ctx.tr("Record removed."), b);
     },
   },
   forms: {
@@ -277,21 +232,6 @@ export default {
         await ctx.api(`${base(ctx)}/members/${ctx.medicalMember}/medical/profile`, { method: "PUT", body: values });
         ctx.editing = null;
       }, ctx.tr("Profile saved."));
-    },
-    "medicine-add"(ctx, f, form) {
-      ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: ctx.medicalMember, name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
-        form.reset();
-        delete ctx.extra.medicines;
-        await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
-      }, ctx.tr("Medicine added. Reminders are set."));
-    },
-    "medicine-edit"(ctx, f, form) {
-      ctx.run(async () => {
-        await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}`, { method: "PATCH", body: { name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
-        delete ctx.extra.medicines;
-        ctx.editing = null;
-      }, ctx.tr("Medicine updated. Reminder times changed."));
     },
     reading(ctx, f, form) {
       const kind = f.get("kind");

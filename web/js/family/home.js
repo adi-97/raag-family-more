@@ -180,41 +180,30 @@ function needsYouSection(ctx) {
     </section>`;
 }
 
-function pillarCard(ctx, tab) {
-  const icon = ctx.tabIcons?.[tab.id] ?? "";
-  const title = ctx.t[tab.id] ?? ctx.tr(tab.label);
-  const desc = ctx.tr(ctx.tabDesc?.[tab.id] ?? "");
+function sectionCard(ctx, sec) {
+  const first = sec.tabs[0];
   return html`
-    <a class="hub-card" href="/family/${tab.id}" data-tab="${tab.id}">
-      <div class="hub-card-top">
-        <span class="hub-ico" aria-hidden="true">${icon}</span>
-      </div>
+    <div class="hub-card hub-section">
+      <a class="hub-card-top" href="/family/${first.id}" data-tab="${first.id}">
+        <span class="hub-ico" aria-hidden="true">${sec.icon}</span>
+        <h3>${ctx.tr(sec.label)}</h3>
+      </a>
       <div class="hub-card-body">
-        <h3>${title}</h3>
-        <p>${desc}</p>
+        ${join(sec.tabs.map((t) => html`<a class="sub-pill" href="/family/${t.id}" data-tab="${t.id}">${ctx.pill(t)}</a>`))}
       </div>
-    </a>`;
+    </div>`;
 }
 
 function pillarsSection(ctx) {
-  const pillars = ctx.pillars ?? [];
+  const sections = (ctx.sections ?? []).slice(1);
   return html`
     <section class="hub-group">
       <header class="hub-group-head">
         <h2><span class="hub-step">3</span> ${ctx.tr("All sections")}</h2>
+        <a class="btn sm" href="/family/guide" data-tab="guide">🧭 ${ctx.tr("Guide")}</a>
       </header>
-      <div class="hub-pillars">
-        ${join(
-          pillars.map(
-            (p) => html`
-              <div class="hub-pillar-block">
-                <h3 class="hub-pillar-title">${ctx.t[p.key] ?? ctx.tr(p.key)}</h3>
-                <div class="hub-grid ${p.tabs.length === 2 ? "two" : ""}">
-                  ${join(p.tabs.map((t) => pillarCard(ctx, t)))}
-                </div>
-              </div>`,
-          ),
-        )}
+      <div class="hub-grid hub-sections">
+        ${join(sections.map((sec) => sectionCard(ctx, sec)))}
       </div>
     </section>`;
 }

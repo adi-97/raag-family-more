@@ -35,8 +35,8 @@ def test_help_answers_come_from_the_model(env):
 
 def test_open_screen_only_goes_to_a_real_screen(env):
     ask, _, _ = env
-    agent.set_planner(FakePlanner(ToolCall("open_screen", {"screen": "medical", "reply": "Opening medical records."})))
-    assert ask("Priya", "show Amma's medicines").json()["open"] == "medical"
+    agent.set_planner(FakePlanner(ToolCall("open_screen", {"screen": "medicines", "reply": "Opening medicines."})))
+    assert ask("Priya", "show Amma's medicines").json()["open"] == "medicines"
     agent.set_planner(FakePlanner(ToolCall("open_screen", {"screen": "settings/admin", "reply": "Opening."})))
     assert ask("Priya", "open the admin panel").json().get("open") != "settings/admin"
 
@@ -58,3 +58,12 @@ def test_updates_are_saved_without_the_model(env):
 def test_children_cannot_use_the_helper(env):
     ask, _, _ = env
     assert ask("Arjun", "hello").status_code == 422
+
+
+def test_the_helper_knows_every_tab_the_app_has():
+    import re
+    from pathlib import Path
+    from app.services.assist import SCREENS
+    web = Path(__file__).resolve().parents[2] / "web" / "js" / "family"
+    ids = {m.group(1) for f in web.glob("*.js") for m in re.finditer(r'^  id: "(\w+)",', f.read_text(encoding="utf-8"), re.M)}
+    assert ids == set(SCREENS)

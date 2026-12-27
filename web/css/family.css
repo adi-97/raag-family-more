@@ -630,7 +630,7 @@ body.family .assist-form input { flex: 1; min-width: 0; padding: 10px 12px; bord
 body.family .assist-form button { padding: 0 14px; border: 0; border-radius: 10px; background: #1e5b46; color: #f6efe1; font: inherit; cursor: pointer; }
 body.family .assist-form .assist-mic { background: #ece3cf; color: #2c3846; }
 body.family .assist-form .assist-mic.live { background: #e9a93a; animation: castle-sway .8s ease-in-out infinite; }
-@media (max-width: 640px) { body.family .assist { right: 12px; bottom: 12px; } }
+@media (max-width: 640px) { body.family .assist { right: 12px; bottom: 84px; } }
 .link-qr { display: grid; justify-items: start; gap: 6px; margin-top: 10px; }
 .link-qr svg { width: 180px; height: 180px; border-radius: 10px; }
 .link-qr small { max-width: 320px; color: var(--muted, #5b6472); }
@@ -796,3 +796,48 @@ body.family .row.med-stock-row.low { background: #fff9f8; border: 1.5px solid #f
 .med-inline-label input { width: 108px; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line-strong); font: inherit; }
 
 .good-time span { display: block; }
+
+body.family .page { padding-bottom: 110px; }
+.section-bar {
+  position: fixed; inset: auto 0 0 0; z-index: 50; display: flex; justify-content: space-between; gap: 4px;
+  background: var(--surface); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, .06);
+}
+.section-bar[hidden] { display: none; }
+.sec-btn {
+  flex: 1 1 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: 12px; color: var(--ink); text-decoration: none; cursor: pointer; font-size: 22px; list-style: none;
+}
+.sec-btn::-webkit-details-marker { display: none; }
+.sec-btn small { font-size: 13px; font-weight: 700; }
+.sec-btn:hover { background: var(--tint-blue); }
+.sec-btn.on { background: var(--tint-blue); color: var(--brand); }
+.section-bar .sec-more { flex: 1 1 0; position: relative; margin: 0; display: flex; }
+.section-bar .sec-more > summary { flex: 1; }
+.sec-more .sec-btn { max-width: none; }
+.sec-more .menu-panel { position: absolute; right: 0; bottom: calc(100% + 8px); top: auto; display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+.sub-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.sub-pill {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border-radius: 999px;
+  border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 15px;
+}
+.sub-pill:hover { border-color: #c4d3f6; color: var(--brand); }
+.sub-pill.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.hub-section .hub-card-top { justify-content: flex-start; text-decoration: none; color: var(--ink); }
+.hub-section .hub-card-top h3 { font-size: 18px; font-weight: 700; }
+.hub-section .hub-card-body { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.hub-grid.hub-sections { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1080px) { .hub-grid.hub-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .hub-grid.hub-sections { grid-template-columns: 1fr; } }
+.hub-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.guide-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.guide-item { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.guide-ico { font-size: 24px; }
+.guide-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+body.family .assist { bottom: 90px; }
+.inline-form { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.inline-form .field { margin: 0; }
+.row.alert.video { flex-wrap: wrap; }
+.row.alert.video .main { flex: 1 1 100%; }
+.row.alert.video .side { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; max-width: 100%; gap: 8px; }
+.row.alert.video .inline-form input { width: 130px; }
