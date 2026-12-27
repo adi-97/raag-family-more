@@ -67,6 +67,7 @@ ROUTER_MODULES = [
     "app.api.video",
     "app.api.greet",
     "app.api.due_now",
+    "app.api.pairing",
 ]
 
 _loaded: list = []

@@ -89,3 +89,9 @@ body.gated { overflow: hidden; }
   display: flex;
   gap: 8px;
 }
+.home-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.home-who-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 72px; padding: 12px; border-radius: 16px; background: #fff; border: 2px solid #d6e6dc; font-size: 19px; font-weight: 800; color: inherit; text-decoration: none; }
+.home-who-btn span { font-size: 34px; }
+.home-who-btn:hover, .home-who-btn:focus-visible { border-color: #2f8a63; background: #f1faf4; }
+.home-auth-title { font-size: 18px; margin: 4px 0 10px; }
+@media (max-width: 480px) { .home-who { grid-template-columns: 1fr; } }
