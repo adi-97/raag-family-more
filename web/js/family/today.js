@@ -43,14 +43,26 @@ function helpLines(ctx) {
     <small class="muted">${ctx.tr("Check numbers and hours on the official sites")}</small></div>`;
 }
 
+function videoReply(ctx, a, me) {
+  const elder = ctx.data.members.find((m) => m.id === a.member_id);
+  const digits = String(elder?.phone ?? "").replace(/\D/g, "");
+  return html`
+    ${digits ? html`<a class="btn sm" href="https://wa.me/${digits}" target="_blank" rel="noopener">💬 ${ctx.tr("Open WhatsApp")}</a>` : ""}
+    <button class="btn sm primary" data-action="video-now" data-id="${a.id}" data-by="${me?.id}">📹 ${ctx.tr("I'm calling on WhatsApp now")}</button>
+    <form class="inline-form" data-form="video-later" data-id="${a.id}" data-by="${me?.id}">
+      <label class="field">${ctx.tr("I'll be free at (your time)")}<input type="time" name="at" required></label>
+      <button class="btn sm" type="submit">${ctx.tr("Tell her")}</button>
+    </form>`;
+}
+
 function alerts(ctx) {
   const rows = ctx.data.alerts.slice(0, 8);
   if (!rows.length) return empty(ctx.tr("No alerts. All calm."));
   const me = ctx.owner();
   return html`<ul class="rows">${join(rows.map((a) => html`
-    <li class="row alert ${a.level} ${a.handled_by ? "done" : ""}">
+    <li class="row alert ${a.level} ${a.kind === "video_call" ? "video" : ""} ${a.handled_by ? "done" : ""}">
       <div class="main"><strong>${ctx.tr(LEVEL[a.level] ?? a.level)}</strong> · <span class="muted">${clock(a.created_at_ist)}</span><small style="color:var(--ink)">${a.text}</small>${a.assigned_to && !a.handled_by ? html`<small class="muted">${ctx.tr("For {name}", { name: a.assigned_to })}</small>` : ""}</div>
-      <div class="side">${a.handled_by ? html`<small class="muted">${ctx.tr("{name} has it", { name: a.handled_by })}</small>` : html`${a.resource?.number ? html`<a class="btn sm" href="tel:${a.resource.number}" aria-label="${ctx.tr("Call {name}", { name: a.resource.name })}">📞 ${a.resource.number}</a>` : ""}<button class="btn sm" data-action="handle" data-id="${a.id}" data-by="${me?.id}">${ctx.tr("I'll handle it")}</button>`}</div>
+      <div class="side">${a.handled_by ? html`<small class="muted">${ctx.tr("{name} has it", { name: a.handled_by })}</small>` : a.kind === "video_call" ? videoReply(ctx, a, me) : html`${a.resource?.number ? html`<a class="btn sm" href="tel:${a.resource.number}" aria-label="${ctx.tr("Call {name}", { name: a.resource.name })}">📞 ${a.resource.number}</a>` : ""}<button class="btn sm" data-action="handle" data-id="${a.id}" data-by="${me?.id}">${ctx.tr("I'll handle it")}</button>`}</div>
     </li>`))}</ul>`;
 }
 
@@ -236,6 +248,9 @@ export default {
       <div class="card calendar-card wide-card"><h2>📅 ${ctx.tr("Family calendar")} <small>${ctx.tr("Every reminder, bill and appointment")}</small></h2>${calendar(ctx)}</div>`;
   },
   forms: {
+    "video-later"(ctx, f, form) {
+      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/alerts/${form.dataset.id}/video-reply`, { method: "POST", body: { member_id: Number(form.dataset.by), at: f.get("at") } }), ctx.tr("Told her. Raag will remind her a few minutes before."));
+    },
     "todo-add"(ctx, f, form) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/members/${form.dataset.elder}/todos`, { method: "POST", body: { text: f.get("text"), added_by_id: ctx.owner()?.id } }), ctx.tr("Added to her list."));
     },
@@ -276,6 +291,9 @@ export default {
     },
     "todo-remove"(ctx, d) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/todos/${d.id}`, { method: "DELETE" }));
+    },
+    "video-now"(ctx, d) {
+      ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/alerts/${d.id}/video-reply`, { method: "POST", body: { member_id: Number(d.by) } }), ctx.tr("Told her you are calling now."));
     },
     handle(ctx, d) {
       ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/alerts/${d.id}/handle?member_id=${d.by}`, { method: "POST" }), ctx.tr("It's yours. Everyone else can see that."));

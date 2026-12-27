@@ -163,7 +163,7 @@ function messageItems() {
   return [
     ...greetingItems(),
     ...state.postcards.map((p) => ({
-      mark: p.kind === "milestone" ? "🌟" : p.kind === "health" ? "🩺" : "",
+      mark: p.kind === "milestone" ? "🌟" : p.kind === "health" ? "🩺" : p.kind === "video" ? "📹" : "",
       from: localName(state.lang, p.from),
       text: (p.audio_seconds && p.original_text === "🎤" ? `🎙️ ${p.audio_seconds}s` : localMessage(state.lang, p.text || p.original_text)),
       voice: p.audio_seconds ? p.id : null,
@@ -327,7 +327,24 @@ async function load() {
   state.postcards = Array.isArray(postcards) ? postcards : postcards.postcards ?? [];
   renderMessages();
   tour("elder", ELDER_TOUR, { lang: state.lang, names: tourNames() });
-  mountSneham().greet();
+  greetHer();
+}
+
+async function greetHer() {
+  const hi = mountSneham();
+  const g = await api(`/v1/link/${state.token}/greet`, { method: "POST", body: { language: state.lang } }).catch(() => null);
+  if (g?.greeting) hi.say(g.greeting);
+  hi.greet();
+  if (!g?.reply) return;
+  bubble("helper", g.reply);
+  speak(g.reply, g.language);
+  if (g.messages?.length) {
+    const cards = await api(`/v1/link/${state.token}/postcards`).catch(() => null);
+    if (Array.isArray(cards)) {
+      state.postcards = cards;
+      renderMessages();
+    }
+  }
 }
 
 const LIVE_MS = 30 * 1000;
@@ -341,8 +358,15 @@ async function refreshQuietly() {
   const seen = JSON.stringify([data, cards]);
   if (seen === lastSeen) return;
   lastSeen = seen;
+  const known = new Set(state.postcards.map((p) => p.id));
+  const fresh = cards.filter((p) => p.kind === "video" && !known.has(p.id));
   state.data = data;
   state.postcards = cards;
+  fresh.forEach((p) => {
+    const text = localMessage(state.lang, p.text || p.original_text);
+    bubble("helper", `📹 ${text}`);
+    speak(text);
+  });
   renderContacts();
   renderMessages();
 }

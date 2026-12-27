@@ -10,6 +10,7 @@ FEATURE_MODULES = [
     "app.services.orders",
     "app.services.closeness",
     "app.services.away",
+    "app.services.video",
     "app.services.joys",
     "app.services.favourites",
     "app.services.intake",
@@ -63,6 +64,8 @@ ROUTER_MODULES = [
     "app.api.elder_page",
     "app.api.pets",
     "app.api.push",
+    "app.api.video",
+    "app.api.greet",
 ]
 
 _loaded: list = []

@@ -1,15 +1,19 @@
 import { html, join } from "../lib.js";
-import { editActions, empty, isEditing, nameOf, sharedActions } from "./ui.js";
+import { deleteButton, editActions, empty, isEditing, memberOptions, nameOf, sharedActions } from "./ui.js";
 import { hm12 } from "./schedule.js";
 
 const base = (ctx) => `/v1/families/${ctx.familyId}`;
+const people = (ctx) => ctx.members("elder", "me", "adult");
+const timesOf = (f) => String(f.get("times")).split(",").map((t) => t.trim()).filter(Boolean).map((t) => t.padStart(5, "0"));
 
 export function elderMedicines(ctx, list = []) {
   const elderIds = new Set(ctx.members("elder").map((m) => m.id));
+  return sorted(list.filter((m) => m.active && elderIds.has(m.member_id)));
+}
+
+function sorted(list) {
   const rank = (m) => (m.running_low ? 0 : m.days_left != null ? 1 : 2);
-  return list
-    .filter((m) => m.active && elderIds.has(m.member_id))
-    .sort((a, b) => rank(a) - rank(b) || (a.days_left ?? 9999) - (b.days_left ?? 9999) || a.name.localeCompare(b.name));
+  return [...list].sort((a, b) => rank(a) - rank(b) || (a.days_left ?? 9999) - (b.days_left ?? 9999) || a.name.localeCompare(b.name));
 }
 
 function stockBadge(ctx, m) {
@@ -23,43 +27,87 @@ function stockText(ctx, m) {
   return ctx.tr("{tablets} tablets · about {days} days left", { tablets: m.tablets_left, days: m.days_left });
 }
 
-function medicineItem(ctx, m, elders) {
-  const elder = elders.find((e) => e.id === m.member_id);
-  const who = elders.length > 1 && elder ? `${nameOf(elder)} · ` : "";
-  const schedule = `${who}${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}`;
-  const key = `stock:${m.id}`;
+function editForm(ctx, m) {
+  return html`<form class="form" data-form="medicine-edit" data-id="${m.id}">
+    <label class="field">${ctx.tr("Medicine")}<input name="name" value="${m.name}" required></label>
+    <label class="field">${ctx.tr("When")}<input name="instructions" value="${m.instructions ?? ""}" placeholder="${ctx.tr("after breakfast")}"></label>
+    <label class="field">${ctx.tr("Times")}<input name="times" value="${(m.times ?? []).join(", ")}" placeholder="09:00, 21:00" required></label>
+    ${editActions()}
+  </form>`;
+}
 
+function stockTools(ctx, m, isElder) {
+  const key = `stock:${m.id}`;
+  if (isEditing(ctx, key)) {
+    return html`<form class="stock med-count-form" data-form="medicine-count" data-id="${m.id}">
+      <label class="med-inline-label">${ctx.tr("Tablets left")}<input name="tablets_left" type="number" min="0" max="1000" value="${m.tablets_left ?? ""}"></label>
+      ${editActions()}
+    </form>`;
+  }
+  return html`<div class="med-stock-tools">
+    <form class="stock" data-form="medicine-refill" data-id="${m.id}">
+      <input name="tablets" type="number" min="1" max="1000" placeholder="${ctx.tr("Bought")}" aria-label="${ctx.tr("Tablets bought")}" required>
+      <button class="btn sm primary">${ctx.tr("Add tablets")}</button>
+    </form>
+    <button class="btn sm" type="button" data-action="edit" data-key="${key}">${ctx.tr("Set count")}</button>
+    ${isElder ? html`<button class="btn sm" type="button" data-action="order-restock" data-member="${m.member_id}" data-name="${m.name}">🛒 ${ctx.tr("Order restock")}</button>` : ""}
+    <button class="btn sm" type="button" data-action="edit" data-key="medicine:${m.id}">${ctx.tr("Edit")}</button>
+    ${deleteButton(ctx, `medicine:${m.id}`, "Stop")}
+  </div>`;
+}
+
+function medicineItem(ctx, m, isElder) {
+  if (isEditing(ctx, `medicine:${m.id}`)) return html`<li class="row editing">${editForm(ctx, m)}</li>`;
+  const schedule = `${(m.times ?? []).map(hm12).join(", ")}${m.instructions ? ` · ${m.instructions}` : ""}`;
   return html`
     <li class="row med-stock-row ${m.running_low ? "low" : ""}">
       <div class="main">
-        <div class="med-stock-title">
-          <strong>💊 ${m.name}</strong>
-          ${stockBadge(ctx, m)}
-        </div>
+        <div class="med-stock-title"><strong>💊 ${m.name}</strong>${stockBadge(ctx, m)}</div>
         <small>${schedule}</small>
         <p class="med-stock-count">${stockText(ctx, m)}</p>
-        ${isEditing(ctx, key)
-          ? html`<form class="stock med-count-form" data-form="medicine-count" data-id="${m.id}">
-              <label class="med-inline-label">${ctx.tr("Tablets left")}
-                <input name="tablets_left" type="number" min="0" max="1000" value="${m.tablets_left ?? ""}">
-              </label>
-              ${editActions()}
-            </form>`
-          : html`<div class="med-stock-tools">
-              <form class="stock" data-form="medicine-refill" data-id="${m.id}">
-                <input name="tablets" type="number" min="1" max="1000" placeholder="${ctx.tr("Bought")}" aria-label="${ctx.tr("Tablets bought")}" required>
-                <button class="btn sm primary">${ctx.tr("Add tablets")}</button>
-              </form>
-              <button class="btn sm" type="button" data-action="edit" data-key="${key}">${ctx.tr("Set count")}</button>
-              <button class="btn sm" type="button" data-action="order-restock" data-member="${m.member_id}" data-name="${m.name}">🛒 ${ctx.tr("Order restock")}</button>
-            </div>`}
+        ${stockTools(ctx, m, isElder)}
       </div>
     </li>`;
 }
 
+function stoppedItem(ctx, m) {
+  return html`<li class="row paused">
+    <div class="main"><strong>💊 ${m.name}</strong><small>${ctx.tr("stopped")}</small></div>
+    <div class="side wrap"><button class="btn sm" data-action="restart-medicine" data-id="${m.id}">${ctx.tr("Restart")}</button>${deleteButton(ctx, `purge:${m.id}`, "Delete for good")}</div>
+  </li>`;
+}
+
+function personCard(ctx, person, list) {
+  const active = sorted(list.filter((m) => m.active));
+  const stopped = list.filter((m) => !m.active);
+  const isElder = person.role === "elder";
+  if (!active.length && !stopped.length) return "";
+  return html`<div class="card">
+    <h2>💊 ${nameOf(person)} <small>${ctx.count(active.length, "{n} medicine", "{n} medicines")}</small></h2>
+    ${active.length ? html`<ul class="rows">${join(active.map((m) => medicineItem(ctx, m, isElder)))}</ul>` : empty(ctx.tr("No medicines yet."))}
+    ${stopped.length ? html`<details class="add"><summary>${ctx.count(stopped.length, "{n} stopped medicine", "{n} stopped medicines")}</summary><ul class="rows">${join(stopped.map((m) => stoppedItem(ctx, m)))}</ul></details>` : ""}
+  </div>`;
+}
+
+function addCard(ctx, open) {
+  const elder = ctx.members("elder")[0];
+  return html`<div class="card">
+    <details class="add" ${open ? "open" : ""}><summary>＋ ${ctx.tr("Add a medicine")}</summary>
+      <form class="form" data-form="medicine-add">
+        <label class="field">${ctx.tr("For")}<select name="member_id">${memberOptions(people(ctx), elder?.id)}</select></label>
+        <label class="field">${ctx.tr("Medicine")}<input name="name" placeholder="Amlodipine 5 mg" required></label>
+        <label class="field">${ctx.tr("When")}<input name="instructions" placeholder="${ctx.tr("after breakfast")}"></label>
+        <label class="field">${ctx.tr("Times")}<input name="times" placeholder="09:00, 21:00" required></label>
+        <div class="actions"><button class="btn primary sm">${ctx.tr("Add medicine")}</button><small class="muted">${ctx.tr("A parent gets a call at these times; others get a notification.")}</small></div>
+      </form>
+    </details>
+    <p class="muted"><small>📄 ${ctx.tr("Have a prescription?")} <a href="/family/records" data-tab="records">${ctx.tr("Upload it in Papers and add its medicines in one tap →")}</a></small></p>
+  </div>`;
+}
+
 export default {
   id: "medicines",
-  label: "Medicines & restock",
+  label: "Medicines",
   badge(ctx) {
     const list = ctx.extra.medicines ?? ctx.extra.home?.medicines ?? [];
     return elderMedicines(ctx, list).filter((m) => m.running_low).length;
@@ -68,11 +116,11 @@ export default {
     return ctx.api(`${base(ctx)}/medicines`);
   },
   render(ctx) {
-    const elders = ctx.members("elder");
-    if (!elders.length) return html`<div class="card">${empty(ctx.tr("Add a family member first."))}</div>`;
-    const rows = elderMedicines(ctx, ctx.extra.medicines ?? []);
-    const low = rows.filter((m) => m.running_low);
-
+    const everyone = people(ctx);
+    if (!everyone.length) return html`<div class="card">${empty(ctx.tr("Add a family member first."))}</div>`;
+    const list = ctx.extra.medicines ?? [];
+    const low = elderMedicines(ctx, list).filter((m) => m.running_low);
+    const cards = everyone.map((p) => personCard(ctx, p, list.filter((m) => m.member_id === p.id))).filter(Boolean);
     return html`
       <div class="grid">
         ${low.length
@@ -84,15 +132,8 @@ export default {
               </div>
             </div>`
           : ""}
-        <div class="card">
-          <h2>
-            <span>💊 ${ctx.tr("Active medicines")}</span>
-            <a class="btn sm" href="/family/medical" data-tab="medical">${ctx.tr("Dose schedule →")}</a>
-          </h2>
-          ${rows.length
-            ? html`<ul class="rows">${join(rows.map((m) => medicineItem(ctx, m, elders)))}</ul>`
-            : empty(ctx.tr("No medicines yet."))}
-        </div>
+        ${addCard(ctx, !list.length)}
+        ${cards.length ? join(cards) : html`<div class="card">${empty(ctx.tr("No medicines yet."))}</div>`}
       </div>`;
   },
   actions: {
@@ -101,8 +142,31 @@ export default {
       ctx.orderPrefill = { elderId: Number(d.member), item: d.name };
       ctx.go("orders");
     },
+    "restart-medicine"(ctx, d, b) {
+      ctx.confirming = null;
+      ctx.run(() => ctx.api(`${base(ctx)}/medicines/${d.id}`, { method: "PATCH", body: { active: true } }), ctx.tr("Medicine restarted. Reminders are active again."), b);
+    },
+    delete(ctx, d, b) {
+      const [kind, id] = d.key.split(":");
+      const path = kind === "purge" ? `medicines/${id}/purge` : `medicines/${id}`;
+      ctx.confirming = null;
+      ctx.run(() => ctx.api(`${base(ctx)}/${path}`, { method: "DELETE" }), ctx.tr(kind === "purge" ? "Medicine deleted." : "Medicine stopped. No more reminders for it."), b);
+    },
   },
   forms: {
+    "medicine-add"(ctx, f, form) {
+      ctx.run(async () => {
+        await ctx.api(`${base(ctx)}/medicines`, { method: "POST", body: { member_id: Number(f.get("member_id")), name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
+        form.reset();
+        await ctx.api("/v1/tick", { method: "POST" }).catch(() => null);
+      }, ctx.tr("Medicine added. Reminders are set."));
+    },
+    "medicine-edit"(ctx, f, form) {
+      ctx.run(async () => {
+        await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}`, { method: "PATCH", body: { name: f.get("name"), instructions: f.get("instructions") || null, times: timesOf(f) } });
+        ctx.editing = null;
+      }, ctx.tr("Medicine updated. Reminder times changed."));
+    },
     "medicine-refill"(ctx, f, form) {
       ctx.run(async () => {
         await ctx.api(`${base(ctx)}/medicines/${form.dataset.id}/refill`, { method: "POST", body: { tablets: Number(f.get("tablets")) } });

@@ -44,9 +44,10 @@ CHAT_RULES: list = []
 RECENT_POSTCARDS = 5
 SNIPPET = 80
 HER, RAAG = "her", "raag"
-HISTORY_TURNS = 10
+HISTORY_TURNS = 12
 HISTORY_CHARS = 400
-HISTORY_WINDOW = timedelta(minutes=30)
+HISTORY_WINDOW = timedelta(hours=3)
+SITTING_GAP = timedelta(minutes=30)
 HISTORY_KEEP = timedelta(days=1)
 
 CALL_WORDS = {
@@ -133,7 +134,7 @@ def _snippet(text: str) -> str:
     return text if len(text) <= SNIPPET else text[: SNIPPET - 1] + "…"
 
 
-def _latest_topic(session: Session, elder: Member) -> str | None:
+def latest_topic(session: Session, elder: Member) -> str | None:
     story = session.scalar(
         select(Story).where(Story.elder_id == elder.id, Story.question.is_not(None)).order_by(Story.created_at.desc()).limit(1)
     )
@@ -145,7 +146,7 @@ def _latest_topic(session: Session, elder: Member) -> str | None:
 
 
 def nudge_text(session: Session, elder: Member) -> str:
-    topic = _latest_topic(session, elder)
+    topic = latest_topic(session, elder)
     return " ".join(filter(None, [f"{address_of(elder)} would love to hear from you.", topic]))
 
 
@@ -456,7 +457,13 @@ def recent_turns(session: Session, elder: Member, now: datetime) -> list[ChatTur
         .order_by(ChatTurn.at.desc(), ChatTurn.id.desc())
         .limit(HISTORY_TURNS)
     )
-    return list(rows)[::-1]
+    sitting, after = [], now
+    for turn in rows:
+        if after - turn.at > SITTING_GAP:
+            break
+        sitting.append(turn)
+        after = turn.at
+    return sitting[::-1]
 
 
 def _remember(session: Session, elder: Member, her: str, reply: str | None, now: datetime) -> None:

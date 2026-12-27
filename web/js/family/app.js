@@ -20,13 +20,14 @@ import users from "./users.js";
 import kids from "./kids.js";
 import pets from "./pets.js";
 import settings from "./settings.js";
+import guide from "./guide.js";
 import { mountAssist } from "./assist.js";
 import { askOnce, checkUrgent } from "./alarm.js";
 import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes.js";
 
 const keyedStrings = (lang) => Object.fromEntries(Object.entries(KEYED).map(([k, en]) => [k, translated(en, lang)]));
 
-const TABS = [home, activity, today, calls, reminders, medical, medicines, records, bills, expenses, orders, people, applinks, users, kids, pets, settings];
+const TABS = [home, activity, today, calls, reminders, medical, medicines, records, bills, expenses, orders, people, applinks, users, kids, pets, settings, guide];
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 15000;
 const ENTER_MS = 1400;
@@ -48,6 +49,7 @@ const TAB_ICONS = {
   kids: "🧒",
   pets: "🐾",
   settings: "⚙️",
+  guide: "🧭",
 };
 const TAB_DESC = {
   today: "Daily check-in, open alerts and calendar",
@@ -55,9 +57,10 @@ const TAB_DESC = {
   reminders: "Daily schedules across phone calls and notifications",
   activity: "Calls, updates and notes from the whole family",
   pets: "Feeding, walks, vet visits and plant watering",
-  medical: "Health profile, dose schedule, readings and doctor visits",
-  medicines: "Tablet counts, low-stock warnings, refills and restock orders",
-  records: "Uploaded prescriptions and lab reports with highlights",
+  medical: "Health profile, readings and doctor visits",
+  medicines: "Every medicine with its times, tablet count and refills",
+  records: "Prescriptions and lab reports, with what they say",
+  guide: "How to do each thing in Raag",
   bills: "Household utility bills, due dates and quick payment links",
   expenses: "Monthly household and care spending by category",
   orders: "Requests from parents and orders to trusted local shops",
@@ -67,12 +70,32 @@ const TAB_DESC = {
   users: "Account sign-in, caregiver invites and permissions",
   settings: "Names, nicknames and colour themes for every screen",
 };
-const PILLARS = [
-  { id: "care", key: "groupCare", tabs: [today, calls, reminders, activity, pets] },
-  { id: "health", key: "groupHealth", tabs: [medical, medicines, records] },
-  { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
-  { id: "family", key: "family", tabs: [people, kids, users, settings] },
+const SECTIONS = [
+  { id: "home", icon: "🏡", label: "Home", tabs: [home, today] },
+  { id: "health", icon: "🩺", label: "Health", tabs: [medicines, records, medical] },
+  { id: "calls", icon: "📞", label: "Calls", tabs: [calls, activity, reminders] },
+  { id: "money", icon: "💰", label: "Money", tabs: [bills, expenses, orders] },
+  { id: "family", icon: "👪", label: "Family", tabs: [people, kids, pets, applinks] },
 ];
+const MENU_TABS = [guide, users, settings];
+const PILL = {
+  home: "Home",
+  today: "Today",
+  medicines: "Medicines",
+  records: "Papers",
+  medical: "Readings",
+  calls: "Calls",
+  activity: "Family activity",
+  reminders: "Reminders",
+  bills: "Bills",
+  expenses: "Expenses",
+  orders: "Orders",
+  family: "People",
+  kids: "Kids",
+  pets: "Pets",
+  applinks: "Apps",
+};
+const sectionOf = (tab) => SECTIONS.find((sec) => sec.tabs.includes(tab));
 const LANG_KEY = "familyLang";
 const CLOCK_OPEN_KEY = "demoClockOpen";
 
@@ -107,7 +130,8 @@ const ctx = {
   toast,
   editing: null,
   confirming: null,
-  pillars: PILLARS,
+  sections: SECTIONS,
+  pill: (tab) => ctx.tr(PILL[tab.id] ?? tab.label),
   tabIcons: TAB_ICONS,
   tabDesc: TAB_DESC,
   go: (id) => navigateTo(TABS.find((t) => t.id === id)),
@@ -180,16 +204,44 @@ function renderSectionBanner() {
     return;
   }
   bar.hidden = false;
+  const sec = sectionOf(ctx.tab);
+  const pills = sec && sec.tabs.length > 1
+    ? html`<nav class="sub-pills" aria-label="${ctx.tr(sec.label)}">${join(
+        sec.tabs.map((t) => html`<a class="sub-pill ${t === ctx.tab ? "on" : ""}" href="${routeUrl(t)}" data-tab="${t.id}" ${t === ctx.tab ? 'aria-current="page"' : ""}>${ctx.pill(t)}</a>`),
+      )}</nav>`
+    : "";
   paint(
     $("#subnav"),
     html`
       <div class="sec-head-left">
-        <a class="crumb-home" href="/family" data-tab="home">← ${ctx.tr("Home")}</a>
         <div class="sec-title-block">
           <h2><span aria-hidden="true">${TAB_ICONS[ctx.tab.id] ?? ""}</span> ${ctx.t[ctx.tab.id] ?? ctx.tr(ctx.tab.label)}</h2>
           <p>${ctx.tr(TAB_DESC[ctx.tab.id] ?? "")}</p>
         </div>
-      </div>`,
+      </div>
+      ${pills}`,
+  );
+}
+
+function renderSectionBar() {
+  const bar = $("#section-bar");
+  if (!bar) return;
+  bar.hidden = !(ctx.familyId && ctx.data);
+  const current = sectionOf(ctx.tab);
+  const inMenu = MENU_TABS.includes(ctx.tab);
+  paint(
+    bar,
+    html`
+      ${join(
+        SECTIONS.map(
+          (sec) => html`<a class="sec-btn ${sec === current ? "on" : ""}" href="${routeUrl(sec.tabs[0])}" data-tab="${sec.tabs[0].id}" ${sec === current ? 'aria-current="true"' : ""}><span aria-hidden="true">${sec.icon}</span><small>${ctx.tr(sec.label)}</small></a>`,
+        ),
+      )}
+      <details class="menu sec-more"><summary class="sec-btn ${inMenu ? "on" : ""}"><span aria-hidden="true">☰</span><small>${ctx.tr("More")}</small></summary>
+        <div class="menu-panel">
+          ${join(MENU_TABS.map((t) => html`<a class="btn sm" href="${routeUrl(t)}" data-tab="${t.id}"><span aria-hidden="true">${TAB_ICONS[t.id]}</span> ${ctx.tr(t.label)}</a>`))}
+        </div>
+      </details>`,
   );
 }
 
@@ -207,10 +259,7 @@ function welcomeScreen() {
         </div>
       </div>
       <div class="welcome-preview">
-        <div class="mini-pillar"><strong>📞 ${ctx.tr("Care & Calls")}</strong><small>${ctx.tr("Today · Phone simulator · Reminders")}</small></div>
-        <div class="mini-pillar"><strong>🩺 ${ctx.tr("Health")}</strong><small>${ctx.tr("Profile · Medicines · BP trends · Bookings")}</small></div>
-        <div class="mini-pillar"><strong>🏠 ${ctx.tr("Home & Money")}</strong><small>${ctx.tr("House bills · Monthly expenses · Local orders")}</small></div>
-        <div class="mini-pillar"><strong>👪 ${ctx.tr("Family & Elder")}</strong><small>${ctx.tr("Members · Voice postcards · Bedtime stories")}</small></div>
+        ${join(SECTIONS.slice(1).map((sec) => html`<div class="mini-pillar"><strong>${sec.icon} ${ctx.tr(sec.label)}</strong><small>${sec.tabs.map((t) => ctx.pill(t)).join(" · ")}</small></div>`))}
       </div>
     </div>`;
 }
@@ -356,6 +405,7 @@ function refresh(force = false) {
     .then(() => {
       renderHeader();
       renderSectionBanner();
+      renderSectionBar();
       renderPage(force);
       checkUrgent(ctx);
     })
@@ -415,6 +465,7 @@ function navigateTo(tab, push = true) {
   window.scrollTo({ top: 0, behavior: "instant" });
   clearDirty();
   renderSectionBanner();
+  renderSectionBar();
   renderPage(true, true);
   refresh(true);
 }
@@ -487,6 +538,7 @@ function setLanguage(lang) {
   renderChrome();
   renderHeader();
   renderSectionBanner();
+  renderSectionBar();
   renderPage(true);
 }
 ctx.setLanguage = setLanguage;
