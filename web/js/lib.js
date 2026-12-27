@@ -14,10 +14,13 @@ export const join = (items) => raw(items.map(part).join(""));
 
 export const AUTH_TOKEN_KEY = "raagAuthToken";
 
-function authHeaders() {
+export function authHeaders(headers = {}) {
   const token = localStorage.getItem(AUTH_TOKEN_KEY);
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return token ? { ...headers, Authorization: `Bearer ${token}` } : { ...headers };
 }
+
+export const elderToken = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
+export const elderLang = () => localStorage.getItem("elderLang") || "ta-IN";
 
 export async function blobUrl(path) {
   const res = await fetch(path, { headers: authHeaders() });
@@ -62,10 +65,6 @@ export const istDate = (iso) => iso.slice(0, 10);
 const IST_STAMP = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const istStamp = (iso) => IST_STAMP.format(new Date(iso));
 
-export function time12(iso) {
-  const [h, m] = iso.slice(11, 16).split(":").map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "pm" : "am"}`;
-}
 
 export function dayLabel(dateStr, todayStr) {
   if (todayStr && dateStr === todayStr) return "Today";
@@ -81,12 +80,6 @@ function addDays(dateStr, n) {
 
 export const rupees = (paise) => (paise == null ? "" : `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`);
 
-export function daysAgo(n) {
-  if (n == null) return "no call logged yet";
-  if (n === 0) return "today";
-  if (n === 1) return "yesterday";
-  return `${n} days ago`;
-}
 
 export function wireMenus() {
   document.addEventListener("click", (ev) => {

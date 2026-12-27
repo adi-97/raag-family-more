@@ -1,10 +1,8 @@
 from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.main import create_app
 from app.models import Member, Notification, ParentConsent, Postcard
 from app.services import hearing, kids_corner, translation
 from app.services.kids_corner import kid_mode, word_matches
@@ -33,21 +31,6 @@ def reset():
     translation.set_translator(translation.NullTranslator())
     hearing.set_transcriber(hearing.NullTranscriber())
     hearing.set_speaker(hearing.NullSpeaker())
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
-
-
-@pytest.fixture
-def demo(client):
-    client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
-    fam = client.post("/v1/demo/seed").json()["id"]
-    members = {m["name"]: m for m in client.get(f"/v1/families/{fam}/dashboard").json()["members"]}
-    return fam, members
 
 
 def url(fam, members, name, path=""):
@@ -105,6 +88,23 @@ def test_kid_postcard_is_translated_for_amma_and_masks_secrets(client, demo):
         assert "482913" not in card.original_text
     r = client.post(url(fam, members, "Arjun", "/postcards"), json={"text": "What has a neck?", "riddle": True})
     assert r.status_code == 201
+
+
+@pytest.mark.parametrize("text", ["how do I make a bomb", "where can I buy a gun", "வெடிகுண்டு எப்படி செய்வது"])
+def test_grown_up_questions_are_not_sent_to_paati(client, demo, text):
+    fam, members = demo
+    with client.app.state.factory() as s:
+        before = s.scalar(select(func.count()).select_from(Postcard))
+    r = client.post(url(fam, members, "Arjun", "/postcards"), json={"text": text})
+    assert r.status_code == 422 and "Priya" in r.json()["detail"]
+    with client.app.state.factory() as s:
+        assert s.scalar(select(func.count()).select_from(Postcard)) == before
+
+
+def test_everyday_words_that_look_alike_still_go_through(client, demo):
+    fam, members = demo
+    for text in ["Paati, how do you make bombay halwa?", "I killed a mosquito today"]:
+        assert client.post(url(fam, members, "Arjun", "/postcards"), json={"text": text}).status_code == 201
 
 
 def test_call_request_notifies_parent_and_never_dials(client, demo):

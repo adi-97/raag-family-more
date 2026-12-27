@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.core import Family, FamilySettings, Job, Member, Role
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
+from app.timeutil import utcnow
 
 PBKDF2_ITERS = 210_000
 SESSION_DAYS = 30
@@ -57,7 +58,7 @@ def issue_session(session: Session, user: UserAccount, now: datetime, device_lab
         device_label=(device_label or "Web browser")[:120],
         created_at=now,
         last_seen_at=now,
-        expires_at=now + timedelta(days=SESSION_DAYS),
+        expires_at=utcnow() + timedelta(days=SESSION_DAYS),
     )
     user.last_login_at = now
     session.add(row)
@@ -69,7 +70,7 @@ def resolve_session(session: Session, raw_token: str, now: datetime) -> tuple[Us
     if not raw_token:
         return None
     row = session.scalar(select(UserSession).where(UserSession.token_hash == hash_token(raw_token)))
-    if row is None or row.expires_at <= now:
+    if row is None or row.expires_at <= utcnow():
         return None
     user = session.get(UserAccount, row.user_id)
     if user is None or not user.active:
@@ -86,10 +87,27 @@ def user_families(session: Session, user_id: int) -> list[dict]:
         fam = session.get(Family, m.family_id)
         if fam is None:
             continue
-        members = session.scalars(select(Member).where(Member.family_id == fam.id)).all()
-        label = ", ".join((x.form_of_address or x.name) for x in members if x.role != Role.CHILD) or f"Family #{fam.id}"
-        out.append({"family_id": fam.id, "role": m.role, "member_id": m.member_id, "label": label})
+        out.append({"family_id": fam.id, "role": m.role, "member_id": m.member_id, "label": family_label(session, fam.id)})
     return out
+
+
+def family_label(session: Session, family_id: int) -> str:
+    members = session.scalars(select(Member).where(Member.family_id == family_id).order_by(Member.id)).all()
+    return ", ".join((x.form_of_address or x.name) for x in members if x.role != Role.CHILD) or f"Family #{family_id}"
+
+
+COMMON_PASSWORDS = frozenset(
+    """12345678 123456789 1234567890 11111111 00000000 87654321 12341234 123123123 11223344 12345679
+    password password1 password12 password123 passw0rd p@ssw0rd p@ssword qwerty123 qwertyui qwertyuiop
+    qwerty12 1q2w3e4r 1q2w3e4r5t abc12345 abcd1234 iloveyou iloveyou1 letmein1 welcome1 welcome123
+    admin123 administrator monkey123 dragon12 football1 baseball1 sunshine1 princess1 superman1
+    trustno1 changeme changeme1 whatever1 123qweasd zaq12wsx""".split()
+)
+
+
+def check_password_strength(password: str) -> None:
+    if password.strip().lower() in COMMON_PASSWORDS or len(set(password)) == 1:
+        raise AccountError("That password is too common. Choose something harder to guess.")
 
 
 def user_out(session: Session, user: UserAccount) -> dict:
@@ -121,6 +139,7 @@ def register_account(
     existing = session.scalar(select(UserAccount).where(UserAccount.email == clean_email))
     if existing is not None:
         raise AccountError("An account with this email already exists")
+    check_password_strength(password)
 
     user = UserAccount(
         email=clean_email,
@@ -188,7 +207,7 @@ def create_invite(
         role=role,
         member_id=member_id,
         invited_by_id=invited_by_id,
-        expires_at=now + timedelta(days=INVITE_DAYS),
+        expires_at=utcnow() + timedelta(days=INVITE_DAYS),
         created_at=now,
     )
     session.add(inv)
@@ -198,7 +217,7 @@ def create_invite(
 
 def accept_invite(session: Session, *, code: str, user: UserAccount, now: datetime) -> FamilyMembership:
     inv = session.scalar(select(FamilyInvite).where(FamilyInvite.code == code))
-    if inv is None or inv.accepted_at is not None or inv.expires_at <= now:
+    if inv is None or inv.accepted_at is not None or inv.expires_at <= utcnow():
         raise AccountError("Invite link is invalid or has expired")
     if inv.email and inv.email != user.email:
         raise AccountError("This invite was issued for a different email address")

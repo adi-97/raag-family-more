@@ -1,14 +1,5 @@
-import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
+from tests.conftest import wipe
 
 
 def set_clock(client, iso):
@@ -73,7 +64,7 @@ def test_delete_family_purges_everything(client):
     set_clock(client, "2026-12-25T09:00:00+05:30")
     fam = client.post("/v1/demo/seed").json()["id"]
     client.post("/v1/tick")
-    assert client.delete(f"/v1/families/{fam}").status_code == 204
+    assert wipe(client, fam).status_code == 204
     assert client.get(f"/v1/families/{fam}/dashboard").status_code == 404
 
 

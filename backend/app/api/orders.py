@@ -6,10 +6,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session, member_in_family
+from app.api.deps import family_or_404, get_now, get_session, member_in_family, owned_or_404
 from app.languages import Language
 from app.models import ADULT_ROLES, Approval, Member, Need, NeedStatus, Role, Shop
+from app.schemas import trimmed
 from app.services import orders
+from app.services import needs
 from app.services.needs import create_need
 
 router = APIRouter(prefix="/v1/families", tags=["orders"])
@@ -17,7 +19,7 @@ router = APIRouter(prefix="/v1/families", tags=["orders"])
 
 class ShopIn(BaseModel):
     elder_id: int
-    name: str = Field(min_length=1, max_length=120)
+    name: trimmed(120)
     phone: str = Field(min_length=3, max_length=32)
     language: Language
     categories: list[str] = Field(min_length=1)
@@ -27,7 +29,7 @@ class ShopIn(BaseModel):
 
 class NeedIn(BaseModel):
     member_id: int
-    text: str = Field(min_length=1, max_length=500)
+    text: trimmed(500)
     category: str | None = Field(default=None, max_length=40)
     suggested_action: str | None = Field(default=None, max_length=40)
 
@@ -38,10 +40,11 @@ class ClaimIn(BaseModel):
 
 class NeedStatusIn(BaseModel):
     status: NeedStatus
+    member_id: int | None = None
 
 
 class ItemIn(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
+    name: trimmed(80)
     qty: int = Field(ge=1, le=50)
 
 
@@ -74,10 +77,7 @@ def _elder(session: Session, family_id: int, member_id: int) -> Member:
 
 
 def _owned(session: Session, model, family_id: int, row_id: int | None, label: str):
-    row = session.get(model, row_id) if row_id is not None else None
-    if row is None or row.family_id != family_id:
-        raise HTTPException(404, f"{label} not found")
-    return row
+    return owned_or_404(session, model, row_id, family_id, f"{label} not found")
 
 
 def _adult(session: Session, family_id: int, member_id: int) -> Member:
@@ -136,11 +136,12 @@ def claim_need(family_id: int, need_id: int, body: ClaimIn, session: Session = D
 
 
 @router.post("/{family_id}/needs/{need_id}/status")
-def set_need_status(family_id: int, need_id: int, body: NeedStatusIn, session: Session = Depends(get_session)):
+def set_need_status(family_id: int, need_id: int, body: NeedStatusIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     need = _owned(session, Need, family_id, need_id, "need")
-    need.status = body.status
+    by = member_in_family(session, family_id, body.member_id) if body.member_id is not None else None
+    needs.set_status(session, need, body.status, now, by.id if by else None)
     session.commit()
-    return {"id": need.id, "status": need.status}
+    return {"id": need.id, "status": need.status, "resolved_at_ist": orders.need_out(need, {})["resolved_at_ist"]}
 
 
 @router.get("/{family_id}/orders")

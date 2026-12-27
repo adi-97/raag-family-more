@@ -6,12 +6,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session, member_in_family
+from app.api.deps import family_or_404, get_now, get_session, member_in_family, owned_or_404
 from app.timeutil import ist_iso
 from app.api.link import elder_for_token
 from app.languages import Language
 from app.model_log import work_slip
 from app.models import Postcard, Story
+from app.schemas import trimmed
 from app.services import closeness as service
 
 router = APIRouter(tags=["closeness"])
@@ -26,7 +27,7 @@ class ConversationIn(BaseModel):
 class PostcardIn(BaseModel):
     from_member_id: int
     to_member_id: int
-    text: str = Field(min_length=1, max_length=2000)
+    text: trimmed(2000)
     recorded_by_id: int | None = None
 
 
@@ -34,7 +35,7 @@ class MilestoneIn(BaseModel):
     from_member_id: int
     to_member_id: int
     about_child_id: int
-    text: str = Field(min_length=1, max_length=2000)
+    text: trimmed(2000)
 
 
 class CallIn(BaseModel):
@@ -51,10 +52,7 @@ def _refuse(error: service.ClosenessError) -> HTTPException:
 
 
 def _owned(session: Session, model, family_id: int, row_id: int):
-    row = session.get(model, row_id)
-    if row is None or row.family_id != family_id:
-        raise HTTPException(404, "not found")
-    return row
+    return owned_or_404(session, model, row_id, family_id, "not found")
 
 
 @router.post("/v1/families/{family_id}/conversations", status_code=201)

@@ -1,4 +1,4 @@
-import { AUTH_TOKEN_KEY, html, istStamp, join, raw } from "../lib.js";
+import { AUTH_TOKEN_KEY, authHeaders, html, istStamp, join, raw } from "../lib.js";
 import { languageName, pickerOptions } from "../languages.js";
 import { empty } from "./ui.js";
 
@@ -355,8 +355,7 @@ export default {
     async "show-qr"(ctx, d) {
       const box = document.querySelector(`[data-qr="${d.member}"]`);
       if (!box) return;
-      const auth = localStorage.getItem(AUTH_TOKEN_KEY);
-      const res = await fetch(`/v1/families/${ctx.familyId}/members/${d.member}/link_qr?origin=${encodeURIComponent(location.origin)}`, { headers: auth ? { Authorization: `Bearer ${auth}` } : {} });
+      const res = await fetch(`/v1/families/${ctx.familyId}/members/${d.member}/link_qr?origin=${encodeURIComponent(location.origin)}`, { headers: authHeaders() });
       if (!res.ok) return ctx.toast(ctx.tr("Something went wrong. Please try again."));
       box.innerHTML = `${await res.text()}<small>${ctx.tr("Scan this with the Raag app on her phone. Open this page from the computer's network address, not localhost, so her phone can reach it.")}</small>`;
       box.hidden = false;

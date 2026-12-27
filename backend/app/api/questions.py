@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_now, get_session
+from app.api.deps import get_now, get_session, refused
 from app.api.kids import BASE, _kid
 from app.files import stored_file
 from app.models import KidQuestion, Story, StoryClip
@@ -19,11 +19,6 @@ STORY_KINDS = ("story", "bedtime")
 
 class QuestionIn(BaseModel):
     text: str = Field(min_length=1, max_length=service.MAX_CHARS)
-
-
-def _fail(session: Session, error: corner.KidError):
-    session.rollback()
-    raise HTTPException(error.status, str(error)) from error
 
 
 def _in_child_language(story: Story, language: str) -> str | None:
@@ -57,10 +52,8 @@ def list_questions(kid: corner.Kid = Depends(_kid), session: Session = Depends(g
 
 @router.post(BASE + "/questions", status_code=201)
 def ask_question(body: QuestionIn, kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session), now: datetime = Depends(get_now)):
-    try:
+    with refused(session, corner.KidError):
         question = service.ask(session, kid.child, body.text, now)
-    except corner.KidError as error:
-        _fail(session, error)
     out = _question_out(session, question, kid.child.language)
     session.commit()
     return out
@@ -68,10 +61,8 @@ def ask_question(body: QuestionIn, kid: corner.Kid = Depends(_kid), session: Ses
 
 @router.delete(BASE + "/questions/{question_id}", status_code=204)
 def delete_question(question_id: int, kid: corner.Kid = Depends(_kid), session: Session = Depends(get_session)):
-    try:
+    with refused(session, corner.KidError):
         service.remove(session, kid, question_id)
-    except corner.KidError as error:
-        _fail(session, error)
     session.commit()
     return Response(status_code=204)
 

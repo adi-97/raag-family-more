@@ -1,4 +1,4 @@
-import { $, api, html, join, toast } from "./lib.js";
+import { $, api, elderLang as lang, elderToken, html, join, toast } from "./lib.js";
 import { stopSpeaking } from "./talk.js";
 import { localName, localize } from "./i18n.js";
 import { clock, canRecord, record } from "./recorder.js";
@@ -17,8 +17,6 @@ const WORDS = {
 
 const view = { token: null, kids: [], target: null, live: null, sent: null };
 
-const tokenOf = () => location.pathname.match(/^\/link\/([^/]+)/)?.[1] ?? localStorage.getItem("elderToken");
-const lang = () => localStorage.getItem("elderLang") ?? "ta-IN";
 const words = () => localize(WORDS, lang());
 
 function card() {
@@ -101,7 +99,7 @@ function onClick(ev) {
 }
 
 async function load() {
-  view.token = tokenOf();
+  view.token = elderToken();
   if (!view.token) return;
   paint();
   try {

@@ -1,13 +1,12 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_now, get_session
-from app.timeutil import ist_iso
-from app.services import demo
-from app.timeutil import IST
+from app.services import demo, public_demo
+from app.timeutil import IST, ist_iso
 from app.worker import run_once
 
 router = APIRouter(tags=["system"])
@@ -26,7 +25,12 @@ def health():
 def _clock_out(request: Request) -> dict:
     clock = request.app.state.clock
     now = clock.now()
-    return {"now": now, "now_ist": ist_iso(now), "offset_seconds": clock.offset.total_seconds()}
+    return {"now": now, "now_ist": ist_iso(now), "offset_seconds": clock.offset.total_seconds(), "locked": public_demo.enabled()}
+
+
+def _unlocked() -> None:
+    if public_demo.enabled():
+        raise HTTPException(403, "the clock is fixed in the public demo")
 
 
 @demo_router.get("/v1/clock")
@@ -36,12 +40,14 @@ def get_clock(request: Request):
 
 @demo_router.post("/v1/clock")
 def set_clock(body: ClockIn, request: Request):
+    _unlocked()
     request.app.state.clock.set(body.at if body.at.tzinfo else body.at.replace(tzinfo=IST))
     return _clock_out(request)
 
 
 @demo_router.post("/v1/clock/reset")
 def reset_clock(request: Request):
+    _unlocked()
     request.app.state.clock.reset()
     return _clock_out(request)
 
@@ -53,7 +59,11 @@ def tick(request: Request):
 
 
 @demo_router.post("/v1/demo/seed", status_code=201)
-def seed(session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+def seed(request: Request, response: Response, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
     family = demo.seed(session, now)
     elder = family.members["amma"]
+    if public_demo.enabled():
+        raw = public_demo.adopt(session, family.family.id, now)
+        session.commit()
+        response.set_cookie(public_demo.COOKIE, raw, max_age=int(public_demo.LIFETIME.total_seconds()), httponly=True, samesite="lax", secure=request.url.scheme == "https")
     return {"id": family.family.id, "elder_link": f"/link/{elder.link_token}"}

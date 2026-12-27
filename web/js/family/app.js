@@ -1,15 +1,15 @@
-import { $, AUTH_TOKEN_KEY, api, dayLabel, fill, html, istDate, join, time12, toast, wireMenus } from "../lib.js";
+import { $, AUTH_TOKEN_KEY, api, fill, html, istDate, join, toast, wireMenus } from "../lib.js";
 import { parentWord, pickerOptions, storedLanguage } from "../languages.js";
-import { familyStrings } from "./i18n.js";
-import { translated } from "./catalog.js";
+import { KEYED, translated } from "./catalog.js";
 import { watchReturns } from "./handoff.js";
-import { clock } from "./ui.js";
+import { clock, dayText } from "./ui.js";
 import activity from "./activity.js";
 import home from "./home.js";
 import today from "./today.js";
 import calls from "./calls.js";
 import reminders from "./reminders.js";
 import medical from "./medical.js";
+import medicines from "./medicines.js";
 import records from "./records.js";
 import bills from "./bills.js";
 import expenses from "./expenses.js";
@@ -24,18 +24,21 @@ import { mountAssist } from "./assist.js";
 import { askOnce, checkUrgent } from "./alarm.js";
 import { applyTheme, chooseTheme, fillPicker, setThemeDefaults } from "../themes.js";
 
-const TABS = [activity, home, today, calls, reminders, medical, records, bills, expenses, orders, people, applinks, users, kids, pets, settings];
+const keyedStrings = (lang) => Object.fromEntries(Object.entries(KEYED).map(([k, en]) => [k, translated(en, lang)]));
+
+const TABS = [home, activity, today, calls, reminders, medical, medicines, records, bills, expenses, orders, people, applinks, users, kids, pets, settings];
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 15000;
 const ENTER_MS = 1400;
 const TAB_ICONS = {
-  activity: "💬",
   home: "🏡",
+  activity: "💬",
   today: "☀️",
   calls: "📞",
   reminders: "⏰",
   medical: "🩺",
-  records: "🧾",
+  medicines: "💊",
+  records: "📄",
   bills: "🧾",
   expenses: "💰",
   orders: "🛒",
@@ -47,23 +50,26 @@ const TAB_ICONS = {
   settings: "⚙️",
 };
 const TAB_DESC = {
-  activity: "Calls, updates and requests from the whole family, newest first",
-  today: "Wellbeing status, unhandled alerts, approvals & upcoming calendar",
-  calls: "Interactive phone simulator, call history & weekly family call tracker",
-  reminders: "Health, bills, kids & family schedules across phone calls and notifications",
-  medical: "Health profile, daily medicines, BP/sugar trends & doctor appointments",
-  records: "Prescriptions and lab reports read by Sarvam Document AI, with what needs attention",
-  bills: "Recurring utility bills, due-date reminders & 1-click payment handoff",
-  expenses: "Monthly household & care spending by category",
-  orders: "Parent requests & cash-on-delivery orders to local neighbourhood shops",
-  family: "Family members, call pause controls, voice postcards & bedtime stories",
-  applinks: "Preferred apps and websites for bill payments and doctor bookings",
-  users: "Account sign-in, caregiver invites, role permissions & active sessions",
-  pets: "Feeding, walks, vet visits and watering, with reminders for whoever looks after them",
+  today: "Daily check-in, open alerts and calendar",
+  calls: "Phone simulator, call history and family call tracker",
+  reminders: "Daily schedules across phone calls and notifications",
+  activity: "Calls, updates and notes from the whole family",
+  pets: "Feeding, walks, vet visits and plant watering",
+  medical: "Health profile, dose schedule, readings and doctor visits",
+  medicines: "Tablet counts, low-stock warnings, refills and restock orders",
+  records: "Uploaded prescriptions and lab reports with highlights",
+  bills: "Household utility bills, due dates and quick payment links",
+  expenses: "Monthly household and care spending by category",
+  orders: "Requests from parents and orders to trusted local shops",
+  applinks: "Preferred apps and websites for bills and doctor bookings",
+  family: "Family members, voice postcards and recorded stories",
+  kids: "Games, riddles, stories and questions for grandparents",
+  users: "Account sign-in, caregiver invites and permissions",
+  settings: "Names, nicknames and colour themes for every screen",
 };
 const PILLARS = [
-  { id: "care", key: "groupCare", tabs: [activity, today, calls, reminders, pets] },
-  { id: "health", key: "groupHealth", tabs: [medical, records] },
+  { id: "care", key: "groupCare", tabs: [today, calls, reminders, activity, pets] },
+  { id: "health", key: "groupHealth", tabs: [medical, medicines, records] },
   { id: "money", key: "groupMoney", tabs: [bills, expenses, orders, applinks] },
   { id: "family", key: "family", tabs: [people, kids, users, settings] },
 ];
@@ -81,16 +87,18 @@ function resolveRoute() {
     const byPath = TABS.find((t) => t.id === parts[1]);
     if (byPath) return byPath;
   }
-  return activity;
+  return home;
 }
 
-const routeUrl = (tab) => (tab === activity ? "/family" : `/family/${tab.id}`);
-const pillarFor = (tab) => PILLARS.find((p) => p.tabs.includes(tab)) ?? null;
+const routeUrl = (tab) => (tab === home ? "/family" : `/family/${tab.id}`);
 
 const ctx = {
   familyId: Number(localStorage.getItem("familyId")) || null,
   data: null,
   nowIst: null,
+  isPast(at) {
+    return new Date(at) < new Date(ctx.nowIst);
+  },
   extra: {},
   lang: storedLanguage(LANG_KEY),
   tab: resolveRoute(),
@@ -99,6 +107,10 @@ const ctx = {
   toast,
   editing: null,
   confirming: null,
+  pillars: PILLARS,
+  tabIcons: TAB_ICONS,
+  tabDesc: TAB_DESC,
+  go: (id) => navigateTo(TABS.find((t) => t.id === id)),
   refresh: () => refresh(true),
   render: () => renderPage(true),
   memberName(id) {
@@ -132,7 +144,7 @@ const ctx = {
     return ctx.tr(n === 1 ? one : many, { n });
   },
 };
-ctx.t = familyStrings(ctx.lang);
+ctx.t = keyedStrings(ctx.lang);
 window.__raagCtx = ctx;
 wireMenus();
 applyTheme("family");
@@ -160,43 +172,24 @@ function isBusy() {
   return Boolean(active && $("#page").contains(active) && active.matches("input, select, textarea")) || Boolean($("#page form[data-dirty]"));
 }
 
-function tabBadge(t) {
-  return ctx.data && t.badge ? t.badge(ctx) : 0;
-}
-
 function renderSectionBanner() {
   const bar = $("#subbar");
-  const backBtn = $("#back-hub");
   const onSection = Boolean(ctx.tab !== home && ((ctx.familyId && ctx.data) || ctx.tab.allowAnonymous));
-  if (backBtn) backBtn.hidden = !onSection;
   if (!onSection) {
     bar.hidden = true;
     return;
   }
   bar.hidden = false;
-  const pillar = pillarFor(ctx.tab);
-  const siblings = pillar && pillar.tabs.length > 1
-    ? html`<div class="sibling-links" aria-label="${ctx.tr("Related sections")}">
-        ${join(
-          pillar.tabs.map((t) => {
-            const b = tabBadge(t);
-            return html`<a class="sib-link ${t === ctx.tab ? "current" : ""}" href="${routeUrl(t)}" data-tab="${t.id}"><span aria-hidden="true">${TAB_ICONS[t.id] ?? ""}</span> ${ctx.t[t.id] ?? ctx.tr(t.label)}${b ? html`<span class="count">${b}</span>` : ""}</a>`;
-          }),
-        )}
-      </div>`
-    : "";
-
   paint(
     $("#subnav"),
     html`
       <div class="sec-head-left">
-        <a class="crumb-home" href="/family" data-tab="home">← ${ctx.t.home ?? "Home"}</a>
+        <a class="crumb-home" href="/family" data-tab="home">← ${ctx.tr("Home")}</a>
         <div class="sec-title-block">
-          <h2><span>${TAB_ICONS[ctx.tab.id] ?? ""}</span> ${ctx.t[ctx.tab.id] ?? ctx.tr(ctx.tab.label)}</h2>
+          <h2><span aria-hidden="true">${TAB_ICONS[ctx.tab.id] ?? ""}</span> ${ctx.t[ctx.tab.id] ?? ctx.tr(ctx.tab.label)}</h2>
           <p>${ctx.tr(TAB_DESC[ctx.tab.id] ?? "")}</p>
         </div>
-      </div>
-      ${siblings}`,
+      </div>`,
   );
 }
 
@@ -205,10 +198,10 @@ function welcomeScreen() {
     <div class="welcome-hero card">
       <div class="welcome-copy">
         <span class="chip warn">${ctx.tr("Interactive Demo Ready")}</span>
-        <h2>${ctx.t.welcome}</h2>
-        <p class="muted">${ctx.t.welcomeBody}</p>
+        <h2>${ctx.tr("Welcome to Raag")}</h2>
+        <p class="muted">${ctx.tr("Start the demo family to explore Priya's family: Amma in Chennai (Tamil), Rahul, and the kids Arjun and Kavya.")}</p>
         <div class="welcome-actions">
-          <button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.t.startDemo}</button>
+          <button class="btn primary" type="button" data-action="seed-now">✨ ${ctx.tr("Start demo family")}</button>
           <a class="btn" href="/family/users" data-tab="users">🔐 ${ctx.tr("Sign in / Create account")}</a>
           <a class="btn" href="/">← ${ctx.tr("Raag Product Overview")}</a>
         </div>
@@ -257,14 +250,12 @@ function renderChrome() {
     if (el.id !== "family-label" || !ctx.data) el.textContent = el.dataset.t === "title" && ctx.prefs().hub_title ? `Raag · ${ctx.prefs().hub_title}` : ctx.t[el.dataset.t];
   });
   $("#lang").innerHTML = pickerOptions(ctx.lang);
-  $("#lang").setAttribute("aria-label", ctx.t.language);
+  $("#lang").setAttribute("aria-label", ctx.tr("Language"));
   document.querySelectorAll("[data-tr]").forEach((el) => {
     el.textContent = ctx.tr(el.dataset.tr);
   });
   document.querySelectorAll("[data-tr-aria]").forEach((el) => el.setAttribute("aria-label", ctx.tr(el.dataset.trAria)));
   document.querySelectorAll("[data-tr-title]").forEach((el) => el.setAttribute("title", ctx.tr(el.dataset.trTitle)));
-  const backBtn = $("#back-hub");
-  if (backBtn) backBtn.textContent = `← ${ctx.t.home ?? "Home"}`;
   syncClockDrawer();
 }
 
@@ -277,7 +268,7 @@ function renderHeader() {
   const d = ctx.data;
   const seedBtn = $("#seed");
   if (!d) {
-    if (seedBtn) seedBtn.textContent = ctx.t.startDemo;
+    if (seedBtn) seedBtn.textContent = ctx.tr("Start demo family");
     return;
   }
   if (seedBtn) seedBtn.textContent = `↻ ${ctx.tr("Reset demo")}`;
@@ -288,9 +279,6 @@ function renderHeader() {
   const elder = d.members.find((m) => m.role === "elder" && m.link_token);
   if (elder) {
     localStorage.setItem("elderToken", elder.link_token);
-    $("#elder-home").href = `/link/${elder.link_token}`;
-    $("#elder-home").textContent = `👵 ${elder.form_of_address || elder.name} · ${ctx.t.home}`;
-    $("#elder-home").hidden = false;
   }
 }
 
@@ -307,12 +295,17 @@ function syncPrefs() {
 }
 
 async function load() {
-  const clock = await api("/v1/clock").catch(() => null);
-  if (clock) {
-    ctx.nowIst = clock.now_ist;
-    const formatted = `${dayLabel(istDate(clock.now_ist))}, ${time12(clock.now_ist)}`;
+  const demoClock = await api("/v1/clock").catch(() => null);
+  ctx.clockLocked = Boolean(demoClock?.locked);
+  if (demoClock && demoClock.locked) {
+    $("#clockbar").hidden = true;
+    $("#clock-toggle").hidden = true;
+  }
+  if (demoClock) {
+    ctx.nowIst = demoClock.now_ist;
+    const formatted = `${dayText(istDate(demoClock.now_ist))}, ${clock(demoClock.now_ist)}`;
     $("#clock").textContent = formatted;
-    $("#clock-pill").textContent = time12(clock.now_ist);
+    $("#clock-pill").textContent = clock(demoClock.now_ist);
   } else {
     $("#clockbar").hidden = true;
     $("#clock-toggle").hidden = true;
@@ -378,6 +371,7 @@ async function moveClock(target) {
   await api("/v1/tick", { method: "POST" });
   delete ctx.extra.home;
   delete ctx.extra.calls;
+  delete ctx.extra.medicines;
 }
 
 function jumpTo(hhmm) {
@@ -393,6 +387,7 @@ async function run(fn, ok, button) {
     if (ok) toast(ok);
     clearDirty();
     delete ctx.extra.home;
+    delete ctx.extra.medicines;
     await refresh(true);
   } catch (err) {
     toast(err.message);
@@ -412,6 +407,7 @@ function navigateTo(tab, push = true) {
     window.scrollTo({ top: 0, behavior: "smooth" });
     return;
   }
+  if (tab.id !== "orders") ctx.orderPrefill = null;
   ctx.tab = tab;
   ctx.editing = null;
   ctx.confirming = null;
@@ -426,13 +422,13 @@ function navigateTo(tab, push = true) {
 async function seedDemo(button) {
   return run(async () => {
     const day = istDate(ctx.nowIst);
-    await api("/v1/clock", { method: "POST", body: { at: new Date(`${day}T08:55:00+05:30`).toISOString() } });
+    if (!ctx.clockLocked) await api("/v1/clock", { method: "POST", body: { at: new Date(`${day}T08:55:00+05:30`).toISOString() } });
     const res = await api("/v1/demo/seed", { method: "POST" });
     ctx.familyId = res.id;
     ctx.extra = {};
     localStorage.setItem("familyId", res.id);
     await api("/v1/tick", { method: "POST" });
-  }, `${ctx.t.ready} ${clock("2000-01-01T08:55")}`, button);
+  }, `${ctx.tr("Demo family ready.")} ${clock("2000-01-01T08:55")}`, button);
 }
 
 $("#clock-toggle")?.addEventListener("click", () => {
@@ -445,7 +441,7 @@ document.addEventListener("click", (ev) => {
   const navHome = ev.target.closest("[data-nav='home']");
   if (navHome && !ev.metaKey && !ev.ctrlKey) {
     ev.preventDefault();
-    return navigateTo(activity);
+    return navigateTo(home);
   }
   const tabEl = ev.target.closest("[data-tab]");
   if (tabEl && !ev.metaKey && !ev.ctrlKey) {
@@ -486,7 +482,7 @@ function setLanguage(lang) {
   ctx.lang = lang;
   $("#lang").value = lang;
   fillPicker($("#theme"), "family", ctx.lang);
-  ctx.t = familyStrings(ctx.lang);
+  ctx.t = keyedStrings(ctx.lang);
   localStorage.setItem(LANG_KEY, ctx.lang);
   renderChrome();
   renderHeader();

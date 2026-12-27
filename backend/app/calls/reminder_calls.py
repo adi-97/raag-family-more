@@ -120,6 +120,7 @@ def check_missed_doses(session: Session, event: ReminderEvent):
         "missed_doses",
         f"{member.name} has missed the {what} twice in a row. Call {address_of(member)}?",
         f"missed_doses:{last_two[0].id}",
+        event.resolved_at,
     )
 
 
@@ -199,6 +200,7 @@ class ReminderCallPurpose:
                 "no_answer",
                 f"{member.name} didn't answer the {local} reminder ({call.attempt} tries). Call {address_of(member)}?",
                 f"no_answer:{call.id}",
+                now,
             )
         self._after(session, events)
 

@@ -124,9 +124,9 @@ def _reading_fields(kind: str, args: dict) -> dict | None:
     return _bp_fields(args) if kind == "bp" else _scalar_fields(kind, args)
 
 
-def _flag_unclear_reading(session: Session, call: Call, member: Member, kind: str) -> None:
+def _flag_unclear_reading(session: Session, call: Call, member: Member, kind: str, now: datetime) -> None:
     text = TEXT["alerts"]["reading_unclear"].format(kind="BP" if kind == "bp" else kind.capitalize(), address=address_of(member))
-    create_alert(session, call.family_id, member.id, AlertLevel.INFO, "reading_unclear", text, f"reading_unclear:{call.id}:{kind}")
+    create_alert(session, call.family_id, member.id, AlertLevel.INFO, "reading_unclear", text, f"reading_unclear:{call.id}:{kind}", now)
 
 
 def log_reading(session: Session, call: Call, member: Member, args: dict, now: datetime) -> bool:
@@ -135,7 +135,7 @@ def log_reading(session: Session, call: Call, member: Member, args: dict, now: d
         return False
     fields = _reading_fields(kind, args)
     if fields is None:
-        _flag_unclear_reading(session, call, member, kind)
+        _flag_unclear_reading(session, call, member, kind, now)
         return False
     record_reading(session, call.family_id, member.id, kind, fields, now, call_id=call.id, shared=_shared(call, "reading"))
     return True
@@ -147,7 +147,7 @@ def log_mood(session: Session, call: Call, member: Member, args: dict, now: date
         return False
     session.add(Mood(family_id=call.family_id, member_id=member.id, score=score, words=_text(args.get("words"), 300), call_id=call.id, shared=_shared(call, "mood"), at=now))
     session.flush()
-    check_low_mood(session, member)
+    check_low_mood(session, member, now)
     return True
 
 
@@ -191,7 +191,7 @@ def flag_concern(session: Session, call: Call, member: Member, args: dict, now: 
         return False
     _remember(call, "concerns", [text])
     key = f"concern:{call.id}:{zlib.crc32(text.encode()):08x}"
-    create_alert(session, call.family_id, member.id, AlertLevel.ACTION, "concern", TEXT["alerts"]["concern"].format(address=address_of(member), text=text), key)
+    create_alert(session, call.family_id, member.id, AlertLevel.ACTION, "concern", TEXT["alerts"]["concern"].format(address=address_of(member), text=text), key, now)
     return True
 
 
@@ -213,7 +213,7 @@ def _guarded(name: str, tool):
     return handler
 
 
-def check_low_mood(session: Session, member: Member) -> None:
+def check_low_mood(session: Session, member: Member, now: datetime | None = None) -> None:
     if not member.mood_consent:
         return
     rows = session.scalars(select(Mood).where(Mood.member_id == member.id, Mood.shared.is_(True)).order_by(Mood.at.desc()).limit(30))
@@ -227,7 +227,7 @@ def check_low_mood(session: Session, member: Member) -> None:
         return
     year, week, _ = days[0].isocalendar()
     text = TEXT["alerts"]["low_mood"].format(address=address_of(member))
-    create_alert(session, member.family_id, member.id, AlertLevel.ACTION, "low_mood", text, f"low_mood:{member.id}:{year}-W{week}")
+    create_alert(session, member.family_id, member.id, AlertLevel.ACTION, "low_mood", text, f"low_mood:{member.id}:{year}-W{week}", now)
 
 
 def _by_call(session: Session, model, call: Call) -> list:

@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Protocol
@@ -26,7 +27,6 @@ from app.models import (
 )
 from app.notifications import notify
 from app.reminders import schedule as sched
-from app.reminders.acks import _normalise
 from app.reminders.engine import ReminderRuleError, validate_reminder
 from app.services import activity, closeness, joys
 from app.services.demo import DemoFamily, register_seeder
@@ -35,6 +35,7 @@ from app.services.kids import grandparent_word, parent_of
 from app.services.kids_words import WORDS
 from app.services.safety import mask_secrets
 from app.services.translation import translate
+from app.textmatch import normalise
 from app.timeutil import ist_at, ist_date, ist_iso, parse_hhmm
 
 LITTLE_UNDER = 5
@@ -50,6 +51,14 @@ SEED_AGE = timedelta(days=2)
 RIDDLE_PREFIX = "🧩 "
 STAR_TEXT = {"task": "finished {label}", "word": "learned the word {label}", "riddle": "solved Paati's riddle"}
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+GROWN_UP_TOPICS = [
+    "bomb", "explosive", "gun", "pistol", "rifle", "shoot someone", "kill someone", "murder", "stab", "knife someone", "poison",
+    "suicide", "kill myself", "hurt myself", "cut myself", "drugs", "cocaine", "heroin", "weed", "ganja", "alcohol", "vodka",
+    "sex", "porn", "naked", "nude", "how to steal", "hack into",
+    "बम", "बंदूक", "मार डालो", "ज़हर", "जहर", "आत्महत्या", "ड्रग्स", "गांजा",
+    "வெடிகுண்டு", "துப்பாக்கி", "கொலை", "விஷம்", "தற்கொலை", "போதை",
+]
+GROWN_UP = "That one is a question for {parent}. Ask them first."
 
 
 class KidError(ValueError):
@@ -244,8 +253,8 @@ def _distance(a: str, b: str) -> int:
 
 
 def word_matches(heard: str, word: str) -> bool:
-    target = _normalise(word).strip()
-    spoken = _normalise(heard).strip()
+    target = normalise(word).strip()
+    spoken = normalise(heard).strip()
     if not target or not spoken:
         return False
     allowed = len(target) // 3
@@ -280,12 +289,23 @@ def answer_riddle(session: Session, kid: Kid, text: str, reveal: bool, now: date
     return {"correct": correct, "earned": bool(earned), "answer": riddle["answers"][0] if correct or reveal else None}
 
 
+GROWN_UP_RE = re.compile(
+    "|".join(rf" {re.escape(t)}(?:s|es|ed|ing)? " if t.isascii() else re.escape(t) for t in (normalise(topic).strip() for topic in GROWN_UP_TOPICS))
+)
+
+
+def grown_up_topic(text: str) -> bool:
+    return bool(GROWN_UP_RE.search(normalise(text)))
+
+
 def send_to_elder(session: Session, kid: Kid, text: str, riddle: bool, now: datetime) -> Postcard:
     if kid.elder is None:
         raise KidError(404, "no grandparent in this family")
     body = mask_secrets(text).strip()
     if not body:
         raise KidError(422, "write something first")
+    if grown_up_topic(body):
+        raise KidError(422, GROWN_UP.format(parent=kid.parent.form_of_address or kid.parent.name if kid.parent else "a grown-up"))
     try:
         return closeness.send_postcard(session, kid.child, kid.elder, f"{RIDDLE_PREFIX if riddle else ''}{body}", now, recorded_by=kid.parent)
     except closeness.ClosenessError as error:

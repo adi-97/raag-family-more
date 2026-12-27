@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 import json
 
-from app.api.deps import get_session
+from app.api.deps import family_or_404, get_session
 from app.model_log import recent, work_slip
 from app.api.link import elder_for_token
 from app.languages import Language
@@ -63,6 +63,7 @@ async def speak(token: str, body: SpeakIn, session: Session = Depends(get_sessio
     return Response(audio, media_type="audio/wav", headers=headers)
 
 
-@router.get("/v1/sarvam/recent")
-def sarvam_recent():
-    return recent()
+@router.get("/v1/families/{family_id}/sarvam/recent")
+def sarvam_recent(family_id: int, session: Session = Depends(get_session)):
+    family_or_404(session, family_id)
+    return recent(family_id)

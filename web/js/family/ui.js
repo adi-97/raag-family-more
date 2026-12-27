@@ -60,6 +60,9 @@ export const phoneField = (value = "", required = false) =>
 
 export const nameOf = (m) => m.form_of_address || m.name;
 
+const BRIEF_TITLES = { evening_prep: "Plan for tomorrow", morning: "Morning summary", weekly: "Weekly summary", bedtime_story: "Bedtime story reminder" };
+export const titleOf = (r) => (r.kind === "brief" ? tr(BRIEF_TITLES[r.title.split(":")[0]] ?? "Family summary") : r.title);
+
 export function memberOptions(members, selected) {
   return join(members.map((m) => html`<option value="${m.id}" ${m.id === selected ? "selected" : ""}>${nameOf(m)}</option>`));
 }

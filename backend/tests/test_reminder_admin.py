@@ -1,16 +1,8 @@
 import pytest
-from fastapi.testclient import TestClient
+from tests.conftest import wipe
 
-from app.main import create_app
 
 NOW = "2026-12-25T08:00:00+05:30"
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 @pytest.fixture
@@ -69,7 +61,7 @@ def test_delete_hides_reminder_and_medicine_stays_listed_inactive(client, fam):
     assert client.patch(f"/v1/families/{fam}/reminders/{med['id']}", json={"active": True}).status_code == 404
     medicines = client.get(f"/v1/families/{fam}/medicines").json()
     assert next(m for m in medicines if m["id"] == med["medicine_id"])["active"] is False
-    assert client.delete(f"/v1/families/{fam}").status_code == 204
+    assert wipe(client, fam).status_code == 204
 
 
 def test_bad_schedule_is_422(client, fam):

@@ -1,19 +1,10 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
 
 
 def without_slip(body):
     body.pop("work_slip", None)
     return body
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 @pytest.fixture
@@ -148,3 +139,18 @@ def test_news_reads_out_the_top_headlines(chat, monkeypatch):
     monkeypatch.setattr(news, "headlines", lambda language: [news.Headline(f"செய்தி {i}", "Dinamani", "https://x.in") for i in range(5)])
     r = chat("இன்னைக்கு செய்தி சொல்லு")
     assert "1. செய்தி 0." in r["reply"] and "3. செய்தி 2." in r["reply"] and "செய்தி 3" not in r["reply"]
+
+
+@pytest.mark.parametrize(
+    "said, query",
+    [
+        ("இன்னைக்கு எனக்கு ஒரு நல்ல பாட்டு சொல்லு", ""),
+        ("aaj mujhe koi accha gaana sunao", ""),
+        ("play some good songs today", ""),
+        ("Play Kanmani Anbodu", "Kanmani Anbodu"),
+    ],
+)
+def test_song_titles_keep_only_the_song(said, query):
+    from app.services.joys import _song_query
+
+    assert _song_query(said) == query

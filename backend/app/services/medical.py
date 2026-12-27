@@ -124,7 +124,7 @@ def _formatted_value(reading: Reading) -> tuple[str, str]:
     return shown, f"{number}C" if unit == "C" else number
 
 
-def check_vital_alert(session: Session, reading: Reading) -> Alert | None:
+def check_vital_alert(session: Session, reading: Reading, now: datetime | None = None) -> Alert | None:
     breach = _vital_breach(reading)
     if breach is None:
         return None
@@ -133,7 +133,7 @@ def check_vital_alert(session: Session, reading: Reading) -> Alert | None:
     name = address_of(member) if member else "Elder"
     value, sig = _formatted_value(reading)
     key = f"vital:{reading.member_id}:{reading.kind}:{sig}:{ist_date(reading.at)}"
-    return create_alert(session, reading.family_id, reading.member_id, level, "vital", template.format(name=name, value=value), key)
+    return create_alert(session, reading.family_id, reading.member_id, level, "vital", template.format(name=name, value=value), key, now)
 
 
 def record_reading(
@@ -146,16 +146,17 @@ def record_reading(
     *,
     call_id: int | None = None,
     shared: bool = True,
+    now: datetime | None = None,
 ) -> Reading:
     reading = Reading(family_id=family_id, member_id=member_id, kind=kind, call_id=call_id, shared=shared, at=at, **fields)
     session.add(reading)
     session.flush()
-    check_vital_alert(session, reading)
+    check_vital_alert(session, reading, now or at)
     return reading
 
 
-def add_reading(session: Session, family_id: int, member_id: int, kind: str, fields: dict, at: datetime) -> Reading:
-    reading = record_reading(session, family_id, member_id, kind, fields, at)
+def add_reading(session: Session, family_id: int, member_id: int, kind: str, fields: dict, at: datetime, now: datetime | None = None) -> Reading:
+    reading = record_reading(session, family_id, member_id, kind, fields, at, now=now)
     session.commit()
     return reading
 
@@ -186,7 +187,7 @@ DEMO_PROFILE = {
 }
 DEMO_RECORDS = [
     (20, RecordKind.VISIT, "BP review", "Dr. Meena Raghavan", "BP 142/90. Continue Amlodipine 5 mg. Walk 20 min daily."),
-    (18, RecordKind.REPORT, "HbA1c 7.1%", None, "Slightly high. Recheck in 3 months."),
+    (18, RecordKind.REPORT, "HbA1c 8.2%", None, "High. Recheck in 3 months."),
     (20, RecordKind.PRESCRIPTION, "Amlodipine 5 mg, Metformin 500 mg", None, None),
 ]
 DEMO_READINGS = [

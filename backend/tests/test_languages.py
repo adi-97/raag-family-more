@@ -1,8 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
 
 from app.languages import LANGUAGE_NAMES, NATIVE_NAMES, Language
-from app.main import create_app
 from app.reminders.acks import Ack, classify
 from app.services.closeness import CALL_WORDS, _tokens, _wants_call
 from app.services.safety import KEYWORDS, detect
@@ -16,13 +14,6 @@ SAMPLES = {
     Language.PUNJABI: ("ਹਾਂ ਜੀ, ਲੈ ਲਈ", "ਬਾਅਦ ਵਿੱਚ", "ਨਹੀਂ", "ਛਾਤੀ ਵਿੱਚ ਦਰਦ", "priya nu ਫੋਨ karo"),
     Language.TELUGU: ("అవును, వేసుకున్నా", "తర్వాత", "లేదు", "ఛాతీ నొప్పి", "priya ki ఫోన్ చెయ్యి"),
 }
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 def test_every_language_is_named_and_has_call_words():

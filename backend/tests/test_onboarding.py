@@ -1,16 +1,8 @@
 import sqlite3
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.main import create_app
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 @pytest.fixture

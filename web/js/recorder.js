@@ -10,7 +10,10 @@ const toDataUrl = (blob) => new Promise((resolve, reject) => {
 
 export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
-const micBusy = (on) => window.RaagNative?.micBusy?.(on);
+const micBusy = (on) => {
+  window.RaagNative?.micBusy?.(on);
+  document.dispatchEvent(new CustomEvent("raag:mic-busy", { detail: { on } }));
+};
 
 async function openMic() {
   micBusy(true);

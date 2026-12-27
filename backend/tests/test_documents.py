@@ -102,3 +102,20 @@ def test_only_pdfs_and_photos_are_accepted(client):
 )
 def test_reference_ranges_are_read_in_code(value, reference, flag):
     assert documents.flag_of(value, reference) == flag
+
+
+@pytest.mark.parametrize(
+    "value, reference, flag",
+    [
+        ("212", "below 200", "high"),
+        ("134", "Below 100", "high"),
+        ("95", "less than 100", "normal"),
+        ("45", "above 40", "normal"),
+        ("35", "more than 40", "low"),
+        ("180", "Desirable: below 200", "normal"),
+        ("7.8", "4.0 - 5.6", "high"),
+        ("120", "< 100", "high"),
+    ],
+)
+def test_reference_ranges_written_in_words_are_checked(value, reference, flag):
+    assert documents.flag_of(value, reference) == flag

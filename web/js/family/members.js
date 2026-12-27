@@ -125,7 +125,8 @@ function memberRow(ctx, m) {
       ? html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="active">${ctx.tr("Resume calls")}</button>`
       : html`<button class="btn sm" data-action="status" data-member="${m.id}" data-status="paused">${ctx.tr("Pause calls")}</button>`;
   const remove = m.role === "me" ? "" : deleteButton(ctx, key, ctx.tr("Remove"));
-  return html`<li class="row"><div class="member">${avatar(m)}<div class="main"><strong>${m.name}${m.form_of_address ? ` (${m.form_of_address})` : ""}</strong><small>${bits.join(" · ")}</small></div></div><div class="side">${pause}<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${remove}</div></li>`;
+  const billsNote = ctx.confirming === key ? html`<small class="muted">${ctx.tr("The bills {name} pays will move to the main caregiver.", { name: m.name })}</small>` : "";
+  return html`<li class="row"><div class="member">${avatar(m)}<div class="main"><strong>${m.name}${m.form_of_address ? ` (${m.form_of_address})` : ""}</strong><small>${bits.join(" · ")}</small>${billsNote}</div></div><div class="side">${pause}<button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>${remove}</div></li>`;
 }
 
 function nudge(ctx) {

@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from app.main import create_app
+from tests.conftest import wipe
 
 
 def counts(url):
@@ -20,6 +21,6 @@ def test_deleting_a_family_after_a_busy_day_leaves_no_rows_behind(tmp_path):
             c.post("/v1/tick")
         before = counts(url)
         assert sum(1 for n in before.values() if n) > 20
-        assert c.delete(f"/v1/families/{fam}").status_code == 204
+        assert wipe(c, fam).status_code == 204
         assert c.get(f"/v1/families/{fam}/dashboard").status_code == 404
     assert {t: n for t, n in counts(url).items() if n} == {}

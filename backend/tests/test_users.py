@@ -1,14 +1,4 @@
-import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 def auth_headers(token: str) -> dict:
@@ -18,7 +8,7 @@ def auth_headers(token: str) -> dict:
 def test_register_login_profile_and_sessions(client):
     reg = client.post(
         "/v1/auth/register",
-        json={"name": "Priya", "email": "Priya@Example.com", "password": "password123", "language": "ta-IN", "device_label": "Laptop"},
+        json={"name": "Priya", "email": "Priya@Example.com", "password": "tulip-garden-77", "language": "ta-IN", "device_label": "Laptop"},
     )
     assert reg.status_code == 201
     data = reg.json()
@@ -29,14 +19,14 @@ def test_register_login_profile_and_sessions(client):
 
     dup = client.post(
         "/v1/auth/register",
-        json={"name": "Priya", "email": "priya@example.com", "password": "password123"},
+        json={"name": "Priya", "email": "priya@example.com", "password": "tulip-garden-77"},
     )
     assert dup.status_code == 422
 
     bad_login = client.post("/v1/auth/login", json={"email": "priya@example.com", "password": "wrong"})
     assert bad_login.status_code == 401
 
-    login2 = client.post("/v1/auth/login", json={"email": "priya@example.com", "password": "password123", "device_label": "Phone"})
+    login2 = client.post("/v1/auth/login", json={"email": "priya@example.com", "password": "tulip-garden-77", "device_label": "Phone"})
     assert login2.status_code == 200
     token2 = login2.json()["token"]
     sess2_id = login2.json()["session_id"]
@@ -57,7 +47,7 @@ def test_register_login_profile_and_sessions(client):
     upd = client.patch(
         "/v1/auth/me",
         headers=auth_headers(token),
-        json={"name": "Priya S", "current_password": "password123", "new_password": "newpassword123"},
+        json={"name": "Priya S", "current_password": "tulip-garden-77", "new_password": "newpassword123"},
     )
     assert upd.status_code == 200
     assert upd.json()["user"]["name"] == "Priya S"
@@ -74,7 +64,7 @@ def test_claim_demo_family_invite_roles_and_rotate_elder_link(client):
 
     owner_reg = client.post(
         "/v1/auth/register",
-        json={"name": "Priya", "email": "owner@example.com", "password": "password123", "claim_family_id": fam_id},
+        json={"name": "Priya", "email": "owner@example.com", "password": "tulip-garden-77", "claim_family_id": fam_id},
     )
     assert owner_reg.status_code == 201
     owner_token = owner_reg.json()["token"]
@@ -91,7 +81,7 @@ def test_claim_demo_family_invite_roles_and_rotate_elder_link(client):
 
     rahul_reg = client.post(
         "/v1/auth/register",
-        json={"name": "Rahul", "email": "rahul@example.com", "password": "password123", "invite_code": code},
+        json={"name": "Rahul", "email": "rahul@example.com", "password": "tulip-garden-77", "invite_code": code},
     )
     assert rahul_reg.status_code == 201
     rahul_token = rahul_reg.json()["token"]
@@ -141,7 +131,7 @@ def test_claim_demo_family_invite_roles_and_rotate_elder_link(client):
 
 
 def _signup(client, name, email, **extra):
-    r = client.post("/v1/auth/register", json={"name": name, "email": email, "password": "password123", **extra})
+    r = client.post("/v1/auth/register", json={"name": name, "email": email, "password": "tulip-garden-77", **extra})
     assert r.status_code == 201
     return r.json()
 

@@ -1,7 +1,6 @@
 from datetime import datetime
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.alerts import BILLS_AREA, CARE_AREA, ORDERS_AREA, create_alert
 from app.models import AlertLevel, Member, Role
@@ -10,23 +9,6 @@ from app.services.needs import create_need
 from app.timeutil import IST
 
 NOW = datetime(2026, 12, 26, 10, 0, tzinfo=IST)
-
-
-@pytest.fixture
-def client(tmp_path):
-    from app.main import create_app
-
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
-
-
-@pytest.fixture
-def demo(client):
-    client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
-    fam = client.post("/v1/demo/seed").json()["id"]
-    members = {m["name"]: m for m in client.get(f"/v1/families/{fam}/dashboard").json()["members"]}
-    return fam, members
 
 
 def test_rota_assigns_new_alerts_and_needs(session, family):

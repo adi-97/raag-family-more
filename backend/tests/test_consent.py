@@ -1,12 +1,10 @@
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import scheduler
 from app.calls.registry import ToolCall
 from app.calls.service import new_call
-from app.main import create_app
-from app.models import Alert, AlertLevel, Call, CallStatus, ConsentStatus, ReminderEvent
+from app.models import Alert, AlertLevel, Call, CallStatus, ConsentStatus, Member, ReminderEvent
 from app.models.care import ElderPrefs
 from tests.conftest import add_reminder, ist
 from tests.test_safety import run_call
@@ -149,12 +147,6 @@ def test_monthly_safety_basics_ride_on_the_first_reminder_call_of_the_month(sess
     assert "safety_refresh" in day_script(ist(2027, 1, 1, 9))
 
 
-@pytest.fixture
-def client(tmp_path):
-    with TestClient(create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)) as c:
-        yield c
-
-
 def test_consent_call_endpoint(client):
     client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
     fam = client.post("/v1/families", json={"name": "Priya", "language": "en-IN"}).json()["id"]
@@ -164,8 +156,12 @@ def test_consent_call_endpoint(client):
     first = client.post(url)
     assert first.status_code == 201 and client.post(url).json()["call_id"] == first.json()["call_id"]
     assert client.post(f"/v1/families/{fam}/members/{adult}/consent_call").status_code == 422
-    client.patch(f"/v1/families/{fam}/members/{elder}", json={"consent_status": "given"})
+    assert client.patch(f"/v1/families/{fam}/members/{elder}", json={"consent_status": "given"}).status_code == 403
+    with client.app.state.factory() as s:
+        s.get(Member, elder).consent_status = ConsentStatus.GIVEN
+        s.commit()
     assert client.post(url).status_code == 409
+    assert client.patch(f"/v1/families/{fam}/members/{elder}", json={"consent_status": "declined"}).status_code == 200
 
 
 def test_consent_call_over_the_simulator_end_to_end(client):

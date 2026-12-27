@@ -16,7 +16,9 @@ from app.models import (
     Reminder,
     ReminderEvent,
     ReminderKind,
+    Role,
 )
+from app.notifications import notify
 from app.reminders import manage
 from app.reminders.engine import ReminderRuleError, validate_reminder
 from app.services.demo import DemoFamily, register_seeder
@@ -31,15 +33,19 @@ PAID_RECENTLY_DAYS = 7
 REMINDER_TIME = "09:00"
 
 
-def add_months(day: date, months: int) -> date:
+def add_months(day: date, months: int, day_of_month: int | None = None) -> date:
     index = day.year * 12 + day.month - 1 + months
     year, month = divmod(index, 12)
     month += 1
-    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+    return date(year, month, min(day_of_month or day.day, calendar.monthrange(year, month)[1]))
 
 
-def advance(due: date, frequency: str) -> date:
-    return add_months(due, CYCLE_MONTHS[BillFrequency(frequency)])
+def advance(due: date, frequency: str, day_of_month: int | None = None) -> date:
+    return add_months(due, CYCLE_MONTHS[BillFrequency(frequency)], day_of_month)
+
+
+def paid_for_cycle(bill: Bill, today: date) -> bool:
+    return bill.paid_expense_id is not None and bill.prev_due is not None and status_of(bill, today) == "upcoming"
 
 
 def status_of(bill: Bill, today: date) -> str:
@@ -75,6 +81,8 @@ def bill_out(bill: Bill, today: date) -> dict:
         "payer_id": bill.payer_id,
         "last_paid_on": bill.last_paid_on,
         "last_paid_paise": bill.last_paid_paise,
+        "paid_for_cycle": paid_for_cycle(bill, today),
+        "can_undo": bill.paid_expense_id is not None and bill.prev_due is not None,
         "reminder_id": bill.reminder_id,
         "pay_app": bill.pay_app,
         "pay_url": bill.pay_url,
@@ -107,6 +115,8 @@ def reminder_fields(bill: Bill) -> dict:
 
 
 def check_people(session: Session, bill: Bill) -> None:
+    if bill.payer_id is None:
+        raise ReminderRuleError("choose who pays this bill")
     payer = session.get(Member, bill.payer_id)
     home = session.get(Member, bill.home_member_id)
     if payer is None or home is None or payer.family_id != bill.family_id or home.family_id != bill.family_id:
@@ -132,6 +142,7 @@ def attach_reminder(session: Session, bill: Bill) -> Reminder:
 
 
 def create_bill(session: Session, bill: Bill, now: datetime) -> None:
+    bill.due_day = bill.next_due.day
     session.add(bill)
     session.flush()
     manage.reschedule(session, attach_reminder(session, bill), now)
@@ -178,16 +189,61 @@ def mark_paid(session: Session, bill: Bill, member_id: int, amount_paise: int, p
         shared=True,
     )
     session.add(expense)
+    session.flush()
+    bill.prev_due = bill.next_due
+    bill.prev_paid_on = bill.last_paid_on
+    bill.prev_paid_paise = bill.last_paid_paise
+    bill.paid_expense_id = expense.id
     bill.last_paid_on = paid_on
     bill.last_paid_paise = amount_paise
-    due = advance(bill.next_due, bill.frequency)
+    day = bill.due_day or bill.next_due.day
+    due = advance(bill.next_due, bill.frequency, day)
     while due <= paid_on:
-        due = advance(due, bill.frequency)
+        due = advance(due, bill.frequency, day)
     _resolve_events(session, bill, now)
     bill.next_due = due
     sync_reminder(session, bill, now)
     session.flush()
     return expense
+
+
+def forget_payment(bill: Bill) -> None:
+    bill.prev_due = None
+    bill.prev_paid_on = None
+    bill.prev_paid_paise = None
+    bill.paid_expense_id = None
+
+
+def undo_paid(session: Session, bill: Bill, now: datetime) -> None:
+    expense = session.get(Expense, bill.paid_expense_id) if bill.paid_expense_id else None
+    if expense is not None:
+        session.delete(expense)
+    bill.next_due = bill.prev_due
+    bill.last_paid_on = bill.prev_paid_on
+    bill.last_paid_paise = bill.prev_paid_paise
+    forget_payment(bill)
+    session.flush()
+    sync_reminder(session, bill, now)
+
+
+def reassign_payer(session: Session, family_id: int, member_id: int, now: datetime) -> list[Bill]:
+    moved = list(session.scalars(select(Bill).where(Bill.family_id == family_id, Bill.payer_id == member_id, Bill.archived.is_(False))))
+    if not moved:
+        return []
+    caregiver = session.scalar(
+        select(Member.id).where(Member.family_id == family_id, Member.role == Role.ME, Member.id != member_id).order_by(Member.id).limit(1)
+    )
+    for bill in moved:
+        bill.payer_id = caregiver
+        if caregiver is None:
+            bill.reminder_id = None
+        else:
+            sync_reminder(session, bill, now)
+    session.flush()
+    if caregiver is not None:
+        names = ", ".join(b.name for b in moved)
+        notify(session, family_id, caregiver, f"You now pay these bills: {names}. They were paid by someone who left the family.", now)
+    return moved
 
 
 def seed_demo(session: Session, demo: DemoFamily, now: datetime) -> None:
