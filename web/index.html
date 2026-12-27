@@ -18,6 +18,10 @@
 </head>
 <body class="home castle-world" data-sneham="start">
   <div class="home-bar">
+    <div class="top-user" id="top-user" hidden>
+      <a class="top-user-name" id="top-username" href="/family/users"></a>
+      <button class="top-logout" id="top-signout" type="button">Sign out</button>
+    </div>
     <details class="menu"><summary class="menu-btn" aria-label="Menu" title="Menu">☰</summary><div class="menu-panel">
       <div class="menu-group"><p class="menu-label">Screens</p>
       <a class="btn sm elder-corner" id="elder-link" href="/elder"><span aria-hidden="true">👵</span> <span id="elder-label">Her screen</span></a>
@@ -47,6 +51,8 @@
     </header>
 
     <div class="airmail" aria-hidden="true"></div>
+
+    <section class="home-auth" id="home-auth" hidden></section>
 
     <section class="courtyard">
       <nav class="tiles" id="features" aria-label="Raag"></nav>

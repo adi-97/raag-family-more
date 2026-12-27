@@ -87,7 +87,18 @@ def user_families(session: Session, user_id: int) -> list[dict]:
         fam = session.get(Family, m.family_id)
         if fam is None:
             continue
-        out.append({"family_id": fam.id, "role": m.role, "member_id": m.member_id, "label": family_label(session, fam.id)})
+        member = session.get(Member, m.member_id) if m.member_id else None
+        elder_link = f"/link/{member.link_token}" if member and member.role == Role.ELDER and member.link_token else None
+        out.append(
+            {
+                "family_id": fam.id,
+                "role": m.role,
+                "member_id": m.member_id,
+                "member_role": member.role if member else None,
+                "elder_link": elder_link,
+                "label": family_label(session, fam.id),
+            }
+        )
     return out
 
 
