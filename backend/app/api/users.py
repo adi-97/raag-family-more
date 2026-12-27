@@ -8,10 +8,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session, member_in_family
+from app.api import access
+from app.api.deps import family_or_404, get_now, get_session, member_in_family, refused
 from app.languages import Language
 from app.models.core import Family, Member, Role
 from app.models.users import AccountRole, FamilyInvite, FamilyMembership, UserAccount, UserSession
+from app.schemas import trimmed
 from app.services import users as svc
 
 router = APIRouter(tags=["users"])
@@ -20,7 +22,7 @@ EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 
 class RegisterIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: trimmed(120)
     email: str = Field(pattern=EMAIL_RE, max_length=180)
     password: str = Field(min_length=8, max_length=128)
     language: Language = Language.ENGLISH
@@ -37,7 +39,7 @@ class LoginIn(BaseModel):
 
 
 class ProfilePatch(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: trimmed(120) | None = None
     phone: str | None = Field(default=None, max_length=32)
     language: Language | None = None
     current_password: str | None = None
@@ -107,7 +109,7 @@ def _require_family_admin(session: Session, family_id: int, auth: tuple[UserAcco
 
 @router.post("/v1/auth/register", status_code=201)
 def register(body: RegisterIn, request: Request, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
-    try:
+    with refused(session, svc.AccountError, status=422):
         user = svc.register_account(
             session,
             name=body.name,
@@ -121,9 +123,6 @@ def register(body: RegisterIn, request: Request, session: Session = Depends(get_
         )
         if body.invite_code:
             svc.accept_invite(session, code=body.invite_code, user=user, now=now)
-    except svc.AccountError as exc:
-        session.rollback()
-        raise HTTPException(422, str(exc)) from exc
     label = body.device_label or request.headers.get("user-agent", "Web browser")[:80]
     token, sess = svc.issue_session(session, user, now, label)
     session.commit()
@@ -160,7 +159,10 @@ def patch_me(body: ProfilePatch, auth: tuple[UserAccount, UserSession] = Depends
     if body.new_password:
         if not body.current_password or not svc.verify_password(body.current_password, user.password_hash):
             raise HTTPException(422, "current password is incorrect")
+        with refused(session, svc.AccountError, status=422):
+            svc.check_password_strength(body.new_password)
         user.password_hash = svc.hash_password(body.new_password)
+        session.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != auth[1].id))
     if body.name is not None:
         user.name = body.name.strip()
     if body.phone is not None:
@@ -171,9 +173,16 @@ def patch_me(body: ProfilePatch, auth: tuple[UserAccount, UserSession] = Depends
     return {"user": svc.user_out(session, user)}
 
 
+def _rotate_links(session: Session, family_id: int) -> None:
+    for elder in session.scalars(select(Member).where(Member.family_id == family_id, Member.role == Role.ELDER)):
+        svc.rotate_elder_token(elder)
+
+
 @router.delete("/v1/auth/me", status_code=204)
 def delete_me(auth: tuple[UserAccount, UserSession] = Depends(require_auth), session: Session = Depends(get_session)):
     user, _ = auth
+    for family_id in session.scalars(select(FamilyMembership.family_id).where(FamilyMembership.user_id == user.id)).all():
+        _rotate_links(session, family_id)
     svc.hand_over(session, user.id)
     session.execute(delete(UserAccount).where(UserAccount.id == user.id))
     session.commit()
@@ -341,11 +350,8 @@ def accept_family_invite(
     now: datetime = Depends(get_now),
 ):
     user, _ = auth
-    try:
+    with refused(session, svc.AccountError, status=422):
         mem = svc.accept_invite(session, code=code.strip(), user=user, now=now)
-    except svc.AccountError as exc:
-        session.rollback()
-        raise HTTPException(422, str(exc)) from exc
     session.commit()
     return {"family_id": mem.family_id, "role": mem.role, "member_id": mem.member_id}
 
@@ -368,6 +374,8 @@ def update_family_user(
             raise HTTPException(422, "the family owner role cannot be downgraded")
         if body.role == AccountRole.OWNER and mem.role != AccountRole.OWNER:
             raise HTTPException(422, "only one owner is supported")
+        if body.role == AccountRole.VIEWER and mem.role != AccountRole.VIEWER:
+            _rotate_links(session, family_id)
         mem.role = body.role
     if "member_id" in body.model_fields_set:
         if body.member_id is not None:
@@ -394,6 +402,7 @@ def remove_family_user(
     if mem.role == AccountRole.OWNER:
         raise HTTPException(422, "the family owner cannot be removed")
     session.delete(mem)
+    _rotate_links(session, family_id)
     session.commit()
 
 
@@ -417,6 +426,8 @@ def rotate_member_link(
 @router.get("/v1/families/{family_id}/members/{member_id}/link_qr")
 def member_link_qr(family_id: int, member_id: int, origin: str = Query(max_length=200), session: Session = Depends(get_session)):
     family_or_404(session, family_id)
+    if access.is_viewer(session, family_id):
+        raise HTTPException(403, "viewers cannot see the elder's link")
     member = member_in_family(session, family_id, member_id)
     parts = urlsplit(origin)
     if member.role != Role.ELDER or parts.scheme not in ("http", "https") or not parts.netloc or parts.path not in ("", "/"):

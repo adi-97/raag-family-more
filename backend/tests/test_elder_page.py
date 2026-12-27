@@ -1,18 +1,8 @@
 import base64
 
-import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
 
 PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 def home(client, at="2026-12-26T08:00:00+05:30"):

@@ -1,6 +1,6 @@
-import re
-import unicodedata
 from enum import StrEnum
+
+from app.textmatch import normalise
 
 
 class Ack(StrEnum):
@@ -63,31 +63,24 @@ POLITE_PHRASES = [
 ]
 
 
-def _normalise(text: str) -> str:
-    text = unicodedata.normalize("NFC", text).casefold()
-    text = "".join(c if c in "' " or unicodedata.category(c)[0] in "LMN" else " " for c in text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return f" {text} "
-
-
 def _contains(text: str, phrases: list[str]) -> bool:
-    return any(_normalise(p) in text for p in phrases)
+    return any(normalise(p) in text for p in phrases)
 
 
 def _strip_polite(norm: str) -> tuple[str, bool]:
     polite = False
     for phrase in POLITE_PHRASES:
-        key = _normalise(phrase)
+        key = normalise(phrase)
         if key in norm:
             norm = norm.replace(key, " ")
             polite = True
-    return _normalise(norm), polite
+    return normalise(norm), polite
 
 
 def classify(text: str | None) -> Ack:
     if not text or not text.strip():
         return Ack.UNCLEAR
-    norm, polite = _strip_polite(_normalise(text))
+    norm, polite = _strip_polite(normalise(text))
     if not norm.strip():
         return Ack.DONE if polite else Ack.UNCLEAR
     if _contains(norm, LATER_PHRASES):

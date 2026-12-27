@@ -6,23 +6,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import adult_member, family_or_404, get_now, get_session, member_in_family
+from app.api.params import MONTH_PATTERN, month_or_422
 from app.timeutil import ist_iso
 from app.calls.service import new_call
 from app.models import Call, CallStatus, ConsentStatus, Expense, Mood, Reading, Reminder, ReminderEvent, ReminderKind, Role
-from app.services.check_in import MAX_PAISE, current_month, month_bounds, shared_expenses
+from app.services.check_in import MAX_PAISE, month_bounds, shared_expenses
 from app.services.medical import reading_out
 from app.services.consent import CONSENT
 
 router = APIRouter(prefix="/v1/families", tags=["care"])
 
-MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
 OPEN_CALL_STATES = (CallStatus.PLANNED, CallStatus.QUEUED, CallStatus.IN_PROGRESS)
 HEALTH_LIMIT = 60
 
 
 class ExpenseIn(BaseModel):
     member_id: int
-    amount_paise: int = Field(ge=0, le=MAX_PAISE)
+    amount_paise: int = Field(ge=1, le=MAX_PAISE)
     category: str | None = Field(default=None, max_length=40)
     note: str | None = Field(default=None, max_length=300)
 
@@ -42,13 +42,13 @@ def _expense_out(e: Expense) -> dict:
 @router.get("/{family_id}/expenses")
 def list_expenses(
     family_id: int,
-    month: str | None = Query(default=None, pattern=MONTH),
+    month: str | None = Query(default=None, pattern=MONTH_PATTERN),
     member_id: int | None = None,
     session: Session = Depends(get_session),
     now: datetime = Depends(get_now),
 ):
     family_or_404(session, family_id)
-    year, number = map(int, month.split("-")) if month else current_month(now)
+    year, number = month_or_422(month, now)
     rows = shared_expenses(session, family_id, *month_bounds(year, number), member_id)
     by_category: dict[str, int] = {}
     for row in rows:

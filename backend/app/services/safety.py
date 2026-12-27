@@ -7,21 +7,17 @@ from sqlalchemy.orm import Session
 from app.alerts import create_alert, is_handled
 from app.calls.registry import CallResult, register_answer_hook, register_purpose, register_script_hook
 from app.calls.service import address_of, caregiver, new_call
-from app.languages import Language
+from app.languages import BN, EN, GU, HI, KN, ML, MR, OD, PA, TA, TE
 from app.models import ADULT_ROLES, Alert, AlertLevel, Call, Medicine, Member, MemberStatus, ReminderEvent
 from app.notifications import notify
 from app.policy import helper_name, stopped_reason, window_for
-from app.reminders.acks import _normalise
+from app.textmatch import flatten, normalise
 from app.timeutil import ist_date
 
 EMERGENCY_CALLBACK = "emergency_callback"
 CALLBACK_DELAY = timedelta(minutes=2)
 MASK = "••••"
 
-EN, HI, TA, ML = Language.ENGLISH, Language.HINDI, Language.TAMIL, Language.MALAYALAM
-BN, GU, KN, MR, OD, PA, TE = (
-    Language.BENGALI, Language.GUJARATI, Language.KANNADA, Language.MARATHI, Language.ODIA, Language.PUNJABI, Language.TELUGU,
-)
 
 KEYWORDS: dict[str, dict[str, list[str]]] = {
     "emergency": {
@@ -44,6 +40,9 @@ KEYWORDS: dict[str, dict[str, list[str]]] = {
             "keezhe vizhundhen", "kelae vizhundhen", "vizhundhuttaen", "vizhundhutten", "nenju vali", "nenju valikkudhu",
             "moochu vida mudiyala", "moochu vida mudiyalai", "moochu thinaral", "kaapathunga",
             "rattham varudhu", "mayakkam",
+            "நெஞ்சு வலி~", "நெஞ்சுல வலி~", "நெஞ்சு வலிக்~", "கீழ விழுந்~", "கீழே விழுந்~", "மயக்கம் வருது", "மயங்கி விழுந்~",
+            "nenju vali~", "nenjula vali~", "keezha vizhun~", "keezhe vizhun~", "kizhe vizhun~", "vizhunthutten",
+            "vizhunthuten", "vizhundhuten", "vizhunthen", "moochu vida mudiyal~", "moochu thinar~", "mayangi vizhun~",
         ],
         ML: [
             "വീണു", "നെഞ്ചു വേദന", "നെഞ്ച് വേദന", "ശ്വാസം കിട്ടുന്നില്ല", "ശ്വാസം മുട്ട്", "രക്ഷിക്കണേ",
@@ -83,7 +82,7 @@ KEYWORDS: dict[str, dict[str, list[str]]] = {
     },
     "scam": {
         EN: [
-            "otp", "o t p", "one time password", "kyc", "digital arrest", "digital arrested", "digitel arrest", "cbi",
+            "otp", "o t p", "one time password", "kyc", "atm pin", "upi pin", "pin number", "card number", "cvv", "digital arrest", "digital arrested", "digitel arrest", "cbi",
             "police video call", "video call from police", "customs officer", "arrest warrant", "pension stopped",
             "pension will stop", "pension is stopped", "life certificate", "grandson is in trouble",
             "relative in trouble", "send money", "lottery", "you have won", "account blocked",
@@ -93,12 +92,14 @@ KEYWORDS: dict[str, dict[str, list[str]]] = {
         HI: [
             "ओटीपी", "केवाईसी", "डिजिटल अरेस्ट", "पुलिस वीडियो कॉल", "पेंशन बंद", "लाइफ सर्टिफिकेट", "जीवन प्रमाण",
             "पैसे भेज", "लॉटरी", "खाता बंद", "ऐप डाउनलोड", "स्क्रीन शेयर", "गिरफ्तार",
+            "पिन नंबर", "एटीएम पिन", "pin number", "pin batao", "pin maanga", "pin manga",
             "pension band", "life certificate", "paise bhej", "paisa bhej", "khata band", "account band",
             "app download", "girftar", "girphtar", "video call police", "police ka video call", "naati musibat",
         ],
         TA: [
             "ஓடிபி", "கேஒய்சி", "டிஜிட்டல் அரெஸ்ட்", "பென்ஷன் நிறுத்த", "லாட்டரி", "பணம் அனுப்ப",
             "அக்கவுண்ட் பிளாக்", "ஆப் இன்ஸ்டால்", "கைது",
+            "பின் நம்பர்", "ஏடிஎம் பின்", "pin number", "pin kettanga", "pin kekkaranga",
             "odipi", "pension nirutha", "pension niruthi", "lottery", "panam anuppu", "panam anupunga",
             "account block", "app install", "kaidhu", "police video call",
         ],
@@ -130,6 +131,9 @@ KEYWORDS: dict[str, dict[str, list[str]]] = {
             "கால் பண்ணாதீங்க", "கால் பண்ணாதீங்கோ", "அழைக்காதீங்க", "கால்ஸ் நிறுத்துங்க", "இந்த கால் வேண்டாம்",
             "call pannadheenga", "call pannatheenga", "call pannaadheenga", "calls nirutthunga", "calls niruthunga",
             "intha call venda", "intha call vendaam",
+            "போன் பண்ணாதீங்க", "போன் பண்ணாதே", "கூப்பிடாதீங்க", "இனிமே கால் வேண்டாம்", "இனிமே போன் வேண்டாம்",
+            "phone pannatheenga", "phone pannadheenga", "phone pannaadheenga", "phone pannathe", "koopidatheenga",
+            "phone panna vendam", "call panna vendam", "ini call vendam", "ini phone vendam",
         ],
         ML: [
             "വിളിക്കരുത്", "കോൾ നിർത്തൂ", "കോൾ നിർത്തു", "ഈ കോൾ വേണ്ട",
@@ -203,6 +207,18 @@ CRY_WORDS = [
     "ସାହାଯ୍ୟ କର", "sahajya kara", "ਮਦਦ ਕਰੋ", "సహాయం చేయండి", "sahayam cheyandi",
 ]
 CRY_WORDS_MAX = 4
+NOT_A_CRY = ["with", "this", "konjam", "கொஞ்சம்", "thoda", "थोड़ा", "pannu", "பண்ணு", "kaam", "काम", "homework"]
+NOT_EMERGENCY = [
+    "fell asleep", "fell in love", "fell for", "fell ill last", "emergency light", "emergency number", "slipped my mind",
+    "prices fell", "price fell",
+]
+CHEST_STEMS = ["chest", "nenj", "நெஞ்ச", "chhati", "chhaati", "chati", "छाती", "seene", "seena", "सीने", "सीना", "heart", "gunde", "buke"]
+PAIN_STEMS = ["pain", "hurt", "ache", "vali", "வலி", "dard", "दर्द", "noppi", "novu", "byath", "vedan"]
+FALL_WORDS = {"fell", "fallen", "slipped"}
+SELF_WORDS = {"i", "i'm", "im", "me", "my", "myself"}
+FALL_STEMS = ["vizhun", "விழுந்", "vazhukk", "வழுக்", "fisal", "फिसल"]
+FALL_PHRASES = ["गिर ग", "gir ga", "gir pad"]
+STUCK_WORDS = ["can't get up", "cannot get up", "cant get up", "can t get up", "uth nahi", "उठ नहीं", "ezhundhirikka mudiyala", "எழுந்திருக்க முடியல"]
 SECRET_WORDS = [
     "otp", "pin", "code", "card", "account", "cvv", "password", "passcode",
     "ओटीपी", "पिन", "कार्ड", "अकाउंट", "ஓடிபி", "ഒടിപി", "കാർഡ്",
@@ -214,26 +230,53 @@ LONG_NUMBER = re.compile(r"(?<!\d)(?:\d{12,19}|\d{4}(?:[ -]\d{4}){2,4})(?!\d)")
 
 
 def _norm(text: str) -> str:
-    return _normalise(text.replace("’", "'"))
+    return normalise(text.replace("’", "'"))
+
+
+def _phrase(p: str) -> str:
+    return _norm(p[:-1]).rstrip() if p.endswith("~") else _norm(p)
 
 
 PHRASES = {
-    signal: [_norm(p) for phrases in by_language.values() for p in phrases] for signal, by_language in KEYWORDS.items()
+    signal: [_phrase(p) for p in flatten(by_language)] for signal, by_language in KEYWORDS.items()
 }
 
 
 CRIES = [_norm(w) for w in CRY_WORDS]
+CALM = [_norm(w) for w in NOT_A_CRY]
+HARMLESS = [_norm(w) for w in NOT_EMERGENCY]
 
 
 def _cries(text: str) -> bool:
     said = _norm(text)
-    return len(said.split()) <= CRY_WORDS_MAX and any(w in said for w in CRIES)
+    return len(said.split()) <= CRY_WORDS_MAX and any(w in said for w in CRIES) and not any(w in said for w in CALM)
+
+
+def _calm(text: str) -> str:
+    said = _norm(text)
+    for phrase in HARMLESS:
+        said = said.replace(phrase, " ")
+    return said
+
+
+def _starts(words: list[str], stems: list[str]) -> bool:
+    return any(w.startswith(stem) for w in words for stem in stems)
+
+
+def _sounds_urgent(haystack: str) -> bool:
+    words = haystack.split()
+    if _starts(words, CHEST_STEMS) and _starts(words, PAIN_STEMS):
+        return True
+    joined = f" {' '.join(words)} "
+    if FALL_WORDS & set(words) and SELF_WORDS & set(words):
+        return True
+    return _starts(words, FALL_STEMS) or any(p in joined for p in FALL_PHRASES) or any(_norm(w) in joined for w in STUCK_WORDS)
 
 
 def detect(texts: list[str]) -> list[str]:
-    haystack = " ".join(_norm(t) for t in texts)
+    haystack = " ".join(_calm(t) for t in texts)
     found = [signal for signal, phrases in PHRASES.items() if any(p in haystack for p in phrases)]
-    if "emergency" not in found and any(_cries(t) for t in texts):
+    if "emergency" not in found and (_sounds_urgent(haystack) or any(_cries(t) for t in texts)):
         found.insert(0, "emergency")
     return found
 
@@ -260,28 +303,28 @@ def emergency_info(session: Session, member: Member) -> str:
     return "takes " + ", ".join(names) + "."
 
 
-def _raise(session: Session, call: Call, member: Member, level: str, signal: str) -> Alert:
+def _raise(session: Session, call: Call, member: Member, level: str, signal: str, now: datetime) -> Alert:
     text = TEXT["alerts"][signal].format(address=address_of(member), info=emergency_info(session, member) if signal == "emergency" else "")
-    return create_alert(session, call.family_id, member.id, level, signal, text, f"{signal}:{call.id}")
+    return create_alert(session, call.family_id, member.id, level, signal, text, f"{signal}:{call.id}", now)
 
 
 def _on_emergency(session: Session, call: Call, member: Member, now: datetime) -> None:
-    alert = _raise(session, call, member, AlertLevel.URGENT, "emergency")
+    alert = _raise(session, call, member, AlertLevel.URGENT, "emergency", now)
     if call.purpose != EMERGENCY_CALLBACK:
         new_call(session, member, EMERGENCY_CALLBACK, now + CALLBACK_DELAY, context={"alert_key": alert.dedupe_key})
 
 
 def _on_scam(session: Session, call: Call, member: Member, now: datetime) -> None:
-    _raise(session, call, member, AlertLevel.URGENT, "scam")
+    _raise(session, call, member, AlertLevel.URGENT, "scam", now)
 
 
 def _on_stop(session: Session, call: Call, member: Member, now: datetime) -> None:
     member.status = MemberStatus.OPTED_OUT
-    _raise(session, call, member, AlertLevel.ACTION, "stop")
+    _raise(session, call, member, AlertLevel.ACTION, "stop", now)
 
 
 def _on_medical_advice(session: Session, call: Call, member: Member, now: datetime) -> None:
-    _raise(session, call, member, AlertLevel.INFO, "medical_advice")
+    _raise(session, call, member, AlertLevel.INFO, "medical_advice", now)
 
 
 ACTIONS = {

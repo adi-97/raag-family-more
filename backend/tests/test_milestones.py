@@ -1,10 +1,8 @@
 from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.calls.service import new_call
-from app.main import create_app
 from app.models import Member, Role
 from app.services import closeness
 from app.services.translation import NullTranslator, set_translator
@@ -59,13 +57,6 @@ def test_only_a_parent_can_share_and_only_about_a_child_in_the_family(session, c
         closeness.send_milestone(session, circle["amma"], circle["priya"], circle["kavya"], "x", now)
     with pytest.raises(closeness.ClosenessError):
         closeness.send_milestone(session, circle["priya"], circle["amma"], circle["amma"], "x", now)
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 def test_endpoint_rejects_other_family_child_and_elder_reply_reaches_parent(client):

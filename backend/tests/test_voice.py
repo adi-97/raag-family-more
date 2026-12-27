@@ -1,18 +1,9 @@
 import base64
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
 
 WEBM = "data:audio/webm;base64," + base64.b64encode(b"\x1a\x45\xdf\xa3" + b"\x00" * 200).decode()
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 @pytest.fixture

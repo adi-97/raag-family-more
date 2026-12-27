@@ -133,7 +133,7 @@ export const talkSetupActions = {
     button.classList.add("busy");
     const text = await hear(ctx.lang, `/v1/families/${ctx.familyId}/members/${me.id}/hear`).catch(() => null);
     button.classList.remove("busy");
-    if (!text) return ctx.toast(ctx.t.notHeard);
+    if (!text) return ctx.toast(ctx.tr("Couldn't hear that. Try again."));
     const box = document.querySelector('#talk-setup textarea[name="text"]');
     box.value = `${box.value} ${text}`.trim();
     state.text = box.value;

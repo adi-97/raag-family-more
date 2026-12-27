@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_now, get_session
+from app.api.deps import get_now, get_session, refused
 from app.api.kids import BASE, _kid
 from app.api.link import elder_for_token
 from app.services import kids_corner
@@ -18,11 +18,8 @@ class MoveIn(BaseModel):
 
 
 def _run(session: Session, action):
-    try:
+    with refused(session, service.PlayError):
         result = action()
-    except service.PlayError as error:
-        session.rollback()
-        raise HTTPException(error.status, str(error)) from error
     session.commit()
     return result
 

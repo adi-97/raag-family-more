@@ -1,4 +1,5 @@
 import base64
+import inspect
 import json
 import os
 import re
@@ -65,37 +66,57 @@ def load_env(path: Path | None = None) -> None:
                 os.environ.setdefault(name.strip(), cleaned)
 
 
-class SarvamPlanner:
-    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
+class _NoRetry:
+    def __init__(self, target):
+        self._target = target
+
+    def __getattr__(self, name):
+        attr = getattr(self._target, name)
+        if inspect.isroutine(attr):
+            return lambda *args, **kwargs: attr(*args, **{**kwargs, "request_options": NO_RETRY})
+        return _NoRetry(attr)
+
+
+class _SarvamClient:
+    DEFAULT_MODEL: str | None = None
+    DEFAULT_TIMEOUT = TIMEOUT_SECONDS
+
+    def __init__(self, api_key: str, model: str | None = None, timeout: float | None = None):
         from sarvamai import SarvamAI
 
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+        self.client = _NoRetry(
+            SarvamAI(api_subscription_key=api_key, timeout=self.DEFAULT_TIMEOUT if timeout is None else timeout)
+        )
+        self.model = model or self.DEFAULT_MODEL
 
-    def plan(self, system: str, text: str, tools: list[dict]) -> ToolCall | None:
-        with watched(self.model, "plan", said=text):
+    def _required_tool(self, op: str, system: str, text: str, tools: list[dict], max_tokens: int, **fields):
+        with watched(self.model, op, said=text, **fields):
             response = self.client.chat.completions(
                 model=self.model,
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
                 tools=tools,
                 tool_choice="required",
                 reasoning_effort="low",
-                max_tokens=1200,
-                request_options=NO_RETRY,
+                max_tokens=max_tokens,
             )
         calls = response.choices[0].message.tool_calls or []
-        call = parse_call(calls[0].function.name, calls[0].function.arguments) if calls else None
+        return (calls[0].function if calls else None), response.choices[0].finish_reason
+
+
+class SarvamPlanner(_SarvamClient):
+    DEFAULT_MODEL = PLANNER_MODEL
+
+    def plan(self, system: str, text: str, tools: list[dict]) -> ToolCall | None:
+        function, finish = self._required_tool("plan", system, text, tools, 1200)
+        call = parse_call(function.name, function.arguments) if function else None
         if call is None:
-            record(self.model, "plan", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
+            record(self.model, "plan", "no_tool_call", said=text, finish=finish)
         return call
 
 
-class SarvamTranscriber:
-    def __init__(self, api_key: str, model: str = STT_MODEL, timeout: float = TIMEOUT_SECONDS * 2):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+class SarvamTranscriber(_SarvamClient):
+    DEFAULT_MODEL = STT_MODEL
+    DEFAULT_TIMEOUT = TIMEOUT_SECONDS * 2
 
     def transcribe(self, audio: bytes, language: str, mode: str = "codemix") -> str | None:
         mime, ext = audio_kind(audio) or ("audio/wav", "wav")
@@ -104,8 +125,7 @@ class SarvamTranscriber:
                 file=(f"speech.{ext}", audio, mime),
                 model=self.model,
                 mode=mode,
-                language_code=language,
-                request_options=NO_RETRY,
+                language_code=language
             )
         if not (response.transcript or "").strip():
             record(self.model, "transcribe", "empty", language=language, audio_bytes=len(audio))
@@ -115,96 +135,64 @@ class SarvamTranscriber:
         return self.transcribe(audio, language, "transcribe")
 
 
-class SarvamSpeaker:
-    def __init__(self, api_key: str, model: str = TTS_MODEL, timeout: float = TIMEOUT_SECONDS):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+class SarvamSpeaker(_SarvamClient):
+    DEFAULT_MODEL = TTS_MODEL
 
     def speak(self, text: str, language: str) -> bytes | None:
         with watched(self.model, "speak", language=language, text=text):
             response = self.client.text_to_speech.convert(
-                text=text, language_code=language, model=self.model, speaker=voice_for(language), pace=TTS_PACE,
-                request_options=NO_RETRY,
+                text=text, language_code=language, model=self.model, speaker=voice_for(language), pace=TTS_PACE
             )
         if not response.audios:
             record(self.model, "speak", "empty", language=language, text=text)
         return base64.b64decode(response.audios[0]) if response.audios else None
 
 
-class SarvamExtractor:
-    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+class SarvamExtractor(_SarvamClient):
+    DEFAULT_MODEL = PLANNER_MODEL
 
     def extract(self, system: str, text: str, tools: list[dict]) -> ExtractionResult | None:
-        with watched(self.model, "extract", said=text):
-            response = self.client.chat.completions(
-                model=self.model,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
-                tools=tools,
-                tool_choice="required",
-                reasoning_effort="low",
-                max_tokens=500,
-                request_options=NO_RETRY,
-            )
-        calls = response.choices[0].message.tool_calls or []
-        result = parse_extraction(calls[0].function.name, calls[0].function.arguments) if calls else None
+        function, finish = self._required_tool("extract", system, text, tools, 500)
+        result = parse_extraction(function.name, function.arguments) if function else None
         if result is None:
-            record(self.model, "extract", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
+            record(self.model, "extract", "no_tool_call", said=text, finish=finish)
         return result
 
 
-class SarvamSetupReader:
-    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS * 2):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+class SarvamSetupReader(_SarvamClient):
+    DEFAULT_MODEL = PLANNER_MODEL
+    DEFAULT_TIMEOUT = TIMEOUT_SECONDS * 2
 
     def read(self, system: str, text: str, tool: dict) -> dict | None:
-        with watched(self.model, "setup", said=text):
-            response = self.client.chat.completions(
-                model=self.model,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
-                tools=[tool],
-                tool_choice="required",
-                reasoning_effort="low",
-                max_tokens=1200,
-                request_options=NO_RETRY,
-            )
-        calls = response.choices[0].message.tool_calls or []
+        function, finish = self._required_tool("setup", system, text, [tool], 1200)
         try:
-            args = json.loads(calls[0].function.arguments or "{}") if calls else None
+            args = json.loads(function.arguments or "{}") if function else None
         except ValueError:
             args = None
         if not isinstance(args, dict):
-            record(self.model, "setup", "no_tool_call", said=text, finish=response.choices[0].finish_reason)
+            record(self.model, "setup", "no_tool_call", said=text, finish=finish)
             return None
         return args
 
 
-class SarvamDocReader:
-    def __init__(self, api_key: str, timeout: float = TIMEOUT_SECONDS * 3):
-        from sarvamai import SarvamAI
+class SarvamDocReader(_SarvamClient):
+    DEFAULT_TIMEOUT = TIMEOUT_SECONDS * 3
 
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+    def __init__(self, api_key: str, timeout: float = TIMEOUT_SECONDS * 3):
+        super().__init__(api_key, None, timeout)
 
     def start(self, data: bytes, content_type: str, filename: str, schema: str) -> str | None:
         with watched(DOC_MODEL, "doc_extract"):
-            job = self.client.doc_ai.extract(file=[(filename, data, content_type)], schema=schema, mode="basic", request_options=NO_RETRY)
+            job = self.client.doc_ai.extract(file=[(filename, data, content_type)], schema=schema, mode="basic")
         return job.job_id
 
     def poll(self, job_id: str) -> tuple[str, dict | None, dict | None]:
         with watched(DOC_MODEL, "doc_status"):
-            status = self.client.doc_ai.get_status(job_id, request_options=NO_RETRY).status
+            status = self.client.doc_ai.get_status(job_id).status
         if status not in STOP_STATES:
             return status, None, None
         with watched(DOC_MODEL, "doc_results"):
-            results = self.client.doc_ai.get_results(job_id, request_options=NO_RETRY)
+            results = self.client.doc_ai.get_results(job_id)
         return status, getattr(results, "result", None), getattr(results, "annotations", None)
 
 
@@ -218,12 +206,11 @@ def unwrap_translation(text: str) -> str | None:
     return leaked.group(1).strip() if leaked else None
 
 
-class SarvamTranslator:
-    def __init__(self, api_key: str, model: str = TRANSLATE_MODEL, timeout: float = TIMEOUT_SECONDS):
-        from sarvamai import SarvamAI
+class SarvamTranslator(_SarvamClient):
+    DEFAULT_MODEL = TRANSLATE_MODEL
 
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+    def __init__(self, api_key: str, model: str = TRANSLATE_MODEL, timeout: float = TIMEOUT_SECONDS):
+        super().__init__(api_key, model, timeout)
         self.cache: OrderedDict[tuple[str, str, str], str] = OrderedDict()
 
     def translate(self, text: str, source: str, target: str) -> str | None:
@@ -234,8 +221,7 @@ class SarvamTranslator:
         try:
             with watched(self.model, "translate", said=text, source=source, target=target):
                 response = self.client.text.translate(
-                    input=text, source_language_code=source, target_language_code=target, model=self.model,
-                    request_options=NO_RETRY,
+                    input=text, source_language_code=source, target_language_code=target, model=self.model
                 )
         except Exception:
             return None
@@ -249,29 +235,24 @@ class SarvamTranslator:
         return translated
 
 
-class SarvamDecider:
-    def __init__(self, api_key: str, model: str = "sarvam-prism", timeout: float = 3):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+class SarvamDecider(_SarvamClient):
+    DEFAULT_MODEL = "sarvam-prism"
+    DEFAULT_TIMEOUT = 3
 
     def decide(self, state: str, questions: dict) -> dict[str, tuple[str, float]] | None:
         try:
             with watched(self.model, "decide", said=state):
                 response = self.client.decisions.create(
-                    model=self.model, state=state, questions=questions, request_options=NO_RETRY
+                    model=self.model, state=state, questions=questions
                 )
         except Exception:
             return None
         return {key: (answer.choice, float(answer.confidence)) for key, answer in (response.answers or {}).items() if getattr(answer, "choice", None)}
 
 
-class SarvamIdentifier:
+class SarvamIdentifier(_SarvamClient):
     def __init__(self, api_key: str, timeout: float = 3):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
+        super().__init__(api_key, None, timeout)
         self.cache: OrderedDict[str, str | None] = OrderedDict()
 
     def identify(self, text: str) -> str | None:
@@ -280,7 +261,7 @@ class SarvamIdentifier:
         try:
             with watched("sarvam-lid", "identify", said=text):
                 found = self.client.text.identify_language(
-                    input=text[:500], request_options=NO_RETRY
+                    input=text[:500]
                 ).language_code
         except Exception:
             return None
@@ -290,12 +271,8 @@ class SarvamIdentifier:
         return found
 
 
-class SarvamRewriter:
-    def __init__(self, api_key: str, model: str = PLANNER_MODEL, timeout: float = TIMEOUT_SECONDS):
-        from sarvamai import SarvamAI
-
-        self.client = SarvamAI(api_subscription_key=api_key, timeout=timeout)
-        self.model = model
+class SarvamRewriter(_SarvamClient):
+    DEFAULT_MODEL = PLANNER_MODEL
 
     def rewrite(self, text: str, language: str) -> str | None:
         system = (
@@ -303,23 +280,13 @@ class SarvamRewriter:
             "At most three short sentences, simple words, plain text only, keep every fact the same, add nothing new. "
             "Call write_card with the card."
         )
-        with watched(self.model, "kid_card", said=text, language=language):
-            response = self.client.chat.completions(
-                model=self.model,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
-                tools=CARD_TOOL,
-                tool_choice="required",
-                reasoning_effort="low",
-                max_tokens=1600,
-                request_options=NO_RETRY,
-            )
-        calls = response.choices[0].message.tool_calls or []
+        function, finish = self._required_tool("kid_card", system, text, CARD_TOOL, 1600, language=language)
         try:
-            content = str(json.loads(calls[0].function.arguments).get("card", "")).strip() if calls else ""
+            content = str(json.loads(function.arguments).get("card", "")).strip() if function else ""
         except (ValueError, AttributeError):
             content = ""
         if not content:
-            record(self.model, "kid_card", "empty", said=text, finish=response.choices[0].finish_reason)
+            record(self.model, "kid_card", "empty", said=text, finish=finish)
         return content or None
 
 

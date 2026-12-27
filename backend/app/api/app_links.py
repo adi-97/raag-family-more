@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_session
+from app.api.deps import family_or_404, get_session, owned_or_404
 from app.models import AppLink
 from app.services import app_links as svc
 
@@ -21,10 +21,7 @@ class MoveIn(BaseModel):
 
 
 def _link(session: Session, family_id: int, link_id: int) -> AppLink:
-    row = session.get(AppLink, link_id)
-    if row is None or row.family_id != family_id:
-        raise HTTPException(404, "app not found")
-    return row
+    return owned_or_404(session, AppLink, link_id, family_id, "app not found")
 
 
 def _section(session: Session, family_id: int) -> dict:

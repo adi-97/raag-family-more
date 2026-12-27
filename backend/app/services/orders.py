@@ -32,6 +32,7 @@ from app.policy import blocked_reason, helper_name, window_for
 from app.reminders.acks import Ack, classify
 from app.reminders.call_policy import deliver_time
 from app.scheduler import register_periodic
+from app.services.needs import set_status as set_need_status
 from app.services import dashboard, demo
 from app.timeutil import ist_at, ist_date
 
@@ -123,20 +124,20 @@ def plan_shop_call(session: Session, order: Order, tried: list[int], now: dateti
     return plan_call(session, order, SHOP_ORDER, now, to_phone=shop.phone, tried=tried)
 
 
-def set_need(session: Session, order: Order, status: str) -> None:
+def set_need(session: Session, order: Order, status: str, now: datetime) -> None:
     need = session.get(Need, order.need_id) if order.need_id else None
     if need is not None:
-        need.status = status
+        set_need_status(session, need, status, now)
 
 
 def close_order(session: Session, order: Order, state: str, now: datetime, note: str | None = None, need_status: str | None = None) -> None:
     move(order, state, now)
     order.note = note
-    set_need(session, order, need_status or NEED_AFTER.get(state, NeedStatus.OPEN))
+    set_need(session, order, need_status or NEED_AFTER.get(state, NeedStatus.OPEN), now)
 
 
-def alert_family(session: Session, order: Order, level: str, kind: str, text: str, key: str | None = None) -> Alert:
-    return create_alert(session, order.family_id, order.elder_id, level, kind, text, f"{kind}:{key or order.id}")
+def alert_family(session: Session, order: Order, level: str, kind: str, text: str, key: str | None = None, now: datetime | None = None) -> Alert:
+    return create_alert(session, order.family_id, order.elder_id, level, kind, text, f"{kind}:{key or order.id}", now)
 
 
 def fail_order(session: Session, order: Order, reason: str, now: datetime) -> None:
@@ -149,6 +150,7 @@ def fail_order(session: Session, order: Order, reason: str, now: datetime) -> No
         "order_failed",
         f"Could not place {address_of(elder_of(session, order))}'s order ({items_text(order.items)}): {reason}. "
         f"Call {shop.name} on {shop.phone}, or order from your own app?",
+        now=now,
     )
 
 
@@ -202,7 +204,7 @@ def ask_family(session: Session, order: Order, approval: Approval, now: datetime
         f"{address_of(elder)} would like {items_text(order.items)} from {shop.name}, "
         f"about {rupees(order.price_limit_paise)}, cash on delivery. Approve?"
     )
-    alert_family(session, order, AlertLevel.ACTION, "approval", text, str(approval.id))
+    alert_family(session, order, AlertLevel.ACTION, "approval", text, str(approval.id), now=now)
 
 
 def start_shop_calls(session: Session, order: Order, now: datetime) -> None:
@@ -227,6 +229,7 @@ def drop_unconfirmed(session: Session, order: Order, now: datetime) -> None:
         AlertLevel.INFO,
         "order_unconfirmed",
         f"{address_of(elder_of(session, order))} did not confirm the order of {items_text(order.items)}, so it was not placed.",
+        now=now,
     )
 
 
@@ -257,6 +260,7 @@ def expire_due(session: Session, now: datetime) -> None:
             "approval_expired",
             f"The order of {items_text(order.items)} from {shop.name} expired without approval.",
             str(approval.id),
+            now=now,
         )
 
 
@@ -399,10 +403,10 @@ def settle_delivery(session: Session, order: Order, ack: str, now: datetime) -> 
     elif ack == Ack.NO:
         close_order(session, order, OrderState.NOT_DELIVERED, now, "not delivered")
         text = f"{address_of(elder)} says the order from {shop.name} has not arrived. Call the shop on {shop.phone}?"
-        alert_family(session, order, AlertLevel.ACTION, "not_delivered", text)
+        alert_family(session, order, AlertLevel.ACTION, "not_delivered", text, now=now)
     else:
         text = f"Could not confirm whether {address_of(elder)}'s order from {shop.name} arrived. Call {address_of(elder)}?"
-        alert_family(session, order, AlertLevel.ACTION, "delivery_unconfirmed", text)
+        alert_family(session, order, AlertLevel.ACTION, "delivery_unconfirmed", text, now=now)
 
 
 def reply_ack(result: CallResult) -> str:
@@ -618,6 +622,7 @@ def need_out(need: Need, names: dict[int, str]) -> dict:
         "assigned_to_id": need.assigned_to_id,
         "assigned_to": names.get(need.assigned_to_id),
         "created_at_ist": ist_iso(need.created_at),
+        "resolved_at_ist": ist_iso(need.resolved_at) if need.resolved_at else None,
     }
 
 

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models import Alert, CaptureDecision, CaptureVerdict, Call, Conversation, Expense, Need, Postcard, Story
 from app.notifications import rupees
 from app.services.closeness import names_of
+from app.services.needs import CLOSED
 from app.timeutil import ist_iso
 
 LIMIT = 50
@@ -60,7 +61,10 @@ def feed(session: Session, family_id: int, now: datetime, limit: int = LIMIT) ->
         text = d.summary or d.utterance
         if d.target_table == "needs" and d.target_id in needs and d.verdict == CaptureVerdict.SAVED_SHARED:
             text = f"Needs: {_need_text(needs[d.target_id], names)}"
-        items.append(entry(d.created_at, "intake", d.id, _decision_who(d, names), text, badge=VERDICT_BADGES.get(d.verdict, d.verdict)))
+        badge = VERDICT_BADGES.get(d.verdict, d.verdict)
+        if d.target_table == "needs" and d.target_id in needs and needs[d.target_id].status in CLOSED:
+            badge = needs[d.target_id].status
+        items.append(entry(d.created_at, "intake", d.id, _decision_who(d, names), text, badge=badge))
     for n in needs.values():
         if ("needs", n.id) not in linked:
             items.append(entry(n.created_at, "need", n.id, names.get(n.member_id), _need_text(n, names), badge="open" if n.status == "open" else n.status))

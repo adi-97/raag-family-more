@@ -65,6 +65,8 @@ SCHEMA = {
 DOSE_PATTERN = re.compile(r"^\s*([01½])\s*-\s*([01½])\s*-\s*([01½])")
 DOSE_TIMES = ("09:00", "14:00", "21:00")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+UPPER_ONLY = re.compile(r"^(?:[a-z ]*:\s*)?(?:<|≤|=<|upto|up to|below|less than|under|lower than|not more than|max)")
+LOWER_ONLY = re.compile(r"^(?:[a-z ]*:\s*)?(?:>|≥|=>|above|more than|over|greater than|at least|min)")
 
 
 class DocReader(Protocol):
@@ -144,11 +146,11 @@ def flag_of(value, reference: str | None) -> str | None:
     number = _number(value)
     if number is None or not reference:
         return None
-    ref = reference.replace(",", "").replace("–", "-").strip()
+    ref = reference.replace(",", "").replace("–", "-").strip().lower()
     bounds = NUMBER.findall(ref)
-    if ref.startswith(("<", "≤", "upto", "up to")) and bounds:
+    if UPPER_ONLY.match(ref) and bounds:
         return "high" if number > float(bounds[0]) else "normal"
-    if ref.startswith((">", "≥")) and bounds:
+    if LOWER_ONLY.match(ref) and bounds:
         return "low" if number < float(bounds[0]) else "normal"
     if len(bounds) >= 2:
         low, high = float(bounds[0]), float(bounds[1])

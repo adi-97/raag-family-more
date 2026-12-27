@@ -4,7 +4,7 @@ import { KIND } from "./reminders.js";
 
 const LEVEL = { urgent: "Urgent", action: "Needs action", info: "Good to know" };
 const INTAKE_TONE = { saved_shared: "ok", saved_private: "warn", escalated: "bad", dropped: "mute" };
-const intakeWords = (ctx) => ({ saved_shared: ctx.t.badgeSaved, saved_private: ctx.t.badgePrivate, escalated: ctx.t.badgeEscalated, dropped: ctx.t.badgeIgnored });
+const intakeWords = (ctx) => ({ saved_shared: ctx.tr("saved"), saved_private: ctx.tr("private"), escalated: ctx.tr("escalated"), dropped: ctx.tr("ignored") });
 
 function unreachable(ctx, elder, today) {
   const calls = (ctx.data.calls ?? []).filter((c) => c.member_id === elder.id && istDate(c.at_ist) === today && ["completed", "no_answer", "failed"].includes(c.status));

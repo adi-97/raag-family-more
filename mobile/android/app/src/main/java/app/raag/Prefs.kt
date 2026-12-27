@@ -18,7 +18,7 @@ object Prefs {
         val uri = Uri.parse(text.trim())
         val scheme = uri.scheme ?: return null
         val host = uri.host ?: return null
-        if (scheme != "http" && scheme != "https") return null
+        if (scheme != "https" && !(BuildConfig.DEBUG && scheme == "http")) return null
         val parts = uri.pathSegments
         val at = parts.indexOf("link")
         if (at < 0 || at + 1 >= parts.size) return null

@@ -2,7 +2,9 @@ import { $, api, esc, html, istDate, join, raw, toast, wireMenus } from "./lib.j
 import { HELLO, floatingSneham } from "./sneham.js";
 import { askPhrase, localMessage, localName, localRelation, strings } from "./i18n.js";
 import { brandName, dateText, pick, pickerOptions, storedLanguage } from "./languages.js";
-import { canHear, hear, setVoiceToken, speak as talk } from "./talk.js";
+import { setVoiceToken, speak as talk } from "./talk.js";
+import { mountHandsFree, repaintHandsFree, tryCommand } from "./elder-handsfree.js";
+import { playTracks } from "./elder-music.js";
 import { REPLY_ROLES, mountVoiceNotes, playVoice, replyTo } from "./elder-voice.js";
 import { mountHelp } from "./elder-help.js";
 import { helpButton, tour } from "./tour.js";
@@ -77,8 +79,25 @@ async function callContact(contact) {
   callBubble(contact, res?.tel ?? `tel:${contact.phone}`, pending);
 }
 
+const STEP_BACK = ["Back", "முந்தைய", "पिछला", "മുമ്പത്തെ", "আগের", "પાછલું", "ಹಿಂದಿನ", "मागील", "ପୂର୍ବ", "ਪਿਛਲਾ", "మునుపటి"];
+const STEP_NEXT = ["Next", "அடுத்தது", "अगला", "അടുത്തത്", "পরেরটি", "આગળનું", "ಮುಂದಿನದು", "पुढचे", "ପରବର୍ତ୍ତୀ", "ਅਗਲਾ", "తదుపరిది"];
+
+function stepButtons(steps) {
+  const back = pick(STEP_BACK, state.lang);
+  const next = pick(STEP_NEXT, state.lang);
+  return html`<span class="step-row">${steps.at > 1 ? html`<button type="button" class="step-btn" data-say="${back}">◀ ${back}</button>` : ""}<button type="button" class="step-btn" data-say="${next}">${next} ▶</button></span>`;
+}
+
+function musicBubble(res, pending) {
+  const tracks = res.music.tracks ?? [];
+  pending.innerHTML = html`${res.reply}${tracks.length ? "" : html`<a class="call-now joy-link" href="${res.music.search_url}" target="_blank" rel="noopener">▶ YouTube</a>`}`.__html;
+  const said = speak(res.reply, res.language);
+  if (tracks.length) said.then(() => playTracks(tracks));
+}
+
 async function ask(text) {
   if (!text.trim()) return;
+  if (tryCommand(text)) return;
   bubble("me", text);
   const pending = bubble("helper", html`<span class="typing"><i></i><i></i><i></i></span>`);
   try {
@@ -86,9 +105,11 @@ async function ask(text) {
     const contact = res.action?.call && state.data.contacts.find((c) => c.id === res.action.call);
     if (contact) {
       callBubble(contact, res.action.tel ?? `tel:${contact.phone}`, pending);
+    } else if (res.music) {
+      musicBubble(res, pending);
     } else if (res.joy) {
       const link = res.link && (!res.link.url.startsWith("#") || document.getElementById(res.link.url.slice(1))?.hidden === false) ? res.link : null;
-      pending.innerHTML = html`${res.reply}${link ? html`<a class="call-now joy-link" href="${link.url}" ${/^[/#]/.test(link.url) ? "" : raw('target="_blank" rel="noopener"')}>▶ ${link.label}</a>` : ""}`.__html;
+      pending.innerHTML = html`${res.reply}${link ? html`<a class="call-now joy-link" href="${link.url}" ${/^[/#]/.test(link.url) ? "" : raw('target="_blank" rel="noopener"')}>▶ ${link.label}</a>` : ""}${res.steps ? stepButtons(res.steps) : ""}`.__html;
       speak(res.reply, res.language);
     } else if (res.reply && !res.choices) {
       pending.textContent = res.reply;
@@ -232,6 +253,7 @@ function renderChrome() {
   $("#no-link-text").textContent = t.noLink;
   $("#elder-seed").textContent = `✨ ${t.startDemo}`;
   $("#go-family-btn").textContent = `${t.openFamily} →`;
+  repaintHandsFree();
 }
 
 function setConnectedState(connected) {
@@ -255,24 +277,13 @@ function setLanguage(lang) {
 }
 
 function setupVoice() {
-  const mic = $("#mic");
   if (window.RaagNative) return;
-  if (!canHear()) {
-    mic.onclick = () => toast(pick(MIC_BLOCKED, state.lang));
-    return;
-  }
-  mic.onclick = async () => {
-    if (state.hearing) return;
-    state.hearing = true;
-    mic.classList.add("on");
-    $("#say").placeholder = state.t.listening;
-    const text = await hear(state.lang).catch(() => null);
-    state.hearing = false;
-    mic.classList.remove("on");
-    $("#say").placeholder = state.t.placeholder;
-    if (text) ask(text);
-    else speak(state.t.sayAgain);
-  };
+  mountHandsFree({
+    ask,
+    lang: () => state.lang,
+    assistant: () => state.data?.assistant ?? "Sneham",
+    blocked: () => pick(MIC_BLOCKED, state.lang),
+  });
 }
 
 function noLink() {
@@ -368,10 +379,12 @@ $("#contacts").addEventListener("click", (ev) => {
   if (b) callContact(state.data.contacts.find((c) => c.id === Number(b.dataset.id)));
 });
 
-$("#quick-asks")?.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-say]");
-  if (b) ask(b.dataset.say);
-});
+for (const box of [$("#quick-asks"), $("#chat")]) {
+  box?.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-say]");
+    if (b) ask(b.dataset.say);
+  });
+}
 
 $("#messages").addEventListener("click", (ev) => {
   const reply = ev.target.closest("[data-reply]");

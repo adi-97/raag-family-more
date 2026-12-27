@@ -47,15 +47,15 @@ def test_her_voice_link_has_a_spend_limit(client):
     fam = client.post("/v1/demo/seed").json()["id"]
     members = client.get(f"/v1/families/{fam}/dashboard").json()["members"]
     token = next(m["link_token"] for m in members if m["role"] == "elder")
-    codes = [client.post(f"/v1/link/{token}/chat", json={"text": "hello", "language": "ta-IN"}).status_code for _ in range(31)]
-    assert codes[:30].count(429) == 0 and codes[30] == 429
+    codes = [client.post(f"/v1/link/{token}/chat", json={"text": "hello", "language": "ta-IN"}).status_code for _ in range(21)]
+    assert codes[:20].count(429) == 0 and codes[20] == 429
 
 
 def test_model_activity_is_hidden_outside_demo_mode(tmp_path, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "0")
     app = create_app(f"sqlite:///{tmp_path / 'live.db'}", run_worker=False)
     with TestClient(app) as c:
-        assert c.get("/v1/sarvam/recent").status_code == 404
+        assert c.get("/v1/families/1/sarvam/recent").status_code == 404
 
 
 def test_her_link_qr_points_at_the_page_the_family_uses(client):

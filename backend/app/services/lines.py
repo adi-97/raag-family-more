@@ -1,4 +1,4 @@
-from app.services.joys_content import BN, EN, GU, HI, KN, ML, MR, OD, PA, TA, TE
+from app.languages import BN, EN, GU, HI, KN, ML, MR, OD, PA, TA, TE
 
 LINES = {
     "calling": {

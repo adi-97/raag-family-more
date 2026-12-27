@@ -1,15 +1,14 @@
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import scheduler
 from app.calls.registry import CallResult
 from app.calls.service import new_call, record_call_result
-from app.main import create_app
 from app.models import Call, CallStatus, KidQuestion, ParentConsent, Story
 from app.services import app_call, kids_corner, questions
 from tests.conftest import add_reminder, ist
 from tests.test_safety import CHECK_IN, run_call
+from tests.conftest import wipe
 
 
 @pytest.fixture
@@ -117,21 +116,6 @@ def test_remove_only_while_waiting(session, home):
     assert error.value.status == 409
 
 
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
-
-
-@pytest.fixture
-def demo(client):
-    client.post("/v1/clock", json={"at": "2026-12-25T10:00:00+05:30"})
-    fam = client.post("/v1/demo/seed").json()["id"]
-    members = {m["name"]: m for m in client.get(f"/v1/families/{fam}/dashboard").json()["members"]}
-    return fam, members
-
-
 def base(fam, members, name):
     return f"/v1/families/{fam}/kids/{members[name]['id']}/questions"
 
@@ -177,7 +161,7 @@ def test_family_activity_shows_the_question(client, demo):
 
 def test_deleting_the_family_purges_questions(client, demo, tmp_path):
     fam, _ = demo
-    assert client.delete(f"/v1/families/{fam}").status_code == 204
+    assert wipe(client, fam).status_code == 204
     from sqlalchemy import create_engine, text
 
     with create_engine(f"sqlite:///{tmp_path / 'test.db'}").connect() as conn:

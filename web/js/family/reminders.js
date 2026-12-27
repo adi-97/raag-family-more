@@ -1,5 +1,5 @@
 import { html, istDate, join, rupees } from "../lib.js";
-import { chip, clock, dayText, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions } from "./ui.js";
+import { chip, clock, dayText, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions, titleOf } from "./ui.js";
 import { describe, readSchedule, repeatOf, scheduleFields } from "./schedule.js";
 import { deleteGreeting, greetingActions, greetingForms, greetingsCard, isGreetingKey, loadGreetings } from "./greetings.js";
 
@@ -46,7 +46,7 @@ function row(ctx, r) {
   const managed = MANAGED[r.kind];
   return html`
     <li class="row ${r.active ? "" : "paused"}">
-      <div class="main"><strong>${KIND[r.kind] ?? "📌"} ${r.title}${r.amount_paise != null ? ` · ${rupees(r.amount_paise)}` : ""}</strong>
+      <div class="main"><strong>${KIND[r.kind] ?? "📌"} ${titleOf(r)}${r.amount_paise != null ? ` · ${rupees(r.amount_paise)}` : ""}</strong>
         <small>${describe(r.schedule)}</small>
         <small>${r.channel === "call" ? ctx.tr("For {for} → 📞 call to {to}", { for: ctx.memberName(r.for_member_id), to: ctx.memberName(r.reminded_member_id) }) : ctx.tr("For {for} → 🔔 {to}", { for: ctx.memberName(r.for_member_id), to: ctx.memberName(r.reminded_member_id) })} · ${nextLabel(ctx, r)}</small></div>
       <div class="side wrap">
@@ -70,11 +70,11 @@ function groups(ctx) {
 
 function upcomingList(ctx) {
   const today = ctx.todayIst();
-  const rows = ctx.data.upcoming.slice(0, 12);
+  const rows = ctx.data.upcoming.filter((u) => u.status === "delivered" || !ctx.isPast(u.at_ist)).slice(0, 12);
   if (!rows.length) return empty(ctx.tr("Nothing in the next few days."));
   return html`<ul class="rows compact">${join(rows.map((u) => html`
     <li class="row">
-      <div class="main"><strong>${KIND[u.kind] ?? "📌"} ${u.title}</strong>
+      <div class="main"><strong>${KIND[u.kind] ?? "📌"} ${titleOf(u)}</strong>
         <small>${dayText(istDate(u.at_ist), today)}, ${clock(u.at_ist)} · ${ctx.memberName(u.reminded_member_id)}${u.outcome_text ? ` · ${ctx.tr("said “{text}”", { text: u.outcome_text })}` : ""}</small></div>
       <div class="side">${chip(u.status)}${u.status === "delivered" && u.event_id ? html`<button class="btn sm" data-action="done" data-id="${u.event_id}">${ctx.tr("Done")}</button>` : ""}</div>
     </li>`))}</ul>`;

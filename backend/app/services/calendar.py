@@ -17,6 +17,7 @@ DAILY_ROUTINE_KINDS = {"pet", "plant"}
 COMING_KINDS = {"festival", "birthday", "greeting", "appointment", "vaccine", "bill", "renewal", "fee", "school", "pet"}
 COMING_DAYS = 60
 COMING_MAX = 15
+LEAD_WINDOW_DAYS = 16
 
 
 def _routine(reminder: Reminder) -> bool:
@@ -100,18 +101,26 @@ def _entries(session: Session, family_id: int, start: datetime, end: datetime) -
     return entries + _special_days(session, family_id, ist_date(start), ist_date(end - timedelta(seconds=1)))
 
 
-def month_view(session: Session, family_id: int, year: int, month: int) -> dict:
-    start, end = month_bounds(year, month)
-    days: dict[str, list[dict]] = defaultdict(list)
-    for entry in sorted(_entries(session, family_id, start, end), key=lambda e: (not e["all_day"], e["at_ist"], e["title"])):
-        days[entry["at_ist"][:10]].append(entry)
-    return {"month": f"{year:04d}-{month:02d}", "days": dict(days)}
-
-
 def _on_due_day(entry: dict) -> dict:
     if not entry["due"]:
         return entry
     return {**entry, "all_day": True, "at_ist": ist_iso(ist_at(date.fromisoformat(entry["due"]), time(0, 0)))}
+
+
+def month_view(session: Session, family_id: int, year: int, month: int) -> dict:
+    start, end = month_bounds(year, month)
+    first, last = ist_date(start), ist_date(end - timedelta(seconds=1))
+    found = _entries(session, family_id, start - timedelta(days=LEAD_WINDOW_DAYS), end + timedelta(days=LEAD_WINDOW_DAYS))
+    days: dict[str, list[dict]] = defaultdict(list)
+    seen = set()
+    for entry in sorted((_on_due_day(e) for e in found), key=lambda e: (not e["all_day"], e["at_ist"], e["title"], e["event_id"] is None)):
+        day = entry["at_ist"][:10]
+        key = (entry["reminder_id"], entry["due"] or entry["event_id"], entry["title"], day)
+        if not first <= date.fromisoformat(day) <= last or key in seen:
+            continue
+        seen.add(key)
+        days[day].append(entry)
+    return {"month": f"{year:04d}-{month:02d}", "days": dict(days)}
 
 
 def coming_up(session: Session, family_id: int, now: datetime, days: int = COMING_DAYS) -> list[dict]:

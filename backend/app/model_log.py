@@ -10,10 +10,14 @@ from pathlib import Path
 
 LOG_FILE = Path(os.environ.get("SARVAM_LOG", Path(__file__).resolve().parent.parent / "data" / "sarvam.log"))
 TEXT_LIMIT = 160
+LOG_MAX_BYTES = 5 * 1024 * 1024
+PRIVATE_FIELDS = {"said", "text", "args", "who"}
 RECENT_SIZE = 50
 _lock = threading.Lock()
 _recent: deque[dict] = deque(maxlen=RECENT_SIZE)
 _slip: ContextVar[list[dict] | None] = ContextVar("work_slip", default=None)
+_family: ContextVar[int | None] = ContextVar("sarvam_family", default=None)
+PUBLIC_DEFAULT = 300
 IST = timezone(timedelta(hours=5, minutes=30))
 COOL_OFF_SECONDS = 300
 _budget = {"day": "", "used": 0, "paused_until": 0.0, "told": ""}
@@ -30,6 +34,27 @@ def daily_cap() -> int | None:
         return None
 
 
+def public_demo() -> bool:
+    return os.environ.get("PUBLIC_DEMO", "0") == "1"
+
+
+def public_cap() -> int | None:
+    if not public_demo():
+        return None
+    try:
+        return int(os.environ.get("PUBLIC_DEMO_SARVAM_PER_DAY", PUBLIC_DEFAULT))
+    except ValueError:
+        return PUBLIC_DEFAULT
+
+
+def for_family(family_id: int | None):
+    return _family.set(family_id)
+
+
+def reset_family(token) -> None:
+    _family.reset(token)
+
+
 def rate_limited(error: BaseException) -> bool:
     return getattr(error, "status_code", None) == 429 or "429" in str(error)[:200]
 
@@ -41,6 +66,7 @@ def budget() -> dict:
             "day": _budget["day"],
             "used": _budget["used"],
             "cap": daily_cap(),
+            "public_cap": public_cap(),
             "cooling_off_seconds": max(0, round(_budget["paused_until"] - time.time())),
         }
 
@@ -63,6 +89,8 @@ def _admit(model: str, op: str) -> None:
             reason = "cooling_off"
         elif (cap := daily_cap()) is not None and _budget["used"] >= cap:
             reason = "daily_cap"
+        elif (cap := public_cap()) is not None and _budget["used"] >= cap:
+            reason = "demo_budget"
         else:
             _budget["used"] += 1
             _budget["told"] = ""
@@ -71,7 +99,7 @@ def _admit(model: str, op: str) -> None:
         _budget["told"] = reason
     _note(model, op, 0, False)
     if tell:
-        record(model, op, reason, cap=daily_cap())
+        record(model, op, reason, cap=daily_cap(), public_cap=public_cap())
     raise SarvamPaused(reason)
 
 
@@ -84,12 +112,20 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _field(key: str, value):
+    if key in PRIVATE_FIELDS and os.environ.get("SARVAM_LOG_TEXT", "0") != "1":
+        return {"chars": len(value) if isinstance(value, str) else len(json.dumps(value, default=str))}
+    return value[:TEXT_LIMIT] if isinstance(value, str) else value
+
+
 def record(model: str, op: str, outcome: str, **fields) -> None:
     entry = {"at": _now(), "model": model, "op": op, "outcome": outcome}
-    entry.update({k: (v[:TEXT_LIMIT] if isinstance(v, str) else v) for k, v in fields.items() if v is not None})
+    entry.update({k: _field(k, v) for k, v in fields.items() if v is not None})
     line = json.dumps(entry, ensure_ascii=False, default=str)
     with _lock:
         LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        if LOG_FILE.exists() and LOG_FILE.stat().st_size > LOG_MAX_BYTES:
+            LOG_FILE.replace(LOG_FILE.with_suffix(".old.log"))
         with LOG_FILE.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
 
@@ -100,7 +136,7 @@ def _note(model: str, op: str, ms: int, ok: bool) -> None:
     if slip is not None:
         slip.append(step)
     with _lock:
-        _recent.appendleft({"at": _now(), **step})
+        _recent.appendleft({"at": _now(), "family_id": _family.get(), **step})
 
 
 @contextmanager
@@ -130,6 +166,6 @@ def work_slip():
         _slip.reset(token)
 
 
-def recent() -> list[dict]:
+def recent(family_id: int) -> list[dict]:
     with _lock:
-        return list(_recent)
+        return [{k: v for k, v in r.items() if k != "family_id"} for r in _recent if r["family_id"] == family_id]

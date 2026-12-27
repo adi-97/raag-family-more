@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session, member_in_family
+from app.api.deps import family_or_404, get_now, get_session, member_in_family, owned_or_404
 from app.files import from_data_url
 from app.models import MedicalDocument, Role
 from app.services import documents
@@ -20,10 +20,7 @@ class DocumentIn(BaseModel):
 
 
 def _document(session: Session, family_id: int, document_id: int) -> MedicalDocument:
-    doc = session.get(MedicalDocument, document_id)
-    if doc is None or doc.family_id != family_id:
-        raise HTTPException(404, "document not found")
-    return doc
+    return owned_or_404(session, MedicalDocument, document_id, family_id, "document not found")
 
 
 @router.get("")

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import family_or_404, get_now, get_session, member_in_family
+from app.api.deps import family_or_404, get_now, get_session, member_in_family, owned_or_404
 from app.api.link import elder_for_token
 from app.files import from_data_url
 from app.models import ADULT_ROLES, Postcard, VoiceClip
@@ -76,10 +76,7 @@ def _play(session: Session, card: Postcard) -> Response:
 
 def _family_card(session: Session, family_id: int, postcard_id: int) -> Postcard:
     family_or_404(session, family_id)
-    card = session.get(Postcard, postcard_id)
-    if card is None or card.family_id != family_id:
-        raise HTTPException(404, "message not found")
-    return card
+    return owned_or_404(session, Postcard, postcard_id, family_id, "message not found")
 
 
 @router.put("/v1/families/{family_id}/postcards/{postcard_id}/audio")

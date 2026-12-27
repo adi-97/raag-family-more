@@ -65,13 +65,13 @@ export function mountAssist(ctx, open) {
     const me = member();
     if (!me) return;
     mic.classList.add("live");
-    reply.textContent = ctx.t.listening;
+    reply.textContent = ctx.tr("Listening…");
     const text = await hear(ctx.lang, `/v1/families/${ctx.familyId}/members/${me.id}/hear`).catch(() => null);
     mic.classList.remove("live");
     if (text) {
       input.value = text;
       ask(text);
-    } else reply.textContent = ctx.t.notHeard;
+    } else reply.textContent = ctx.tr("Couldn't hear that. Try again.");
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !panel.hidden) setOpen(false);
@@ -79,11 +79,11 @@ export function mountAssist(ctx, open) {
 
   return function sync() {
     root.hidden = !ctx.familyId || !ctx.data || HIDDEN_ON.has(ctx.tab.id) || !member();
-    root.querySelector(".assist-pill b").textContent = ctx.say(ctx.t.askAssistant);
-    form.querySelector(".assist-send").textContent = ctx.t.send;
-    input.placeholder = ctx.t.askHint;
+    root.querySelector(".assist-pill b").textContent = ctx.say(ctx.tr("Ask {assistant}"));
+    form.querySelector(".assist-send").textContent = ctx.tr("Send");
+    input.placeholder = ctx.tr("Tell an update, ask how, or say where to go");
     mic.hidden = !canHear();
-    mic.setAttribute("aria-label", ctx.t.mic);
+    mic.setAttribute("aria-label", ctx.tr("Speak"));
     hello.say(ctx.say(HELLO[ctx.lang] ?? ctx.tr(HELLO["en-IN"])));
     if (!root.hidden) hello.greet();
   };

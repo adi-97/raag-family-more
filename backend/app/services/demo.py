@@ -72,8 +72,8 @@ def _core(session: Session, demo: DemoFamily, now: datetime) -> None:
     m, today, fid = demo.members, demo.today, demo.family.id
     session.add_all([ParentConsent(child_id=m[c].id, parent_id=m["priya"].id, consented_at=now) for c in ("arjun", "kavya", "meera")])
     clip = Clip(family_id=fid, recorded_by_id=m["arjun"].id, purpose="medicine_time", text="Paati, medicine time! Love you!")
-    bp = Medicine(member_id=m["amma"].id, name="BP tablet", instructions="after breakfast")
-    sugar = Medicine(member_id=m["amma"].id, name="sugar tablet", instructions="after dinner")
+    bp = Medicine(member_id=m["amma"].id, name="BP tablet", instructions="after breakfast", tablets_left=2)
+    sugar = Medicine(member_id=m["amma"].id, name="sugar tablet", instructions="after dinner", tablets_left=18)
     session.add_all([clip, bp, sugar])
     session.flush()
     demo.clips["medicine_time"] = clip

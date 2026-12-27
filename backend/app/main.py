@@ -4,8 +4,9 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DataError
 
 from app import features, sarvam
 from app.api import families, guard, link, sim, system
@@ -69,7 +70,7 @@ def create_app(database_url: str | None = None, run_worker: bool | None = None) 
     clock, provider = Clock(), RoutingProvider()
     if run_worker is None:
         run_worker = os.environ.get("RUN_WORKER", "1") == "1"
-    demo_mode = os.environ.get("DEMO_MODE", "1") == "1"
+    demo_mode = os.environ.get("DEMO_MODE", "0") == "1"
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -78,10 +79,20 @@ def create_app(database_url: str | None = None, run_worker: bool | None = None) 
         if stop:
             stop.set()
 
-    app = FastAPI(title="Family care backend", lifespan=lifespan)
+    docs = {} if demo_mode else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(title="Family care backend", lifespan=lifespan, **docs)
     app.state.factory, app.state.clock, app.state.provider = factory, clock, provider
+    app.state.demo = demo_mode
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     guard.install(app, demo_mode)
+
+    @app.middleware("http")
+    async def refuse_oversized_numbers(request, call_next):
+        try:
+            return await call_next(request)
+        except (OverflowError, DataError):
+            return JSONResponse({"detail": "that number is too large"}, status_code=422)
+
     for router in [*ROUTERS, *(DEMO_ROUTERS if demo_mode else []), *features.routers()]:
         app.include_router(router)
     _mount_web(app)

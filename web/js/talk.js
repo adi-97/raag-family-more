@@ -1,5 +1,5 @@
 import { speechCode } from "./languages.js";
-import { AUTH_TOKEN_KEY } from "./lib.js";
+import { authHeaders } from "./lib.js";
 
 const RATE = 16000;
 const LOUD = 0.02;
@@ -11,24 +11,51 @@ const KEEP = 30;
 const clips = new Map();
 let token = null;
 let current = null;
+let finish = null;
 let turn = 0;
+let state = "quiet";
+let saying = "";
 
 export const setVoiceToken = (value) => {
   token = value;
 };
 
-const signed = (headers) => {
-  const auth = localStorage.getItem(AUTH_TOKEN_KEY);
-  return auth ? { ...headers, Authorization: `Bearer ${auth}` } : headers;
-};
-
 export const canHear = () => Boolean(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+
+function announce(next) {
+  if (state === next) return;
+  state = next;
+  document.dispatchEvent(new CustomEvent("raag:voice", { detail: { state, text: saying } }));
+}
+
+export const voiceState = () => state;
+export const spokenText = () => saying;
 
 export function stopSpeaking() {
   turn += 1;
   current?.pause();
   current = null;
   window.speechSynthesis?.cancel();
+  const done = finish;
+  finish = null;
+  done?.();
+  announce("quiet");
+}
+
+export function pauseSpeaking() {
+  if (state !== "speaking") return false;
+  if (current) current.pause();
+  else window.speechSynthesis?.pause();
+  announce("paused");
+  return true;
+}
+
+export function resumeSpeaking() {
+  if (state !== "paused") return false;
+  if (current) current.play().catch(() => stopSpeaking());
+  else window.speechSynthesis?.resume();
+  announce("speaking");
+  return true;
 }
 
 function deviceSpeak(text, lang) {
@@ -38,6 +65,7 @@ function deviceSpeak(text, lang) {
     u.lang = speechCode(lang);
     u.rate = 0.85;
     u.onend = u.onerror = resolve;
+    finish = resolve;
     speechSynthesis.speak(u);
   });
 }
@@ -48,7 +76,7 @@ async function clip(text, lang, endpoint) {
   if (clips.has(key)) return clips.get(key);
   const res = await fetch(target, {
     method: "POST",
-    headers: signed({ "Content-Type": "application/json" }),
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ text, language: lang }),
   });
   if (!res.ok) return null;
@@ -66,19 +94,33 @@ export async function speak(text, lang, endpoint) {
   stopSpeaking();
   const mine = turn;
   if (!text) return;
+  saying = text;
+  announce("thinking");
   const url = token || endpoint ? await clip(text, lang, endpoint).catch(() => null) : null;
   if (mine !== turn) return;
-  if (!url) return deviceSpeak(text, lang);
-  const audio = new Audio(url);
-  current = audio;
-  await new Promise((resolve) => {
-    audio.onended = audio.onerror = resolve;
-    audio.play().catch(() => deviceSpeak(text, lang).then(resolve));
-  });
-  if (current === audio) current = null;
+  announce("speaking");
+  if (!url) {
+    await deviceSpeak(text, lang);
+  } else {
+    const audio = new Audio(url);
+    current = audio;
+    await new Promise((resolve) => {
+      finish = resolve;
+      audio.onended = audio.onerror = resolve;
+      audio.play().catch(() => {
+        current = null;
+        deviceSpeak(text, lang).then(resolve);
+      });
+    });
+    if (current === audio) current = null;
+  }
+  if (mine === turn) {
+    finish = null;
+    announce("quiet");
+  }
 }
 
-function wav(chunks, from) {
+export function wav(chunks, from) {
   const total = chunks.reduce((n, c) => n + c.length, 0);
   const step = from / RATE;
   const count = Math.floor(total / step);
@@ -156,14 +198,20 @@ function record() {
 }
 
 export async function hear(lang, endpoint) {
+  if (!endpoint && !token) return null;
+  stopSpeaking();
+  const busy = (on) => document.dispatchEvent(new CustomEvent("raag:mic-busy", { detail: { on } }));
+  busy(true);
+  const audio = await record().finally(() => busy(false));
+  return audio ? transcribe(audio, lang, endpoint) : null;
+}
+
+export async function transcribe(audio, lang, endpoint) {
   const url = endpoint ?? (token && `/v1/link/${token}/hear`);
   if (!url) return null;
-  stopSpeaking();
-  const audio = await record();
-  if (!audio) return null;
   const res = await fetch(`${url}?language=${encodeURIComponent(lang)}`, {
     method: "POST",
-    headers: signed({ "Content-Type": "audio/wav" }),
+    headers: authHeaders({ "Content-Type": "audio/wav" }),
     body: audio,
   });
   if (!res.ok) return null;

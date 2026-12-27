@@ -1,14 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
+from tests.conftest import wipe
 
-from app.main import create_app
-
-
-@pytest.fixture
-def client(tmp_path):
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", run_worker=False)
-    with TestClient(app) as c:
-        yield c
 
 
 @pytest.fixture
@@ -132,7 +124,7 @@ def test_delete_removes_bill_and_events(client, fam):
 
 
 def test_family_delete_purges_bills(client, fam):
-    assert client.delete(f"/v1/families/{fam}").status_code == 204
+    assert wipe(client, fam).status_code == 204
     from app.models import Bill
     from sqlalchemy import func, select
 

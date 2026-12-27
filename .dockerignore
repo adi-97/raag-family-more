@@ -1,0 +1,14 @@
+.git
+.env
+**/.env
+key.txt
+**/key.txt
+certs
+**/certs
+**/.venv
+**/__pycache__
+**/data
+research_notes
+docs
+mobile
+*.pem

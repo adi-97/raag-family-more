@@ -2,6 +2,7 @@ import { html, join, rupees } from "../lib.js";
 import { CUSTOM, catalog, payTarget, safeUrl } from "./apps.js";
 import { handOff, registerHandoff } from "./handoff.js";
 import { shortDate } from "./schedule.js";
+import { canHear, hear, speak } from "../talk.js";
 import { chip, deleteButton, editActions, empty, isEditing, memberOptions, paise, rupeesInput, sharedActions } from "./ui.js";
 
 export const CATEGORIES = [
@@ -13,6 +14,65 @@ const ICON = Object.fromEntries(CATEGORIES.map(([k, i]) => [k, i]));
 const FREQUENCIES = [["monthly", "Every month"], ["every_2_months", "Every 2 months"], ["quarterly", "Every 3 months"], ["yearly", "Every year"]];
 const FREQ_LABEL = Object.fromEntries(FREQUENCIES);
 const STATUS_TONE = { overdue: "bad", due_soon: "warn", upcoming: "", paid: "ok" };
+
+const insight = { index: 0, answer: null, lang: null, ctx: null };
+const voice = (ctx) => `/v1/families/${ctx.familyId}/members/${ctx.owner()?.id}/speak`;
+const itemsOf = (ctx) => ctx.extra.bills?.insights ?? [];
+
+async function loadInsights(ctx) {
+  const res = await ctx.api(`/v1/families/${ctx.familyId}/bills/insights?language=${encodeURIComponent(ctx.lang)}`).catch(() => ({ items: [] }));
+  return { items: res.items ?? [], lang: ctx.lang };
+}
+
+function step(ctx, delta) {
+  const n = itemsOf(ctx).length;
+  if (!n) return;
+  insight.index = (insight.index + delta + n) % n;
+  insight.answer = null;
+  ctx.render();
+}
+
+function insightsCard(ctx) {
+  const items = itemsOf(ctx);
+  if (!items.length) return "";
+  const i = Math.min(insight.index, items.length - 1);
+  const item = items[i];
+  return html`
+    <div class="card section insights" data-insights>
+      <h2>💡 ${ctx.tr("Bill insights")} <small>${ctx.tr("{n} of {total}", { n: i + 1, total: items.length })}</small></h2>
+      <div class="row insight ${item.tone}" aria-live="polite">
+        <span class="bill-icon" style="font-size:2.4rem">${item.icon}</span>
+        <div class="main"><strong style="font-size:1.25rem;line-height:1.4">${item.spoken}</strong></div>
+      </div>
+      <div class="actions">
+        <button class="btn" style="min-width:8rem;min-height:3rem" data-action="insight-prev">◀ ${ctx.tr("Previous")}</button>
+        <button class="btn primary" style="min-height:3rem" data-action="insight-say">🔊 ${ctx.tr("Explain")}</button>
+        <button class="btn" style="min-width:8rem;min-height:3rem" data-action="insight-next">${ctx.tr("Next")} ▶</button>
+      </div>
+      <form class="update" data-form="ask">
+        <input name="question" placeholder="${ctx.tr("Ask about the bills")}" aria-label="${ctx.tr("Ask about the bills")}" autocomplete="off">
+        ${canHear() ? html`<button type="button" class="btn" data-action="insight-mic">🎙️</button>` : ""}
+        <button class="btn primary">${ctx.tr("Ask")}</button>
+      </form>
+      ${insight.answer ? html`<p class="insight-answer"><strong>${insight.answer}</strong></p>` : ""}
+    </div>`;
+}
+
+async function askBills(ctx, question) {
+  const text = String(question ?? "").trim();
+  if (!text) return;
+  const res = await ctx.api(url(ctx, "/ask"), { method: "POST", body: { question: text, language: ctx.lang } }).catch(() => null);
+  insight.answer = res?.answer ?? ctx.tr("Sorry, I don't know that. Try asking about what is overdue, the total, or when a bill is due.");
+  ctx.render();
+  speak(insight.answer, ctx.lang, voice(ctx));
+}
+
+document.addEventListener("keydown", (ev) => {
+  const ctx = insight.ctx;
+  if (!ctx || ctx.tab?.id !== "bills" || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+  if (ev.key === "ArrowLeft") step(ctx, -1);
+  if (ev.key === "ArrowRight") step(ctx, 1);
+});
 
 const url = (ctx, path = "") => `/v1/families/${ctx.familyId}/bills${path}`;
 const month = (ctx) => ctx.todayIst().slice(0, 7);
@@ -73,7 +133,7 @@ function billRow(ctx, b) {
         </form>` : ""}</div>
       <div class="side wrap">
         ${b.paid_recently ? chip("paid", STATUS_TONE, { paid: ctx.tr("paid ✓") }) : chip(b.status, STATUS_TONE, { overdue: ctx.tr("overdue"), due_soon: ctx.tr("due soon"), upcoming: ctx.tr("upcoming") })}
-        ${paying ? "" : html`<button class="btn primary sm" data-action="pay-now" data-id="${b.id}" title="${ctx.tr("Opens {app} in a new tab", { app: payTarget(ctx, b).label })}">${ctx.tr("Pay now")} · ${payTarget(ctx, b).label} ↗</button><button class="btn ok sm" data-action="edit" data-key="pay:${b.id}">${ctx.tr("Mark paid")}</button>`}
+        ${paying ? "" : html`${b.paid_for_cycle ? "" : html`<button class="btn primary sm" data-action="pay-now" data-id="${b.id}" title="${ctx.tr("Opens {app} in a new tab", { app: payTarget(ctx, b).label })}">${ctx.tr("Pay now")} · ${payTarget(ctx, b).label} ↗</button><button class="btn ok sm" data-action="edit" data-key="pay:${b.id}">${ctx.tr("Mark paid")}</button>`}${b.can_undo ? html`<button class="btn sm" data-action="undo-paid" data-id="${b.id}">${ctx.tr("Undo payment")}</button>` : ""}`}
         <button class="btn sm" data-action="edit" data-key="${key}">${ctx.tr("Edit")}</button>
         ${deleteButton(ctx, key, ctx.tr("Delete"))}
       </div>
@@ -83,7 +143,7 @@ function billRow(ctx, b) {
 function payments(ctx, expenses) {
   const rows = (expenses.expenses ?? expenses.items ?? []).filter((e) => e.category === "bills");
   if (!rows.length) return empty(ctx.tr("No bills paid this month yet."));
-  return html`<ul class="rows compact">${join(rows.map((e) => html`<li class="row"><div class="main"><strong>${rupees(e.amount_paise)} · ${e.note ?? ctx.tr("Bill")}</strong><small>${ctx.memberName(e.member_id)} · ${e.at_ist?.slice(0, 10)}</small></div></li>`))}</ul>`;
+  return html`<ul class="rows compact">${join(rows.map((e) => html`<li class="row"><div class="main"><strong>${rupees(e.amount_paise)} · ${e.note ?? ctx.tr("Bill")}</strong><small>${ctx.memberName(e.member_id)} · ${e.at_ist ? shortDate(e.at_ist) : ""}</small></div></li>`))}</ul>`;
 }
 
 export default {
@@ -91,26 +151,29 @@ export default {
   label: "House bills",
   badge: (ctx) => ctx.extra.bills?.bills?.filter((b) => b.status === "overdue" && !b.paid_recently).length ?? 0,
   async load(ctx) {
-    const [bills, expenses] = await Promise.all([
+    const [bills, expenses, ins] = await Promise.all([
       ctx.api(url(ctx)),
       ctx.api(`/v1/families/${ctx.familyId}/expenses?month=${month(ctx)}`).catch(() => ({})),
+      loadInsights(ctx),
     ]);
-    return { ...bills, expenses };
+    return { ...bills, expenses, insights: ins.items, insightsLang: ins.lang };
   },
   render(ctx) {
     const data = ctx.extra.bills ?? {};
     const bills = data.bills ?? [];
-    const next = bills.find((b) => !b.paid_recently);
-    const paidThisMonth = (data.expenses?.expenses ?? data.expenses?.items ?? []).filter((e) => e.category === "bills").reduce((s, e) => s + e.amount_paise, 0);
+    insight.ctx = ctx;
+    if (data.insights && data.insightsLang !== ctx.lang && insight.lang !== ctx.lang) {
+      insight.lang = ctx.lang;
+      loadInsights(ctx).then((r) => {
+        data.insights = r.items;
+        data.insightsLang = r.lang;
+        ctx.render();
+      });
+    }
     return html`
       <div class="cols">
         <div class="grid">
-          <div class="card"><div class="stats">
-            <div class="stat"><div class="v">${rupees(data.month_total_paise ?? 0)}</div><div class="k">${ctx.tr("Bills a month, on average")}</div></div>
-            <div class="stat"><div class="v">${data.due_soon_count ?? 0}</div><div class="k">${ctx.tr("Due soon or overdue")}</div></div>
-            <div class="stat"><div class="v">${rupees(paidThisMonth)}</div><div class="k">${ctx.tr("Paid this month")}</div></div>
-            <div class="stat"><div class="v">${next ? shortDate(next.next_due) : "—"}</div><div class="k">${next ? ctx.tr("Next: {name}", { name: next.name }) : ctx.tr("Nothing due")}</div></div>
-          </div></div>
+          ${insightsCard(ctx)}
           <div class="card section"><h2>🏠 ${ctx.tr("All house bills")} <small>${bills.length}</small></h2>
             ${bills.length ? html`<ul class="rows">${join(bills.map((b) => billRow(ctx, b)))}</ul>` : empty(ctx.tr("No bills yet. Add electricity, water, gas and internet so nobody misses a due date."))}
           </div>
@@ -123,9 +186,26 @@ export default {
   },
   actions: {
     ...sharedActions,
+    "insight-prev": (ctx) => step(ctx, -1),
+    "insight-next": (ctx) => step(ctx, 1),
+    "insight-say"(ctx) {
+      const item = itemsOf(ctx)[Math.min(insight.index, itemsOf(ctx).length - 1)];
+      return item && speak(item.spoken, ctx.lang, voice(ctx));
+    },
+    async "insight-mic"(ctx, d, button) {
+      if (!ctx.owner()) return;
+      button.classList.add("busy");
+      const text = await hear(ctx.lang, `/v1/families/${ctx.familyId}/members/${ctx.owner().id}/hear`).catch(() => null);
+      button.classList.remove("busy");
+      if (!text) return ctx.toast(ctx.tr("Couldn't hear that. Try again."));
+      return askBills(ctx, text);
+    },
     "pay-now"(ctx, d) {
       const bill = ctx.extra.bills.bills.find((b) => b.id === Number(d.id));
       handOff({ type: "bill", id: bill.id, name: bill.name, amount_paise: bill.amount_paise, payer_id: bill.payer_id }, payTarget(ctx, bill).url);
+    },
+    "undo-paid"(ctx, d, b) {
+      ctx.run(() => ctx.api(url(ctx, `/${d.id}/undo-paid`), { method: "POST" }), ctx.tr("Payment undone. The due date is back."), b);
     },
     delete(ctx, d, b) {
       ctx.confirming = null;
@@ -133,6 +213,10 @@ export default {
     },
   },
   forms: {
+    ask(ctx, f, form) {
+      form.reset();
+      return askBills(ctx, f.get("question"));
+    },
     add(ctx, f, form) {
       ctx.run(async () => {
         await ctx.api(url(ctx), { method: "POST", body: readFields(f) });
