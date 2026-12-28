@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -95,4 +96,5 @@ def _plan(member: Member, text: str, screen: str | None, language: str, names: d
 
 
 def _short(value) -> str:
-    return str(value or "").strip()[:REPLY_LIMIT]
+    text = "".join(ch for ch in str(value or "") if ch == "\n" or unicodedata.category(ch) not in ("Cc", "Cn", "Co", "Cs"))
+    return " ".join(text.split())[:REPLY_LIMIT]

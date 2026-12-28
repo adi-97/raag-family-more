@@ -100,7 +100,7 @@ def summary(bills: list[Bill], today: date) -> dict:
 
 def reminder_fields(bill: Bill) -> dict:
     return {
-        "title": f"{bill.name} bill due",
+        "title": f"{bill.name} due" if bill.name.lower().endswith("bill") else f"{bill.name} bill due",
         "for_member_id": bill.home_member_id,
         "reminded_member_id": bill.payer_id,
         "amount_paise": bill.amount_paise,

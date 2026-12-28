@@ -84,13 +84,12 @@ def test_long_companion_replies_end_on_a_whole_sentence(home, companion):
     assert reply.endswith("?") and len(reply) <= agent.TALK_LIMIT
 
 
-def test_sarvam_says_what_the_app_is_doing_in_its_own_words(home, companion):
+def test_an_action_is_confirmed_in_code_not_reworded(home, companion):
     say, ids = home
-    companion.answer = "சரி அம்மா, இப்போ பிரியாவுக்கு போன் போடறேன்."
+    companion.answer = "என்னால நேரா பேச முடியாது, நீங்களே சொல்லிக்கலாம்."
     agent.set_planner(FakePlanner(ToolCall("call_family", {"member_id": ids["Priya"], "her_words": "Priya-வை கூப்பிடு"})))
     r = say("Priya-வை கூப்பிடு")
-    assert r["action"]["call"] == ids["Priya"] and r["reply"] == companion.answer
-    assert "phoning Priya" in companion.seen[-1][0]
+    assert r["action"]["call"] == ids["Priya"] and r["reply"] == "Priya-ஐ அழைக்கிறேன்…"
 
 
 def test_the_plain_line_stays_when_sarvam_cannot_word_it(home, companion):

@@ -100,6 +100,10 @@ def contacts_of(session: Session, elder: Member) -> list[Member]:
     )
 
 
+def family_adults(session: Session, elder: Member) -> list[Member]:
+    return list(session.scalars(select(Member).where(Member.family_id == elder.family_id, Member.role.in_(ADULT_ROLES)).order_by(Member.id)))
+
+
 def contact_out(member: Member) -> dict:
     return {"id": member.id, "name": member.name, "relation": member.form_of_address}
 
@@ -495,6 +499,8 @@ def _chat_reply(session: Session, elder: Member, text: str, now: datetime, langu
         return {"reply": line("calling", language, name=member.name), "action": {"call": member.id, **start_call(session, elder, member, now)}}
     if (handled := _first(CHAT_FINALS, session, elder, text, now, language)) is not None:
         return handled
+    if not (matches or contacts):
+        return {"reply": line("say_again", language)}
     return {"reply": line("who_to_call", language), "choices": [contact_out(m) for m in (matches or contacts)]}
 
 

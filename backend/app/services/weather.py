@@ -94,3 +94,17 @@ def weather(city: str) -> dict | None:
         with _lock:
             _cache[key] = (time.monotonic(), out)
     return out
+
+
+def cached(city: str) -> dict | None:
+    with _lock:
+        hit = _cache.get(city.casefold()) if city else None
+    return hit[1] if hit and time.monotonic() - hit[0] < FRESH_SECONDS else None
+
+
+def spoken(city: str) -> str:
+    w = cached(city)
+    if not w or any(w.get(k) is None for k in ("place", "kind", "now_c", "high_c", "low_c")):
+        return ""
+    rain = f", {w['rain_chance']}% chance of rain" if w.get("rain_chance") is not None else ""
+    return f"Today's weather in {w['place']}: {w['kind']}, {w['now_c']}°C now, high {w['high_c']}°C, low {w['low_c']}°C{rain}; tell her if she asks. "

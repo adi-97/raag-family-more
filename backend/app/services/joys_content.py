@@ -94,7 +94,7 @@ ASK_WORDS = {
         MR: ("आठवण", "आठवणी", "जुने दिवस", "बालपण", "athvan", "aathvan", "balpan"),
         OD: ("ସ୍ମୃତି", "ପୁରୁଣା ଦିନ", "ପିଲାଦିନ", "smruti", "purana dina", "piladina"),
         PA: ("ਯਾਦ", "ਪੁਰਾਣੇ ਦਿਨ", "ਬਚਪਨ", "yaad", "purane din"),
-        TA: ("ninaivu", "நினைவு", "பழைய"),
+        TA: ("ninaivu", "நினைவு", "பழைய காலம்", "பழைய நாள்", "பழைய ஞாபக"),
         TE: ("జ్ఞాపకం", "జ్ఞాపకాలు", "పాత రోజులు", "చిన్నప్పుడు", "gnapakam", "pata rojulu", "chinnappudu"),
     },
     "recipe": {
