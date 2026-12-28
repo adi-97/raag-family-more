@@ -1,5 +1,5 @@
 from app.models.bills import Bill, BillCategory, BillFrequency
-from app.models.care import ElderPrefs, Expense, Mood, Need, NeedStatus, Reading
+from app.models.care import Budget, ElderPrefs, Expense, Mood, Need, NeedStatus, Reading
 from app.models.intake import CaptureDecision, CaptureVerdict
 from app.models.app_links import AppLink
 from app.models.favourites import Favourite
@@ -71,7 +71,7 @@ __all__ = [
     "CaptureDecision", "CaptureVerdict",
     "MedicalDocument", "MedicalProfile", "MedicalRecord", "RecordKind",
     "AgeBand", "Alert", "ElderPrefs", "AlertLevel", "Approval", "ApprovalStatus", "Call", "CallStatus", "Channel", "Clip",
-    "ConsentStatus", "Conversation", "DeviceType", "DoneRule", "EventStatus", "Expense", "Family", "FamilySettings",
+    "Budget", "ConsentStatus", "Conversation", "DeviceType", "DoneRule", "EventStatus", "Expense", "Family", "FamilySettings",
     "Job", "JobStatus", "Medicine", "Member", "MemberStatus", "Mood", "Need", "NeedStatus", "Notification", "Order",
     "OrderState", "ParentConsent", "Postcard", "Reading", "Reminder", "ReminderEvent", "ReminderKind", "Role", "Shop",
     "Story", "TranslationStatus", "age_band_for",

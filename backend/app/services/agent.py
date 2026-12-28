@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 from app.languages import LANGUAGE_NAMES
 from app.model_log import record
 from app.models import Member, Role
-from app.services import closeness, due_now, intake, joys, needs, prefs, video
+from app.notifications import rupees
+from app.services import budgets, closeness, due_now, intake, joys, needs, prefs, video
+from app.services.check_in import current_month
 from app.services.hearing import MAX_SPEAK_CHARS
 from app.services.kids import parent_of
 from app.services.lines import LINES, line
@@ -176,7 +178,7 @@ def _detail(kind: str) -> dict:
 QUOTE = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
 
 
-def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = ()) -> list[dict]:
+def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = (), budgeted: bool = False) -> list[dict]:
     tools = [
         _tool("reply", "The usual choice. Talk with her like a caring companion: answer what she actually said (greetings, questions, feelings, worries, small talk) in one to three short, warm sentences in her language. If she is lonely or sad, comfort her and offer to call someone in her family.", {"text": {"type": "string"}}),
         _tool("emergency", "Only when she is hurt or in danger right now: she has fallen, has chest pain, cannot breathe, is bleeding, feels faint, or begs to be saved. Never for help with a task, a story, a call or a question.", {"her_words": QUOTE}),
@@ -197,6 +199,13 @@ def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids
     tools.append(_tool("ask_video_call", "She wants a video call, to see her family's faces, with everyone or one person. Raag cannot place video calls; this asks the family to video call her on WhatsApp and tell her when.", video_args, ["her_words"]))
     if due_ids:
         tools.append(_tool("mark_done", "She says she has already done or taken a reminder that is due now, such as her medicine.", {"event_id": {"type": "integer", "enum": list(due_ids)}, "her_words": QUOTE}))
+    if budgeted:
+        tools.append(_tool(
+            "money_left",
+            "She asks how much money is left in this month's household budget, or how much has been spent, overall or on one kind of thing.",
+            {"category": {"type": "string", "enum": list(budgets.CATEGORIES), "description": "all, unless she names one kind of spending."}, "her_words": QUOTE},
+            ["her_words"],
+        ))
     if open_activity:
         tools.append(_tool("continue_activity", f"Her words are her answer to your last question in the {open_activity['activity']}: \"{open_activity['asked']}\". Not for greetings, questions to you, or requests.", {}))
     return tools
@@ -412,7 +421,8 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
     due = due_now.due(session, elder, now)
     system = system_prompt(elder, contacts, language, open_, turns, kids, prefs.assistant_name(session, elder.family_id), now) + due_now.due_text(session, due)
     try:
-        call = get_planner().plan(system, text, tools_for(contacts, open_, [e.id for e in due]))
+        budgeted = bool(budgets.status(session, elder.family_id, *current_month(now)))
+        call = get_planner().plan(system, text, tools_for(contacts, open_, [e.id for e in due], budgeted))
         if call is not None and call.name == "continue_activity" and open_:
             if not asks(text):
                 return joys.joy_reply(session, elder, text, now, language)
@@ -466,6 +476,10 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         wanted = next((m for m in contacts if m.id == call.args.get("member_id")), None)
         alert = video.ask(session, elder, wanted, now)
         return {"reply": line("video_asked", language), "video": {"alert_id": alert.id, "member_id": wanted.id if wanted else None}}
+    if call.name == "money_left":
+        if not closeness.said_in(call.args.get("her_words"), text):
+            return None
+        return money_left(session, elder, str(call.args.get("category") or budgets.ALL), now, language)
     if call.name == "emergency":
         if not closeness.said_in(call.args.get("her_words"), text):
             return None
@@ -477,6 +491,17 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         reply = str(call.args.get("text", "")).strip()
         return {"reply": reply[:REPLY_LIMIT]} if reply else None
     return None
+
+
+def money_left(session: Session, elder: Member, category: str, now: datetime, language: str) -> dict:
+    rows = {r["category"]: r for r in budgets.status(session, elder.family_id, *current_month(now))}
+    row = rows.get(category) or rows.get(budgets.ALL)
+    if row is None:
+        return {"reply": line("budget_none", language), "budget": None}
+    what = line(f"budget_{row['category']}", language)
+    key = "budget_over" if row["state"] == "over" else "budget_left"
+    said = line(key, language, what=what, spent=rupees(row["spent_paise"]), left=rupees(max(row["left_paise"], 0)), budget=rupees(row["budget_paise"]))
+    return {"reply": said, "budget": {"category": row["category"], "state": row["state"]}}
 
 
 def register() -> None:

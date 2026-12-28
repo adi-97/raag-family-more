@@ -34,10 +34,12 @@ FEATURE_MODULES = [
     "app.services.pets",
     "app.services.public_demo",
     "app.services.push",
+    "app.services.budgets",
 ]
 
 ROUTER_MODULES = [
     "app.api.care",
+    "app.api.budgets",
     "app.api.orders",
     "app.api.closeness",
     "app.api.medical",
