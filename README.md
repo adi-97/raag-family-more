@@ -15,9 +15,46 @@
 
 🌐 **Live app:** https://raag-family.vercel.app · ▶️ **Demo video:** https://www.youtube.com/watch?v=6CjWBxyihRE · 📸 **Screens:** [below](#screens)
 
-Raag is a care app for Indian families with an ageing parent. Push notifications get swiped away. Raag **phones the parent in her own language** instead: it plays a grandchild's voice note, listens to her answer, and makes sure everyday care actually happens. Her children see it all in one calm family app, and the grandchildren get a corner of their own.
+Raag is the home for everything an Indian family does to look after an ageing parent: her medicines, her health log, the house bills, the monthly budget, the calls, the messages, the festivals, even the pets and the plants. Push notifications get swiped away, so Raag **phones the parent in her own language** instead: it plays a grandchild's voice note, listens to her answer, and makes sure everyday care actually happens. Her children run it all from one calm family app, and the grandchildren get a corner of their own.
+
+Care at home means everyone who lives there: Amma and Appa, the grandchildren, and the pets and plants too. Raag remembers the pet's feeding times, walks and vaccinations, reminds whoever looks after the plants to water them, and puts it all on Amma's day next to her own medicines.
 
 The assistant inside Raag is called **Sneham**. Amma talks to Sneham in Tamil, Tanglish or any of 11 Indian languages, and Sneham does the rest: calls her son, passes on a message, plays her favourite song, reads her the news or reminds her about her tablets.
+
+---
+
+## Everything in one place
+
+| | | |
+|---|---|---|
+| 📞 **Calls in her language**<br/>Medicine, bill and check-in calls that speak Tamil, Hindi and 9 more | 💬 **Sneham, her companion**<br/>She talks; it calls family, passes messages, plays songs, reads the news | 💊 **Medicines**<br/>Doses, tablet counts, restock alerts and "✓ I took it" |
+| 📒 **Health log**<br/>BP, sugar, pulse, oxygen, weight and temperature with charts and alert limits, doctor visits and notes, CSV export | 📄 **Papers**<br/>Prescriptions and lab reports read by Document AI, turned into reminders | 🗓️ **Reminders & calendar**<br/>Health, bills, home, kids, pets and plants, festivals and birthdays |
+| 🧾 **Bills**<br/>Due dates, reminders, payment-app handoff, mark paid and undo | 💰 **Expenses & budget**<br/>Spending by category, monthly budgets, alerts at 80% and over | 🛒 **Orders**<br/>Her "I need…" becomes a cash-on-delivery order, with family approval |
+| 💌 **Messages & postcards**<br/>Voice postcards translated into her language, milestones, replies in her voice | 🎉 **Greetings & occasions**<br/>Recorded greetings for festivals, birthdays and anniversaries | 🐾 **Pets & plants**<br/>Feeding, walks, vaccinations, watering, and who looks after each one |
+| 🧒 **Kids corner**<br/>Games, riddles, Paati's stories, questions for her | 🧩 **Games for Amma**<br/>Tic-tac-toe with the family, Sudoku, crosswords, a word game, Jasmine Garden | 🎨 **Themes for every screen**<br/>6 family themes, 6 for Amma (including high contrast), 4 for the kids |
+| 🆘 **Safety**<br/>Help button, emergency and scam detection, 1930 and 112 one tap away | 👥 **Who handles what**<br/>A care rota, roles and access, an evening summary instead of pings | 🌐 **11 Indian languages**<br/>Every screen and every spoken reply, each person in their own |
+| 🔗 **Connected apps**<br/>Paytm, PhonePe, Google Pay, Practo, Apollo 24\|7, 1mg, BigBasket, Blinkit, Swiggy Instamart, YouTube, WhatsApp and more | 📰 **News & weather**<br/>Headlines in her language, a link to her own newspaper, weather for her town with rain and heat warnings | 📱 **Android app**<br/>Amma's page as an app, with an offline "Hey Raag" wake word |
+| 🔔 **Phone alerts**<br/>Urgent alerts reach your phone even when Raag is closed | 🌍 **Family far away**<br/>Both clocks side by side, the best time to call her, a weekly digest | 🌙 **Daily chat & mood**<br/>Sleep, pain, mood, readings, spending and needs in one gentle chat |
+
+### Connected apps
+
+Raag doesn't try to replace the apps a family already trusts. It opens the right one at the right moment, in the order the family chooses for each job (Family → Apps).
+
+| What for | Apps Raag opens |
+|---|---|
+| **Paying bills**: electricity, water, cooking gas, rent, maintenance, insurance, property tax | Paytm, PhonePe, Google Pay, Amazon Pay |
+| **Mobile and internet** | Airtel Thanks, MyJio, Vi, ACT Fibernet |
+| **Doctor visits** | Practo, Apollo 24\|7, or the clinic's own website, plus a one-tap call to her doctor |
+| **Medicines and restock** | Tata 1mg, PharmEasy, Apollo 24\|7 |
+| **Groceries** | BigBasket, Blinkit, Swiggy Instamart |
+| **Songs and bhajans** | YouTube, played inside her page or opened in the app |
+| **Video calls** | WhatsApp: when she asks for a video call, the family replies with a time and calls her there |
+| **News** | Google News headlines in her language, and her own paper one tap away: The Hindu, Hindu Tamil Thisai, Malayala Manorama, Dainik Bhaskar, Divya Bhaskar, Anandabazar Patrika, Eenadu, Prajavani, Loksatta, Sambad and Jagbani |
+| **Weather** | Open-Meteo, for her town |
+| **Puzzles** | Wordle, the NYT Mini Crossword and The Hindu Crossword, next to Raag's own Sudoku, crossword and Jasmine Garden |
+| **Help lines** | Elderline 14567, the 1930 cybercrime helpline and cybercrime.gov.in, Chakshu on Sanchar Saathi, and 112 |
+
+Any other app or website can be added to a list with its own link. Raag only opens these apps; it never pays, books or orders inside them on its own.
 
 ---
 
@@ -57,15 +94,19 @@ There is one sign-in page for everyone. Admins, caregivers and viewers each get 
 |---|---|
 | **Sneham, her companion** | She talks or types in her own language, and Sneham understands what she means: call a family member, pass on a message, play a song, open YouTube, read the news, tell a riddle, record a memory or a recipe. Every reply is spoken aloud in her language. |
 | **A warm greeting** | Each time she opens her page, Sneham says hello, asks how she is feeling and tells her about any new messages from the family. |
+| **Daily chat** | A short, gentle chat each day: how she slept, whether anything hurts, how she feels, her BP or sugar, what she spent and anything she needs. Sneham asks before passing anything on, and "don't tell the children" keeps it private. |
 | **Medicine reminders** | At her medicine times Sneham reminds her by name, and on a basic phone Raag calls her. Today's medicines sit on her page with a big "✓ I took it" button. |
 | **Raag Call** | Calls can ring inside her Raag page, with no phone number needed. She taps Answer, hears each line in her language and replies by voice or with big Yes and No buttons. |
 | **Messages and voice postcards** | Grandchildren's voice notes and the family's messages arrive translated into her language, with a 🔊 button to hear them. ↩️ Reply answers in her own voice. |
 | **Video calls** | If she asks for a video call, the family gets an alert and replies with a time to call her on WhatsApp. |
 | **Today** | A large clock and date in her language, the weather for her town with rain and heat warnings, her to-do list, and any pet feeding or plant watering for the day. |
-| **News, songs and games** | The top headlines in her language, read aloud on request. Her favourite songs and bhajans in one tap. Calm, timer-free Tic-Tac-Toe, Sudoku, Mini Crosswords and Jasmine Garden. |
+| **Hands-free mode** | One tap and she never has to touch the screen again: she says "Sneham" and speaks, and it answers aloud. |
+| **News, songs and games** | The top headlines in her language, read aloud on request. Her favourite songs and bhajans in one tap ("next", "stop the music"). Calm, timer-free games: Tic-Tac-Toe live with a family member, Sudoku, the Mini Crossword, a daily 5-letter word game and Jasmine Garden. |
+| **Stories for the grandchildren** | She records a story, a memory or a recipe for up to 3 minutes, for one grandchild or all of them, and they hear it in her own voice. A **bedtime story** is saved for the child's bedtime, and their parent gets a note to play it. |
 | **Bills and spending** | "What bills are due?" walks her through them one by one. "I spent 300 rupees on vegetables" logs the expense, and she can ask how much of the month's budget is left. |
 | **Health readings** | "My BP was 140 over 90 this morning" is saved as a reading for the family to see on a chart. |
 | **Help button** | A red 🆘 button on every page: a 3-second countdown she can cancel, then an urgent alert to the family and big "Call Priya" and 112 buttons. |
+| **Her own look** | Six themes made for older eyes: Calm, Sunrise, Lotus, Sky, Chalkboard and High contrast, with large type throughout. |
 
 ### For the family
 
@@ -73,23 +114,37 @@ There is one sign-in page for everyone. Admins, caregivers and viewers each get 
 |---|---|
 | **Home** | How Amma is right now, anything that needs you, today's medicines, what's coming up next, and a short getting-started checklist for new families. |
 | **Set up by talking** | Describe your mother in a few sentences ("Kamala lives in Madurai, speaks Tamil, takes a BP tablet after breakfast…") and Raag fills in her profile, medicines and bills for you to check and save. |
-| **Health** | Medicines with tablet counts and restock alerts, BP and sugar charts, an emergency health profile, doctor visits, and **Papers**: prescriptions and lab reports read by Sarvam Document AI. "Explain to Amma" sends her a plain summary in her language. |
+| **Medicines** | Every medicine with its times, tablet count and days left. Raag warns you a few days before a medicine runs out ("about 2 days of BP tablets left"), with "Add tablets" and "Order restock" right there, and shows today's doses as she confirms them. |
+| **Health log** | A running log of her **readings** (blood pressure, blood sugar, pulse, oxygen, weight and temperature), each with its own chart and an alert limit you set, plus readings she speaks to Sneham. **Doctor visits & notes** record what the doctor said, results and next steps. Download everything as CSV for the next appointment. |
+| **Health profile & appointments** | Blood group, allergies, conditions, her doctor and hospital, and emergency notes ("where the tablets are kept, who has a spare key"). Book a consultation on the family's chosen app or call the doctor in one tap; appointments get reminders the day before and that morning. |
+| **Papers** | Prescriptions, lab reports and discharge summaries read by Sarvam Document AI: medicines, doses and results outside the normal range. "Explain to Amma" sends her a plain summary in her language. |
 | **Calls** | The call simulator and call history, a family activity feed, and **Reminders** for health, bills, home, kids, family, and pets and plants, including "every N days" repeats. A gentle nudge appears when nobody has had a real chat with Amma recently. |
-| **Money** | House bills with due dates, reminders and payment-app handoffs (Paytm, PhonePe, provider portals); mark paid, and undo. **Expenses** with a monthly **budget**, overall or per category, with an alert at 80% and when it goes over. **Orders**: Amma's requests turned into cash-on-delivery phone orders to trusted local shops, with family approval and price limits. |
-| **Family** | Profiles and photos, voice postcards to Amma (translated into her language), grandchildren's messages for her calls, stories and recipes in her own words, her favourite songs, the Kids corner, pets and plants, and the apps the family prefers for each kind of payment. |
+| **Bills** | House bills with due dates, reminders and payment-app handoffs (Paytm, PhonePe, provider portals). Sneham tells Amma what is due today, due soon or late, in her language. Mark paid, and undo. A paid bill lands in Expenses on its own. |
+| **Expenses & budget** | Every household and care expense by who spent it and on what: medicine, groceries, bills and more. This month's total, spending by category, and a monthly **budget** overall or per category, with an alert at 80% and another when it goes over. Amma can log one by voice ("I spent 300 rupees on vegetables") and ask how much is left. |
+| **Orders** | Amma's "I need…" on any call becomes a cash-on-delivery phone order to a trusted local shop, with family approval and a price limit. |
+| **Family** | Profiles and photos, and the apps the family prefers for each kind of payment or booking, in order. Pause and resume a member's calls in one tap. |
+| **Messages & postcards** | Voice postcards to Amma, translated into her language with the original voice kept; milestones ("Arjun took his first steps!"); grandchildren's messages played at the start of her calls; her replies, heard in your language. |
+| **Stories & questions** | Stories and recipes in her own words, played in her voice. Ask her a question ("What games did you play as a child?"); she answers on her next call and it is saved as a story. |
+| **Favourites** | Her favourite songs and bhajans, to play on her page or open on YouTube. |
+| **Greetings & occasions** | Festivals, birthdays and anniversaries, each with a greeting the family types or records ("Happy Pongal, Amma! We love you."). It waits on her page on the day, and the family is reminded the day before to record one. |
+| **Pets & plants** | Feeding times, walks, food and allergies, next vaccination, watering days and who looks after each one. They show up on her Today page and in Reminders. |
+| **Activity** | One feed of every call, need and update: medicine calls, practice calls, order confirmations and delivery follow-ups, each with its outcome. |
 | **Family calendar** | One month view of every reminder, bill, appointment and visit, plus birthdays and the major Indian festivals. |
 | **Who handles what** | A care rota: one person for health, one for orders, one for bills. Urgent alerts still go to everyone. |
 | **Evening summary** | At 8 pm each adult gets one calm note instead of a stream of pings. |
+| **Phone alerts** | Turn on phone alerts once and an urgent alert (a fall, a scam call, the help button) reaches your phone even when Raag is closed. Raag installs like an app on the home screen. |
+| **For family far away** | Set your own time zone and every time shows both clocks ("7:30 pm her time · 3 pm yours"). Raag suggests a good time to call her that fits her day and your waking hours, and sends a weekly digest of her medicines, calls, mood and postcards. |
+| **Consent first** | Before the first reminder call, Raag rings her for a short consent call and a practice call, so she knows the voice and says yes in her own words. |
 | **Help lines** | Elderline 14567, cybercrime 1930 and cybercrime.gov.in, Chakshu on Sanchar Saathi and 112, attached to the alerts they belong to. |
 | **Users & access** | Invite co-caregivers with a token, give each grandparent and child a sign-in ID, see active devices, and sign out a lost phone. |
-| **Customize** | The assistant's name, what the children and grandchildren call her, her town for the weather, and a theme for each screen (castle, garden, chalkboard, notebook, ocean, night castle and more). |
+| **Customize** | The assistant's name, what the children and grandchildren call her and her town for the weather. Each screen has its own theme: the family app has Castle, Night castle, Notebook, Chalkboard, Ocean and Garden, and each person picks their own. |
 | **Ask Sneham** | A friendly doodle on every family screen that you can drag anywhere. Ask how to do something, or tell it an update, and it saves it or takes you to the right screen. |
 
 ### For the grandchildren
 
 | Feature | What kids get |
 |---|---|
-| **Kids corner** | A bright screen of their own with themes (Space, Sports, Chalkboard, Ocean), stars and streaks, and modes for little ones, under-13s and teens. |
+| **Kids corner** | A bright screen of their own with four themes (Space, Sports, Chalkboard, Ocean), stars and streaks, and modes for little ones, under-13s and teens. |
 | **Talk with Paati** | Write or speak to Paati, send her a riddle, or press "I want to call Paati", which asks a parent. Kids never place calls themselves. |
 | **Ask Paati a question** | Pick a question ("What games did you play as a child?") or type one. Paati hears it on her next call, and her answer comes back as a story. |
 | **Paati's stories** | Stories Paati recorded, played in her own voice. |
