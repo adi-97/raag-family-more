@@ -73,7 +73,8 @@ class AskIn(BaseModel):
 
 
 def _language(value: str) -> str:
-    return value if value in bill_insights.LANGUAGES else "en"
+    short = (value or "").split("-")[0].lower()
+    return short if short in bill_insights.LANGUAGES else "en"
 
 
 def _bill(session: Session, family_id: int, bill_id: int) -> Bill:

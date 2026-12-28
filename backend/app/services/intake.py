@@ -156,6 +156,24 @@ CONCERN_PATTERNS = (
     "did not sleep",
     "feeling weak",
     "weakness",
+    "it hurts",
+    "hurts a lot",
+    "வலிக்குது",
+    "வலிக்கிறது",
+    "valikkudhu",
+    "दर्द हो रहा",
+    "dard ho raha",
+    "ব্যথা করছে",
+    "દુખાવો થાય",
+    "દુખે છે",
+    "ನೋವಾಗುತ್ತಿದೆ",
+    "ನೋವು ಆಗುತ್ತಿದೆ",
+    "वेदना होत",
+    "दुखत आहे",
+    "ଯନ୍ତ୍ରଣା ହେଉଛି",
+    "ਦਰਦ ਹੋ ਰਿਹਾ",
+    "నొప్పిగా ఉంది",
+    "വേദനിക്കുന്നു",
 )
 
 
@@ -830,7 +848,11 @@ def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine
     except Exception:
         extracted = None
     if extracted is not None:
-        return ExtractionResult(extracted.proposals, extracted.hold_back | detect_hold_back(masked), extracted.from_rules)
+        said = detect_hold_back(masked)
+        guessed = extracted.hold_back - {"need"}
+        kinds = {p.kind for p in extracted.proposals}
+        measured = [Proposal(p.kind, {**p.args, "from_code": True}) for p in rule_extract(masked, medicines).proposals if p.kind == "reading" and "reading" not in kinds]
+        return ExtractionResult(extracted.proposals + measured, said | guessed, extracted.from_rules)
     return rule_extract(masked, medicines)
 
 
@@ -845,8 +867,10 @@ def _reply_for(decisions: list[CaptureDecision], elder: Member, language: str, t
         return line("medical", language)
     saved = [d for d in decisions if d.verdict in (CaptureVerdict.SAVED_SHARED, CaptureVerdict.SAVED_PRIVATE, CaptureVerdict.ESCALATED)]
     if not saved:
-        return None
-    parts = [d.summary for d in saved if d.verdict == CaptureVerdict.SAVED_SHARED and d.summary]
+        repeated = any(d.reason in ("duplicate", "already_recorded") and d.kind in ("expense", "reading", "medicine_taken") for d in decisions)
+        return line("noted", language, name=address_of(to or elder)) if repeated else None
+    english = (language or "").startswith("en")
+    parts = [d.summary for d in saved if english and d.verdict == CaptureVerdict.SAVED_SHARED and d.summary]
     if any(d.verdict == CaptureVerdict.SAVED_PRIVATE for d in saved):
         parts.append(line("kept_private", language))
     if any(d.verdict == CaptureVerdict.ESCALATED and d.kind == "concern" for d in saved):
@@ -970,7 +994,10 @@ def chat_intake(session: Session, elder: Member, text: str, now: datetime, langu
     if result["reply"] is None:
         return None
     answer = {"reply": result["reply"], "trace_id": result["trace_id"], "captured": result["decisions"]}
-    if any(d["kind"] == "safety" for d in result["decisions"]):
+    if any(d["kind"] == "safety" or (d["kind"] == "concern" and d["verdict"] == CaptureVerdict.ESCALATED) for d in result["decisions"]):
+        from app.services import joys
+
+        joys.end_activity(session, elder)
         return answer
     session.info[ACK_KEY] = answer
     return None

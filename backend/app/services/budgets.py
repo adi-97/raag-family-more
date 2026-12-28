@@ -7,6 +7,7 @@ from app.alerts import create_alert
 from app.models import AlertLevel, Budget, Member, Role
 from app.notifications import rupees
 from app.scheduler import register_periodic
+from app.services.intake import EXPENSE_CATEGORIES
 from app.services.demo import DemoFamily, register_seeder
 from app.services.check_in import MAX_PAISE, current_month, month_bounds, shared_expenses
 
@@ -28,7 +29,9 @@ class BudgetError(ValueError):
 def kind_of(category: str | None) -> str:
     key = (category or "").strip().lower()
     key = ALIASES.get(key, key)
-    return key if key in CATEGORIES and key != ALL else OTHER
+    if key in CATEGORIES:
+        return key
+    return next((kind for kind, words in EXPENSE_CATEGORIES if any(w in key for w in words)), OTHER) if key else OTHER
 
 
 def _state(spent: int, budget: int) -> str:
@@ -44,7 +47,8 @@ def status(session: Session, family_id: int, year: int, month: int) -> list[dict
     spent = dict.fromkeys(CATEGORIES, 0)
     for expense in shared_expenses(session, family_id, *month_bounds(year, month)):
         spent[ALL] += expense.amount_paise
-        spent[kind_of(expense.category)] += expense.amount_paise
+        kind = kind_of(expense.category)
+        spent[OTHER if kind == ALL else kind] += expense.amount_paise
     return [
         {
             "category": key,

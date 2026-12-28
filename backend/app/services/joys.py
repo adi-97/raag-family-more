@@ -61,6 +61,12 @@ def _count(session: Session, elder: Member, activity: str) -> int:
     return session.scalar(select(func.count()).select_from(JoyLog).where(JoyLog.elder_id == elder.id, JoyLog.activity == activity)) or 0
 
 
+GIVE_UP = (
+    "don't know", "dont know", "tell me", "give up", "தெரியல", "தெரியாது", "நீயே சொல்லு", "நீங்களே சொல்லுங்க", "पता नहीं", "नहीं पता", "बता दो", "तुम बताओ",
+    "അറിയില്ല", "പറഞ്ഞു താ", "জানি না", "বলে দাও", "ખબર નથી", "કહી દો", "ಗೊತ್ತಿಲ್ಲ", "ಹೇಳಿ ಬಿಡು", "माहीत नाही", "सांग ना", "ଜାଣିନି", "କହିଦିଅ", "ਪਤਾ ਨਹੀਂ", "ਦੱਸ ਦਿਓ", "తెలియదు", "చెప్పేయ్",
+)
+
+
 def agrees(text: str) -> bool:
     return _matches(text, YES)
 
@@ -123,7 +129,7 @@ def _answer_riddle(session, elder, state, text, language, now):
         _keep(session, elder, "riddle", {**state, "more": True}, now)
         _finish(session, elder)
         return _turn(f"{say('right', language)} {say('another', language)}", "riddle", True)
-    if state["tries"] == 0:
+    if state["tries"] == 0 and not _matches(text, GIVE_UP):
         _keep(session, elder, "riddle", {**state, "tries": 1}, now)
         return _turn(f"{say('try_again', language)} {question}", "riddle", True)
     _keep(session, elder, "riddle", {**state, "more": True}, now)
@@ -226,9 +232,10 @@ def _play(session, elder, song: str, language: str, now: datetime, kind: str | N
 
 def _start_song(session, elder, text, language, now, detail=""):
     kind = music.kind_of(text, detail)
-    if kind:
+    named = detail.strip()[:80]
+    if kind == music.FAVOURITES or (kind and named.lower() in ("", music.DEVOTIONAL)):
         return _play(session, elder, "", language, now, kind)
-    song = detail.strip()[:80] or _song_query(text)
+    song = named or _song_query(text)
     if song:
         return _play(session, elder, song, language, now)
     _keep(session, elder, "song", {}, now)

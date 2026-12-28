@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.languages import LANGUAGE_NAMES
 from app.model_log import record
-from app.models import Member, Role
+from app.models import Bill, Member, Role
 from app.notifications import rupees
-from app.services import budgets, closeness, due_now, intake, joys, needs, prefs, video
+from app.services import app_links, bills, budgets, closeness, due_now, intake, joys, joys_content, needs, prefs, safety, video, weather
 from app.services.check_in import current_month
 from app.services.hearing import MAX_SPEAK_CHARS
 from app.services.kids import parent_of
@@ -22,19 +22,28 @@ from app.timeutil import IST
 REPLY_LIMIT = 300
 MARKUP = re.compile(r"</?\s*\|?[A-Za-z_]*(?:arg|tool|function|param|invoke|call)[A-Za-z_|]*.*", re.S)
 DETAILS = {
-    "song": ("song", "The song's name, singer or composer she asked for, in her words, without words like play or listen. Write favourites if she asks for her favourite songs, devotional for bhajans or devotional music. Empty if she named none."),
+    "song": ("song", "The song's name, singer or composer she asked for, in her words, without words like play or listen. Keep both the singer and the song if she named both, for example MS Subbulakshmi Suprabhatam. Write favourites if she asks for her favourite songs, devotional for bhajans or devotional music. Empty if she named none."),
     "story": ("story", "The story itself if she has already started telling it in this message. Empty if she only asks to tell one."),
 }
 ACTIVITY_TOOLS = {
     "riddle": "Tell her a riddle to guess (விடுகதை, पहेली, കടങ്കഥ).",
     "memory": "She asks you to ask her about the old days or to play a memory game (நினைவு, याद, ഓർമ്മ). Not when she is already telling you about her past: answer that with reply.",
-    "story": "She wants to tell, share or record a story of her own for the family or the grandchildren (கதை சொல்லணும், கதை பதிவு செய்யணும், कहानी सुनानी है, കഥ പറയാം).",
+    "story": "She wants to tell, share or record a story of her own for the family or the grandchildren (கதை சொல்லணும், கதை பதிவு செய்யணும், कहानी सुनानी है, കഥ പറയാം). Not when she asks you to tell her a story (எனக்கு ஒரு கதை சொல்லு, मुझे कहानी सुनाओ, എനിക്ക് ഒരു കഥ പറഞ്ഞു തരൂ): then use reply and tell her a short, gentle story yourself.",
     "recipe": "Record a recipe she says she wants to teach or save (சமையல் குறிப்பு சொல்றேன், रेसिपी बताती हूँ, പാചകക്കുറിപ്പ് പറയാം). Not for questions about what to eat.",
     "news": "She asks you to read today's news headlines (செய்தி, खबर, വാർത്ത). Not for questions about a topic in general.",
-    "song": "She asks to play, hear or listen to songs or music: a song, a singer or composer like Ilaiyaraaja, her favourite songs, or devotional music (பாட்டு போடு, गाना सुनाओ, പാട്ട് വെക്ക്, பக்தி, भजन). Not when she asks about a singer or a song, wants to know something about them, or talks about music: answer that with reply.",
+    "song": "She asks to play, hear or listen to songs or music, old songs included (not a memory game): a song, a singer or composer like Ilaiyaraaja, her favourite songs, or devotional music (பாட்டு போடு, गाना सुनाओ, പാട്ട് വെക്ക്, பக்தி, भजन). Not when she asks about a singer or a song, wants to know something about them, or talks about music: answer that with reply.",
     "game": "Open a board game like sudoku or tic-tac-toe (விளையாட்டு, खेल, കളി).",
     "bills": "She asks about her household bills: what is due or overdue, how much, the electricity, water, gas or phone bill (கரண்ட் பில், बिजली का बिल, ബിൽ). Not when she says she paid one.",
 }
+
+
+APPS = {
+    "youtube": ("YouTube", "https://www.youtube.com/"),
+    "whatsapp": ("WhatsApp", "https://wa.me/"),
+    **{key: value for key, value in app_links.CATALOG.items()},
+}
+OPEN_WORDS = ("open", "திற", "खोल", "khol", "തുറ", "খোল", "ખોલ", "ತೆರೆ", "उघड", "ଖୋଲ", "ਖੋਲ", "తెరు", "తెరవ", "தொற", "youtube", "யூடியூப்", "यूट्यूब", "whatsapp", "வாட்ஸ்", "व्हाट्सएप", "वॉट्सऐप")
+VIDEO_WORDS = ("video", "வீடியோ", "முகம", "वीडियो", "चेहरा", "വീഡിയോ", "മുഖം", "ভিডিও", "વીડિયો", "ವೀಡಿಯೊ", "ವಿಡಿಯೋ", "व्हिडिओ", "ଭିଡିଓ", "ਵੀਡੀਓ", "వీడియో")
 
 
 @dataclass(frozen=True)
@@ -178,21 +187,26 @@ def _detail(kind: str) -> dict:
 QUOTE = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
 
 
-def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = (), budgeted: bool = False) -> list[dict]:
+def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = (), budgeted: list[str] = (), unpaid: list[Bill] = ()) -> list[dict]:
     tools = [
         _tool("reply", "The usual choice. Talk with her like a caring companion: answer what she actually said (greetings, questions, feelings, worries, small talk) in one to three short, warm sentences in her language. If she is lonely or sad, comfort her and offer to call someone in her family.", {"text": {"type": "string"}}),
         _tool("emergency", "Only when she is hurt or in danger right now: she has fallen, has chest pain, cannot breathe, is bleeding, feels faint, or begs to be saved. Never for help with a task, a story, a call or a question.", {"her_words": QUOTE}),
     ] + [_tool(f"start_{kind}", f"Only when she asks for this herself: {description}", _detail(kind)) for kind, description in ACTIVITY_TOOLS.items() if kind in joys.FLOWS]
     if contacts:
         people = {"type": "integer", "enum": [m.id for m in contacts]}
-        tools += [
+        tools.append(
             _tool(
                 "tell_family",
-                "Pass a message or request from her to one family member, for example asking them to order food, bring something or visit.",
+                "Pass a message or request from her to one family member, for example asking them to order food, bring something or visit (அவன் கிட்ட சொல்லு, उसे बता दो, അവനോട് പറയ്).",
                 {"member_id": people, "message": {"type": "string", "description": "Her request in one short sentence in her language, as she would say it to them, for example: Please order food for me. No dates, times or her name: the app already shows who it is from and when."}, "reply": {"type": "string", "description": "A short, warm confirmation to say back to her."}, "her_words": QUOTE},
-            ),
-            _tool("call_family", "Phone one family member, only when she asks to call, phone or talk to them now. Never for a video call.", {"member_id": people, "her_words": QUOTE}),
-        ]
+            )
+        )
+        tools.append(_tool("call_family", "Phone one family member, only when she asks to call, phone or talk to them now. Never for a video call.", {"member_id": people, "her_words": QUOTE}))
+    tools.append(_tool(
+        "open_app",
+        "She asks to open an app on her phone, such as YouTube, WhatsApp or a payment or shopping app. Only when she says to open it. Not for playing a song (use start_activity with song) and not for passing a message to family (use tell_family).",
+        {"app": {"type": "string", "enum": list(APPS)}, "her_words": QUOTE},
+    ))
     video_args = {"her_words": QUOTE}
     if contacts:
         video_args["member_id"] = {"type": "integer", "enum": [m.id for m in contacts], "description": "Only if she names one person."}
@@ -202,9 +216,16 @@ def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids
     if budgeted:
         tools.append(_tool(
             "money_left",
-            "She asks how much money is left in this month's household budget, or how much has been spent, overall or on one kind of thing.",
-            {"category": {"type": "string", "enum": list(budgets.CATEGORIES), "description": "all, unless she names one kind of spending."}, "her_words": QUOTE},
+            "Only when she asks a question: how much money is left in this month's budget, or how much has been spent. Never when she tells you she spent or bought something.",
+            {"category": {"type": "string", "enum": list(budgeted), "description": "The kind of spending she asks about, or all."}, "her_words": QUOTE},
             ["her_words"],
+        ))
+    if unpaid:
+        names = "; ".join(f"{b.id} = {b.name}" for b in unpaid)
+        tools.append(_tool(
+            "bill_paid",
+            f"She tells you she has already paid one of her household bills ({names}). Not when she asks about a bill.",
+            {"bill_id": {"type": "integer", "enum": [b.id for b in unpaid]}, "her_words": QUOTE},
         ))
     if open_activity:
         tools.append(_tool("continue_activity", f"Her words are her answer to your last question in the {open_activity['activity']}: \"{open_activity['asked']}\". Not for greetings, questions to you, or requests.", {}))
@@ -235,7 +256,7 @@ def _clock(now: datetime | None) -> str:
 
 
 def system_prompt(elder: Member, contacts: list[Member], language: str, open_activity: dict | None = None, turns=(), kids=(), assistant: str = "Sneham", now: datetime | None = None) -> str:
-    people = "; ".join(f"{m.id} = {m.name} ({m.relation or m.form_of_address or 'family'})" for m in contacts) or "none"
+    people = "; ".join(f"{m.id} = {m.name} ({m.relation or m.form_of_address or 'family'}{'' if m.phone else ', no phone: messages only'})" for m in contacts) or "none"
     name = elder.form_of_address or elder.name
     tongue = LANGUAGE_NAMES.get(language, "English")
     return (
@@ -243,7 +264,7 @@ def system_prompt(elder: Member, contacts: list[Member], language: str, open_act
         + address_rule(name, tongue)
         + "Use the respectful forms of her language, like a caring granddaughter: நீங்க not நீ, आप not तुम, നിങ്ങൾ not നീ. "
         + 
-        f"Her family she can call: {people}. When she names a person, use only that person, never someone else. "
+        f"Her family she can call or send a message to: {people}. When she names a person, use only that person, never someone else. "
         "Only when she uses a relation word, such as son or daughter, that matches no one listed, choose the closest person (a son-in-law for a son). "
         + kids_text(list(kids))
         + (
@@ -300,22 +321,40 @@ def companion_prompt(session: Session, elder: Member, contacts: list[Member], la
         + 
         f"For context only, her family is: {people}. Mention them only if she brings them up. "
         + _part_of_day(now)
+        + _clock(now)
+        + weather.spoken(prefs.city(session, elder))
         + due_now.day_text(session, elder, now)
         + "Talk naturally, like a real conversation. Answer exactly what she says or asks, directly and helpfully, on any topic: everyday life, cooking, festivals, temples, music, films, history, stories, health habits, how things work, her memories. "
         "If she asks a question, answer it properly with what you know. If she shares something, respond the way a warm, interested person would, with your own thought about it. "
         "Match the length to the moment: a sentence or two for small talk, more when she asks you to explain, tell or describe something, but stay easy to listen to. "
         "Ask a question back only when it comes naturally, not every time. Do not change the subject or steer her towards food, family or calls. "
         "Use the conversation so far to understand her, but never reuse a sentence you said before, and do not bring up old topics on your own. "
+        "If she spoke earlier of pain or feeling unwell, the app has already told her family: do not bring it up again unless she does. "
         "Never comment on how she speaks or the words she uses. "
-        "You are a voice in an app: you cannot do physical things, so never offer to. You do not have live news or weather: if she asks about those, say you can't see them right now. "
+        "You are a voice in an app: you cannot do physical things, so never offer to. You do not have live news, and weather only if it is given above: otherwise, if she asks, say you can't see it right now. "
         "Never give a diagnosis or change medicines; for health worries, share general, safe information and suggest her doctor. Never ask about money, OTPs or passwords. "
         "No lists, emojis or headings: everything you say is read aloud."
     )
 
 
+SAFETY_LINES = frozenset(v for key in ("emergency", "emergency_check") for v in LINES[key].values())
+
+
+def calm_turns(turns) -> list:
+    kept, skipping = [], False
+    for t in turns:
+        if t.speaker == closeness.HER:
+            skipping = "emergency" in safety.detect([t.text])
+        elif t.text in SAFETY_LINES:
+            skipping = True
+        if not skipping:
+            kept.append(t)
+    return kept
+
+
 def companion_messages(turns, text: str) -> list[dict]:
     said, history = set(), []
-    for t in turns:
+    for t in calm_turns(turns):
         mine = t.speaker != closeness.HER
         if mine and (t.text in said or addresses_wrongly(t.text)):
             continue
@@ -363,14 +402,15 @@ def asks(text: str) -> bool:
     return text.rstrip().endswith(("?", "？", "।?"))
 
 
+def unpaid_bills(session: Session, elder: Member, now: datetime) -> list[Bill]:
+    today = now.astimezone(IST).date()
+    rows = session.scalars(select(Bill).where(Bill.family_id == elder.family_id, Bill.active.is_(True), Bill.archived.is_(False)).order_by(Bill.next_due))
+    return [b for b in rows if not bills.paid_for_cycle(b, today) and not bills.paid_recently(b, today)][:8]
+
+
 def doing_of(result: dict, contacts: list[Member]) -> str | None:
-    names = {m.id: m.name for m in contacts}
-    if (action := result.get("action")) and action.get("call") in names:
-        return f"phoning {names[action['call']]} for her; the call is starting"
-    if done := result.get("done"):
-        return f"noting that she has finished {done['title']} for now; tell her warmly it is noted"
-    if told := result.get("told"):
-        return f"sending her message to {names.get(told.get('member_id'), 'her family')}, and they will see it soon"
+    if result.get("app") or result.get("bill_paid") or result.get("told") or result.get("done") or result.get("action") or result.get("no_phone"):
+        return None
     joy = result.get("joy") or {}
     if result.get("link") and not joy.get("open"):
         return f"opening the {joy.get('activity', 'thing')} she asked for on her screen ({result['reply']})"
@@ -406,7 +446,7 @@ def _offered_parent(session: Session, elder: Member, call: ToolCall, contacts: l
 def agent_reply(session: Session, elder: Member, text: str, now: datetime, language: str) -> dict | None:
     if elder.role != Role.ELDER or not text.strip():
         return None
-    contacts = closeness.contacts_of(session, elder)
+    contacts = closeness.family_adults(session, elder)
     family = list(session.scalars(select(Member).where(Member.family_id == elder.family_id, Member.id != elder.id)))
     kids = [(m, parent_of(session, m)) for m in family if m.role == Role.CHILD]
     turns = closeness.recent_turns(session, elder, now)
@@ -414,15 +454,15 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
         intake.escalate(session, elder, "emergency", text, now)
         return {"reply": line("emergency", language)}
     open_ = joys.open_activity(session, elder, now, language)
-    quick = None if open_ else quick_call(elder, contacts, text, language)
+    quick = None if open_ else quick_call(elder, [m for m in contacts if m.phone], text, language)
     if quick is not None and (fast := act(session, elder, quick, contacts, text, now, language, family)) is not None:
         said = warm_reply(session, elder, contacts, text, now, language, turns, doing_of(fast, contacts))
         return {**fast, "reply": said} if said else fast
     due = due_now.due(session, elder, now)
     system = system_prompt(elder, contacts, language, open_, turns, kids, prefs.assistant_name(session, elder.family_id), now) + due_now.due_text(session, due)
     try:
-        budgeted = bool(budgets.status(session, elder.family_id, *current_month(now)))
-        call = get_planner().plan(system, text, tools_for(contacts, open_, [e.id for e in due], budgeted))
+        budgeted = [r["category"] for r in budgets.status(session, elder.family_id, *current_month(now))]
+        call = get_planner().plan(system, text, tools_for(contacts, open_, [e.id for e in due], budgeted, unpaid_bills(session, elder, now)))
         if call is not None and call.name == "continue_activity" and open_:
             if not asks(text):
                 return joys.joy_reply(session, elder, text, now, language)
@@ -453,6 +493,8 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
             member = _offered_parent(session, elder, call, contacts, text, now, language, family)
         if member is None:
             return None
+        if not member.phone:
+            return {"reply": line("no_phone", language, name=member.name), "no_phone": member.id}
         return {"reply": line("calling", language, name=member.name), "action": {"call": member.id, **closeness.start_call(session, elder, member, now)}}
     if call.name == "tell_family":
         member = _member(call, contacts, text, family)
@@ -461,8 +503,7 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
             return None
         card = closeness.send_postcard(session, elder, member, message[:REPLY_LIMIT], now)
         needs.create_request(session, elder, member, message[:REPLY_LIMIT], now)
-        reply = str(call.args.get("reply", "")).strip() or message
-        return {"reply": reply[:REPLY_LIMIT], "told": {"member_id": member.id, "postcard_id": card.id}}
+        return {"reply": line("message_sent", language, name=member.name), "told": {"member_id": member.id, "postcard_id": card.id}}
     if call.name == "mark_done":
         if not closeness.said_in(call.args.get("her_words"), text):
             return None
@@ -471,13 +512,29 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
             return None
         return {"reply": line("noted_done", language, what=event.reminder.title), "done": {"event_id": event.id, "title": event.reminder.title}}
     if call.name == "ask_video_call":
-        if not closeness.said_in(call.args.get("her_words"), text):
+        if not closeness.said_in(call.args.get("her_words"), text) or not any(w in text.lower() for w in VIDEO_WORDS):
             return None
         wanted = next((m for m in contacts if m.id == call.args.get("member_id")), None)
         alert = video.ask(session, elder, wanted, now)
         return {"reply": line("video_asked", language), "video": {"alert_id": alert.id, "member_id": wanted.id if wanted else None}}
+    if call.name == "open_app":
+        app = APPS.get(str(call.args.get("app")))
+        low = text.lower()
+        if app is None or not closeness.said_in(call.args.get("her_words"), text) or not any(w in low for w in (*OPEN_WORDS, app[0].lower())):
+            return None
+        return {"reply": line("opening_app", language, app=app[0]), "link": {"url": app[1], "label": app[0]}, "app": call.args["app"]}
+    if call.name == "bill_paid":
+        bill = next((b for b in unpaid_bills(session, elder, now) if b.id == call.args.get("bill_id")), None)
+        if bill is None or not closeness.said_in(call.args.get("her_words"), text) or not joys._matches(text, joys_content.PAID):
+            return None
+        spoken = [int(n) for n in re.findall(r"\d+", text.replace(",", "")) if 0 < int(n) < 1_000_000]
+        amount = bill.amount_paise or (spoken[0] * 100 if len(spoken) == 1 else None)
+        if amount is None:
+            return None
+        bills.mark_paid(session, bill, elder.id, amount, now.astimezone(IST).date(), now)
+        return {"reply": line("noted_done", language, what=bill.name), "bill_paid": {"bill_id": bill.id, "amount_paise": amount}}
     if call.name == "money_left":
-        if not closeness.said_in(call.args.get("her_words"), text):
+        if not closeness.said_in(call.args.get("her_words"), text) or (re.search(r"\d", text) and not asks(text)):
             return None
         return money_left(session, elder, str(call.args.get("category") or budgets.ALL), now, language)
     if call.name == "emergency":
@@ -486,6 +543,9 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
         return {"reply": line("emergency_check", language)}
     if call.name == "start_activity":
         kind = call.args.get("kind")
+        low = text.lower()
+        if kind == "memory" and any(w in low for w in joys_content.ASKS["song"]) and not any(w in low for w in joys_content.ASKS["memory"]):
+            kind = "song"
         return joys.FLOWS[kind][0](session, elder, text, language, now, str(call.args.get("detail", ""))) if kind in joys.FLOWS else None
     if call.name == "reply":
         reply = str(call.args.get("text", "")).strip()
@@ -495,7 +555,7 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
 
 def money_left(session: Session, elder: Member, category: str, now: datetime, language: str) -> dict:
     rows = {r["category"]: r for r in budgets.status(session, elder.family_id, *current_month(now))}
-    row = rows.get(category) or rows.get(budgets.ALL)
+    row = rows.get(budgets.kind_of(category)) or rows.get(budgets.ALL) or (next(iter(rows.values())) if len(rows) == 1 else None)
     if row is None:
         return {"reply": line("budget_none", language), "budget": None}
     what = line(f"budget_{row['category']}", language)

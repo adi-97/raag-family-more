@@ -107,7 +107,7 @@ async function ask(text) {
       callBubble(contact, res.action.tel ?? `tel:${contact.phone}`, pending);
     } else if (res.music) {
       musicBubble(res, pending);
-    } else if (res.joy) {
+    } else if (res.joy || res.link) {
       const link = res.link && (!res.link.url.startsWith("#") || document.getElementById(res.link.url.slice(1))?.hidden === false) ? res.link : null;
       pending.innerHTML = html`${res.reply}${link ? html`<a class="call-now joy-link" href="${link.url}" ${/^[/#]/.test(link.url) ? "" : raw('target="_blank" rel="noopener"')}>▶ ${link.label}</a>` : ""}${res.steps ? stepButtons(res.steps) : ""}`.__html;
       speak(res.reply, res.language);
@@ -125,7 +125,7 @@ async function ask(text) {
 
 function renderContacts() {
   const contacts = state.data?.contacts ?? [];
-  $("#contacts").innerHTML = join(
+  $("#contacts").innerHTML = contacts.length ? join(
     contacts.map((c, i) => {
       const dName = localName(state.lang, c.name);
       const rel = localRelation(state.lang, c.relation);
@@ -139,7 +139,7 @@ function renderContacts() {
           <span class="call-pill">📞 ${state.t.tapToCall}</span>
         </button>`;
     }),
-  );
+  ) : html`<p class="muted">${state.t.noContacts}</p>`.__html;
 
   const quick = $("#quick-asks");
   if (quick) {

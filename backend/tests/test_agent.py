@@ -129,7 +129,7 @@ def test_she_can_ask_family_to_do_something(home):
     text = "எனக்கு சாப்பிடணும் போல இருக்கு. என் பையன் கிட்ட சொல்லு, order பண்ண சொல்லி."
     use(ToolCall("tell_family", {"member_id": ids["Rahul"], "message": "அம்மாவுக்கு சாப்பாடு order பண்ணுங்க.", "reply": "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்.", "her_words": "பையன் கிட்ட சொல்லு"}))
     r = say(text)
-    assert r["reply"] == "சரி அம்மா, ராகுலிடம் சொல்லிவிட்டேன்." and r["told"]["member_id"] == ids["Rahul"] and r["told"]["postcard_id"]
+    assert r["reply"] == "உங்க செய்தியை Rahul-க்கு அனுப்பிட்டேன். சீக்கிரம் பார்ப்பாங்க." and r["told"]["member_id"] == ids["Rahul"] and r["told"]["postcard_id"]
     use(ToolCall("tell_family", {"member_id": ids["Arjun"], "message": "hi", "reply": "ok", "her_words": "பையன் கிட்ட சொல்லு"}))
     assert "told" not in say(text)
 
