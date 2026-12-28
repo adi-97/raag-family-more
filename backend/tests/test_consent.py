@@ -54,6 +54,16 @@ def test_yes_gives_consent_and_plans_the_practice_call(session, family):
     assert practice.scheduled_for == ist(2026, 12, 25, 10, 1)
 
 
+def test_a_yes_late_in_the_evening_plans_the_practice_call_for_her_next_window(session, family):
+    pending(session, family)
+    now = ist(2026, 12, 25, 21)
+    run_call(session, consent_call(session, family, now), now, tools=yes_no("yes"))
+    window = family["amma"].call_window_start
+    hh, mm = map(int, window.split(":"))
+    start = max((hh, mm), (9, 0))
+    assert practice_calls(session)[0].scheduled_for == ist(2026, 12, 26, *start)
+
+
 def test_mood_consent_is_a_separate_yes(session, family):
     pending(session, family)
     now = ist(2026, 12, 25, 10)

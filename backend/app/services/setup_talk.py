@@ -333,7 +333,7 @@ def normalise(raw: dict, today: date, said: str = "", known: dict | None = None)
         day = item.get("due_day")
         amount = item.get("amount_rupees")
         bills.append({
-            "name": name,
+            "name": name[:1].upper() + name[1:],
             "category": category,
             "next_due": next_due(int(day), today).isoformat() if isinstance(day, (int, float)) and 1 <= day <= 31 else None,
             "frequency": "monthly",

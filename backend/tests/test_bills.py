@@ -142,3 +142,11 @@ def test_bill_pay_link_is_saved_and_must_be_https(client):
     assert client.patch(url, json={"pay_url": "javascript:alert(1)"}).status_code == 422
     assert client.patch(url, json={"pay_app": "Bad App!"}).status_code == 422
     assert client.patch(url, json={"pay_url": None}).json()["pay_url"] is None
+
+
+def test_bill_named_with_bill_is_not_doubled_in_the_expense_note(client, fam):
+    m = members(client, fam)
+    made = client.post(f"/v1/families/{fam}/bills", json=new_body(client, fam, name="Electricity bill", category="electricity")).json()
+    out = client.post(f"/v1/families/{fam}/bills/{made['id']}/paid", json={"member_id": m["Rahul"]}).json()
+    month = client.get(f"/v1/families/{fam}/expenses?month=2026-12").json()
+    assert next(i for i in month["items"] if i["id"] == out["expense_id"])["note"] == "Electricity bill"

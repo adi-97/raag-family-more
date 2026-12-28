@@ -4,7 +4,7 @@ import { gameTiles, soloActions, soloCard } from "./kids-games.js";
 import { BURST_MS, burst, chooseKidTheme, hero, kidClasses, setKidsDefault, themeMenu } from "./kids-look.js";
 import { playActions, playCard, watchPlay } from "./play.js";
 import { askCard, questionActions, storiesCard, watchQuestions } from "./questions.js";
-import { empty } from "./ui.js";
+import { empty, memberOptions } from "./ui.js";
 
 const NOTES_SHOWN = 3;
 const PLACE_KEY = "raag.kidPlace";
@@ -30,6 +30,20 @@ const base = (ctx, id) => ctx.kidBase ?? `/v1/families/${ctx.familyId}/kids/${id
 const kidsOf = (ctx) => ctx.members("child");
 const current = (ctx) => kidsOf(ctx).find((k) => k.id === state.kidId) ?? kidsOf(ctx)[0];
 const screenOf = (ctx) => ctx.extra.kids?.screen;
+
+function consentCard(ctx, kid) {
+  if (ctx.kidBase) return html`<div class="card kids">${empty(ctx.tr("Your corner opens once your mum or dad says yes in Raag."))}</div>`;
+  return html`<div class="card">
+    <h2>🧒 ${kid.name}</h2>
+    <p class="muted">${ctx.tr("{name} joined. Add their birthday and your consent to open their Kids corner.", { name: kid.name })}</p>
+    <form class="form" data-form="kid-consent">
+      <label class="field">${ctx.tr("Birth date")}<input name="birth_date" type="date" required></label>
+      <label class="field">${ctx.tr("Parent giving consent")}<select name="parent_id">${memberOptions(ctx.members("me", "adult"), ctx.owner?.()?.id)}</select></label>
+      <label class="check full"><input type="checkbox" name="agree" required> ${ctx.tr("I am this child's parent or guardian and agree to keep their name and birthday in Raag. They are never called or messaged.")}</label>
+      <div class="actions"><button class="btn primary">${ctx.tr("Save")}</button></div>
+    </form>
+  </div>`;
+}
 const voice = (ctx, id) => (ctx.kidBase ? `${ctx.kidBase}/speak` : `/v1/families/${ctx.familyId}/members/${id}/speak`);
 
 function rememberPlace() {
@@ -44,8 +58,8 @@ function sectionOf(screen) {
   return open.find((id) => id === state.section[screen.child.id]) ?? first;
 }
 
-function earn(ctx) {
-  screenOf(ctx).stars_week += 1;
+function earn(ctx, add = true) {
+  if (add) screenOf(ctx).stars_week += 1;
   state.pop = true;
   ctx.render();
   burst(document.querySelector(".kids-stats .stat"));
@@ -280,19 +294,24 @@ export default {
     const kid = kids.find((k) => k.id === state.kidId) ?? kids[0];
     if (!kid) return { screen: null };
     state.kidId = kid.id;
-    const screen = await ctx.api(base(ctx, kid.id)).catch(() => null);
+    let blocked = false;
+    const screen = await ctx.api(base(ctx, kid.id)).catch((err) => {
+      blocked = /consent/.test(err.message);
+      return null;
+    });
     rememberPlace();
     if (screen?.grandparent) {
       watchPlay(ctx, kid);
       watchQuestions(ctx, kid.id);
       if (sectionOf(screen) === "stories") loadCards(ctx, kid);
     }
-    return { screen };
+    return { screen, blocked };
   },
   render(ctx) {
     const kid = current(ctx);
     const screen = screenOf(ctx);
     if (!kid) return html`<div class="card">${empty(ctx.tr("Nothing yet"))}</div>`;
+    if (!screen && ctx.extra.kids?.blocked) return consentCard(ctx, kid);
     if (!screen) return html`<div class="card kids"><ul class="rows">${skeleton(4)}</ul></div>`;
     const open = sectionOf(screen);
     return html`
@@ -304,6 +323,11 @@ export default {
       </div>`;
   },
   forms: {
+    "kid-consent": (ctx, data) => {
+      const kid = current(ctx);
+      const body = { parent_id: Number(data.get("parent_id")), birth_date: String(data.get("birth_date") ?? ""), agree: data.get("agree") === "on" };
+      return ctx.run(() => ctx.api(`/v1/families/${ctx.familyId}/kids/${kid.id}/consent`, { method: "POST", body }), ctx.tr("Kids corner opened."));
+    },
     write: (ctx, data, form) => {
       const text = String(data.get("text") ?? "");
       form.reset();
@@ -334,7 +358,7 @@ export default {
         () => {},
       );
       state.answer = result ?? null;
-      if (result?.earned) earn(ctx);
+      if (result?.earned) earn(ctx, false);
       else ctx.render();
     },
   },

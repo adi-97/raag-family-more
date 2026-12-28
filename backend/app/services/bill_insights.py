@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Bill, Expense, Member
 from app.notifications import rupees
-from app.services.bills import monthly_paise, status_of
+from app.services.bills import monthly_paise, payment_note, status_of
 
 SOON_DAYS = 7
 LATER_DAYS = 30
@@ -446,7 +446,7 @@ def answer_for(session: Session, family_id: int, question_text: str, today: date
     if items is None:
         items = insights(session, family_id, today)
     spent = {
-        b.id: sum(session.scalars(select(Expense.amount_paise).where(Expense.family_id == family_id, Expense.category == "bills", Expense.note == f"{b.name} bill")))
+        b.id: sum(session.scalars(select(Expense.amount_paise).where(Expense.family_id == family_id, Expense.category == "bills", Expense.note == payment_note(b.name))))
         for b in bills
     }
     return answer(question_text, items, language, bills, spent, today)

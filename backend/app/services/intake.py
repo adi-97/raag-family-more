@@ -842,6 +842,11 @@ def decision_out(row: CaptureDecision, names: dict[int, str]) -> dict:
     }
 
 
+def _readable(args: dict) -> bool:
+    kind = args.get("kind")
+    return kind in check_in.READING_KINDS and check_in._reading_fields(kind, args) is not None
+
+
 def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine], by: Member | None = None) -> ExtractionResult:
     try:
         extracted = get_extractor().extract(extractor_prompt(elder, medicines, language, by), masked, extractor_tools())
@@ -850,8 +855,15 @@ def _extract(elder: Member, masked: str, language: str, medicines: list[Medicine
     if extracted is not None:
         said = detect_hold_back(masked)
         guessed = extracted.hold_back - {"need"}
-        kinds = {p.kind for p in extracted.proposals}
-        measured = [Proposal(p.kind, {**p.args, "from_code": True}) for p in rule_extract(masked, medicines).proposals if p.kind == "reading" and "reading" not in kinds]
+        readings = [p for p in extracted.proposals if p.kind == "reading"]
+        garbled = any(not _readable(p.args) for p in readings)
+        if garbled:
+            record("sarvam-105b", "extract", "invalid_reading", said=masked)
+        measured = [
+            Proposal(p.kind, {**p.args, "from_code": True})
+            for p in rule_extract(masked, medicines).proposals
+            if p.kind == "reading" and _readable(p.args) and (not readings or garbled)
+        ]
         return ExtractionResult(extracted.proposals + measured, said | guessed, extracted.from_rules)
     return rule_extract(masked, medicines)
 

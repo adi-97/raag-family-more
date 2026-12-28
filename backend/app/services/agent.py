@@ -187,11 +187,11 @@ def _detail(kind: str) -> dict:
 QUOTE = {"type": "string", "description": "Her exact words, copied from what she said, that ask for this."}
 
 
-def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = (), budgeted: list[str] = (), unpaid: list[Bill] = ()) -> list[dict]:
+def tools_for(contacts: list[Member], open_activity: dict | None = None, due_ids: list[int] = (), budgeted: list[str] = (), unpaid: list[Bill] = (), activities: bool = True) -> list[dict]:
     tools = [
         _tool("reply", "The usual choice. Talk with her like a caring companion: answer what she actually said (greetings, questions, feelings, worries, small talk) in one to three short, warm sentences in her language. If she is lonely or sad, comfort her and offer to call someone in her family.", {"text": {"type": "string"}}),
         _tool("emergency", "Only when she is hurt or in danger right now: she has fallen, has chest pain, cannot breathe, is bleeding, feels faint, or begs to be saved. Never for help with a task, a story, a call or a question.", {"her_words": QUOTE}),
-    ] + [_tool(f"start_{kind}", f"Only when she asks for this herself: {description}", _detail(kind)) for kind, description in ACTIVITY_TOOLS.items() if kind in joys.FLOWS]
+    ] + [_tool(f"start_{kind}", f"Only when she asks for this herself: {description}", _detail(kind)) for kind, description in ACTIVITY_TOOLS.items() if activities and kind in joys.FLOWS]
     if contacts:
         people = {"type": "integer", "enum": [m.id for m in contacts]}
         tools.append(
@@ -472,6 +472,9 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
         result = act(session, elder, call, contacts, text, now, language, family) if call else None
         if result is None and call is not None:
             record("sarvam-105b", "plan", "rejected_by_code", said=text, tool=call.name, args=call.args)
+        if result is None and call is not None and call.name == "start_activity":
+            retry = get_planner().plan(system, text, tools_for(contacts, None, [e.id for e in due], budgeted, unpaid_bills(session, elder, now), activities=False))
+            result = act(session, elder, retry, contacts, text, now, language, family) if retry and retry.name != "start_activity" else None
         if result is None and call is not None and call.name in ("call_family", "tell_family"):
             retry = get_planner().plan(system, text, tools_for([]))
             result = act(session, elder, retry, contacts, text, now, language, family) if retry else None
@@ -554,6 +557,8 @@ def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member],
     if call.name == "start_activity":
         kind = call.args.get("kind")
         low = text.lower()
+        if kind in ("riddle", "game") and closeness.candidates_for(contacts, text, language) and not any(w in low for w in joys_content.ASKS.get(kind, ())):
+            return None
         if kind == "memory" and any(w in low for w in joys_content.ASKS["song"]) and not any(w in low for w in joys_content.ASKS["memory"]):
             kind = "song"
         return joys.FLOWS[kind][0](session, elder, text, language, now, str(call.args.get("detail", ""))) if kind in joys.FLOWS else None
