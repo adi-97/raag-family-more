@@ -99,14 +99,14 @@ def test_startup_can_check_the_schema_instead_of_migrating(tmp_path):
 def test_the_vercel_entry_refuses_to_start_without_postgres(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(RuntimeError, match="Postgres"):
-        runpy.run_path(str(ROOT / "api" / "index.py"))
+        runpy.run_path(str(ROOT / "index.py"))
 
 
 def test_secrets_and_private_notes_never_ship_to_vercel():
     ignored = (ROOT / ".vercelignore").read_text(encoding="utf-8").split()
     assert ignored[0] == "/*"
     shipped = {line[2:] for line in ignored if line.startswith("!/")}
-    assert shipped <= {"api", "backend", "web", "vercel.json", "requirements.txt", ".python-version", "backend/app", "backend/requirements.txt", "backend/requirements-postgres.txt"}
+    assert shipped <= {"index.py", "backend", "web", "vercel.json", "requirements.txt", ".python-version", "backend/app", "backend/requirements.txt", "backend/requirements-postgres.txt"}
     assert "**/key.txt" in ignored and "**/.env" in ignored
 
 
@@ -123,3 +123,13 @@ def test_a_database_in_an_env_file_is_never_picked_up_by_accident(tmp_path, monk
 
     assert "DATABASE_URL" not in os.environ and "PGHOST" not in os.environ
     assert os.environ.pop("RAAG_TEST_FLAG") == "on"
+
+
+def test_the_vercel_requirements_match_the_backend_pins():
+    def pins(path):
+        return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith(("-r", "#"))}
+
+    root = pins(ROOT / "requirements.txt")
+    backend = {p for p in pins(ROOT / "backend" / "requirements.txt") if not p.startswith("uvicorn")}
+    assert backend | pins(ROOT / "backend" / "requirements-postgres.txt") == root
+    assert not any(line.startswith("-r") for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines())
