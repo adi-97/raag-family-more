@@ -37,14 +37,24 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(url: str | None = None) -> Engine:
+def database_url(url: str | None = None) -> str:
     url = url or os.environ.get("DATABASE_URL", "sqlite:///./data/app.db")
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url.removeprefix(prefix)
+    return url
+
+
+def make_engine(url: str | None = None) -> Engine:
+    url = database_url(url)
     if url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
         directory = os.path.dirname(url.removeprefix("sqlite:///"))
         if directory:
             os.makedirs(directory, exist_ok=True)
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {"prepare_threshold": None} if url.startswith("postgresql+psycopg") else {}
     pool = {"poolclass": StaticPool} if url.startswith("sqlite:///:memory:") else {}
+    if not url.startswith("sqlite"):
+        pool = {"pool_pre_ping": True, "pool_recycle": 300, "pool_size": 2, "max_overflow": 3}
     engine = create_engine(url, connect_args=connect_args, **pool)
     if url.startswith("sqlite"):
 
@@ -67,9 +77,12 @@ def init_db(engine: Engine) -> None:
     from app import models
 
     if engine.dialect.name != "sqlite":
-        from app.migrate import upgrade
+        from app.migrate import at_head, upgrade
 
-        upgrade(engine)
+        if os.environ.get("MIGRATE_ON_START", "1") == "1":
+            upgrade(engine)
+        elif not at_head(engine):
+            raise RuntimeError("the database is behind the code: run python -m app.migrate before starting")
         return
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)

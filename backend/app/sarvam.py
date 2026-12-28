@@ -83,12 +83,20 @@ class _SarvamClient:
     DEFAULT_TIMEOUT = TIMEOUT_SECONDS
 
     def __init__(self, api_key: str, model: str | None = None, timeout: float | None = None):
-        from sarvamai import SarvamAI
-
-        self.client = _NoRetry(
-            SarvamAI(api_subscription_key=api_key, timeout=self.DEFAULT_TIMEOUT if timeout is None else timeout)
-        )
+        self._key, self._timeout, self._client = api_key, self.DEFAULT_TIMEOUT if timeout is None else timeout, None
         self.model = model or self.DEFAULT_MODEL
+
+    @property
+    def client(self):
+        if self._client is None:
+            from sarvamai import SarvamAI
+
+            self._client = _NoRetry(SarvamAI(api_subscription_key=self._key, timeout=self._timeout))
+        return self._client
+
+    @client.setter
+    def client(self, value) -> None:
+        self._client = value
 
     def _required_tool(self, op: str, system: str, text: str, tools: list[dict], max_tokens: int, **fields):
         with watched(self.model, op, said=text, **fields):
