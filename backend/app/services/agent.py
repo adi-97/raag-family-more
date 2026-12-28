@@ -475,6 +475,8 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
         if result is None and call is not None and call.name in ("call_family", "tell_family"):
             retry = get_planner().plan(system, text, tools_for([]))
             result = act(session, elder, retry, contacts, text, now, language, family) if retry else None
+        if result is None and call is not None:
+            return rescue(session, elder, contacts, text, now, language, turns)
     except Exception:
         return None
     if call is not None and call.name == "reply" and result is not None and (warm := warm_reply(session, elder, contacts, text, now, language, turns)):
@@ -484,6 +486,14 @@ def agent_reply(session: Session, elder: Member, text: str, now: datetime, langu
     if result is not None and open_ and not result.get("joy"):
         joys.end_activity(session, elder)
     return result
+
+
+def rescue(session: Session, elder: Member, contacts: list[Member], text: str, now: datetime, language: str, turns) -> dict | None:
+    low = text.lower()
+    if any(w in low for w in joys_content.ASKS["song"]) and not asks(text):
+        return joys.FLOWS["song"][0](session, elder, text, language, now, "")
+    warm = warm_reply(session, elder, contacts, text, now, language, turns)
+    return {"reply": warm} if warm else None
 
 
 def act(session: Session, elder: Member, call: ToolCall, contacts: list[Member], text: str, now: datetime, language: str, family: list[Member] = ()) -> dict | None:
