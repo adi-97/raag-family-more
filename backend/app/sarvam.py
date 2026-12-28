@@ -63,7 +63,7 @@ def load_env(path: Path | None = None) -> None:
         for line in env_path.read_text(encoding="utf-8").splitlines():
             name, _, value = line.partition("=")
             cleaned = value.strip().strip("'\"")
-            if name.strip() and not name.lstrip().startswith("#") and cleaned:
+            if name.strip() and not name.lstrip().startswith("#") and not name.strip().startswith(("DATABASE_URL", "PG", "POSTGRES")) and cleaned:
                 os.environ.setdefault(name.strip(), cleaned)
 
 
