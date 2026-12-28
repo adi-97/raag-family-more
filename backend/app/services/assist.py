@@ -21,7 +21,7 @@ SCREENS = {
     "activity": "Calls, then Family activity: one timeline of {elder}'s updates, needs, expenses, alerts and messages. Type or speak an update at the top.",
     "reminders": "Calls, then Reminders: daily calls and reminders for {elder} and the family. Press 'Add reminder', pick who, the time and how often.",
     "bills": "Money, then Bills: electricity, water, gas, internet and insurance due dates with pay links. Mark a bill paid with 'Paid'.",
-    "expenses": "Money, then Expenses: money spent for {elder} this month, including cash she mentions on calls.",
+    "expenses": "Money, then Expenses: money spent for {elder} this month, including what she tells {assistant} or mentions on calls, and the monthly budget with what is left; you get an alert at 80% and when it goes over.",
     "orders": "Money, then Orders: things {elder} needs, who is getting them, and shop orders that wait for family approval.",
     "family": "Family, then People: members, their languages, phone numbers and time zones.",
     "messages": "Family, then Messages: messages {elder} sent through {assistant} at the top with a Reply button, then sending her a voice postcard, sharing a milestone, short notes for her calls, and what the family sent.",

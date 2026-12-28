@@ -11,6 +11,7 @@ from app.timeutil import ist_iso
 from app.calls.service import new_call
 from app.models import Call, CallStatus, ConsentStatus, Expense, Mood, Reading, Reminder, ReminderEvent, ReminderKind, Role
 from app.services.check_in import MAX_PAISE, month_bounds, shared_expenses
+from app.services.budgets import warn_family
 from app.services.medical import reading_out
 from app.services.consent import CONSENT
 
@@ -69,6 +70,8 @@ def add_expense(family_id: int, body: ExpenseIn, session: Session = Depends(get_
     category = (body.category or "").strip().lower() or None
     expense = Expense(family_id=family_id, member_id=member.id, amount_paise=body.amount_paise, category=category, note=body.note, at=now)
     session.add(expense)
+    session.flush()
+    warn_family(session, family_id, now)
     session.commit()
     return _expense_out(expense)
 
