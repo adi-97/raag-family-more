@@ -257,3 +257,40 @@ def test_a_rejected_tool_falls_back_to_a_companion_reply(env, monkeypatch):
     monkeypatch.setattr(agent, "warm_reply", lambda *a, **k: "சரிங்க, சொல்லுங்க.")
     r = chat("இன்னைக்கு வானம் அழகா இருக்கு")
     assert r["reply"] == "சரிங்க, சொல்லுங்க." and "choices" not in r
+
+
+class SwitchingPlanner:
+    def __init__(self, *calls):
+        self.calls = list(calls)
+
+    def plan(self, system, text, tools):
+        return self.calls.pop(0) if self.calls else None
+
+
+def test_a_message_for_family_is_sent_even_if_the_model_first_offers_a_riddle(env):
+    _, _, members, chat = env
+    priya = members["Priya"]["id"]
+    said = "Priya கிட்ட நாளைக்கு காய்கறி வாங்கிட்டு வர சொல்லு"
+    agent.set_planner(SwitchingPlanner(
+        ToolCall("start_activity", {"kind": "riddle"}),
+        ToolCall("tell_family", {"member_id": priya, "message": "நாளைக்கு காய்கறி வாங்கிட்டு வா", "reply": "சொல்லிட்டேன்", "her_words": "காய்கறி வாங்கிட்டு வர சொல்லு"}),
+    ))
+    r = chat(said)
+    assert r["told"]["member_id"] == priya and not r.get("joy")
+
+
+def test_she_still_gets_a_riddle_or_a_game_when_she_asks(env):
+    _, _, _, chat = env
+    agent.set_planner(FakePlanner(ToolCall("start_activity", {"kind": "riddle"})))
+    assert chat("எனக்கு ஒரு விடுகதை சொல்லு")["joy"]["activity"] == "riddle"
+    agent.set_planner(FakePlanner(ToolCall("start_activity", {"kind": "game"})))
+    assert "/games" in chat("சுடோகு விளையாடணும்")["link"]["url"]
+
+
+def test_a_reading_the_model_garbles_is_taken_from_her_words(env):
+    client, fam, members, chat = env
+    intake.set_extractor(FakeExtractor(intake.ExtractionResult([intake.Proposal("reading", {"kind": "blood_pressure", "value": "150/95"})], set())))
+    chat("இப்போ என் BP 150/95 இருக்கு")
+    elder = next(m for m in members.values() if m["role"] == "elder")
+    rows = client.get(f"/v1/families/{fam}/health?member_id={elder['id']}").json()["readings"]
+    assert any(r.get("systolic") == 150 and r.get("diastolic") == 95 for r in rows)

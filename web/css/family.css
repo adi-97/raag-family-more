@@ -1,5 +1,6 @@
 
 .top { position: sticky; top: 0; background: var(--gold); box-shadow: 0 2px 18px rgba(160, 110, 10, .22); }
+input, select, textarea { scroll-margin-top: 140px; scroll-margin-bottom: 110px; }
 .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1180px; margin: 0 auto; }
 .top-row h1 { font-weight: 800; color: var(--on-gold); }
 .top-row small { color: #5e4510; font-weight: 500; }
@@ -469,8 +470,8 @@ details.add summary { font-size: 17px; padding: 8px 0; }
 .role-pick small { color: var(--ink-2); }
 .onboard .form .actions, .row.editing .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.field .pair { display: flex; gap: 8px; }
-.field .pair input { flex: 1; min-width: 0; }
+.field .pair { display: flex; gap: 8px; min-width: 0; }
+.field .pair input { flex: 1; min-width: 0; width: 0; }
 label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
 label.check input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: #c9891a; }
 

@@ -178,13 +178,17 @@ def _resolve_events(session: Session, bill: Bill, now: datetime) -> None:
         event.resolved_at = now
 
 
+def payment_note(name: str) -> str:
+    return name if name.lower().endswith("bill") else f"{name} bill"
+
+
 def mark_paid(session: Session, bill: Bill, member_id: int, amount_paise: int, paid_on: date, now: datetime) -> Expense:
     expense = Expense(
         family_id=bill.family_id,
         member_id=member_id,
         amount_paise=amount_paise,
         category="bills",
-        note=f"{bill.name} bill",
+        note=payment_note(bill.name),
         at=now,
         shared=True,
     )

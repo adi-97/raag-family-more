@@ -124,3 +124,8 @@ def test_hindi_times_land_on_the_right_half_of_the_day(said, expected):
 def test_a_two_word_city_is_kept_and_a_language_is_not_a_city():
     assert setup_talk.from_rules("My mother Kamala lives in New Delhi.")["elder"]["city"] == "New Delhi"
     assert "city" not in setup_talk.from_rules("My mother Kamala speaks in Tamil.")["elder"]
+
+
+def test_model_bill_name_starts_with_a_capital(reader):
+    setup_talk.set_reader(FakeReader({"elder": {"name": "Kamala"}, "medicines": [], "bills": [{"name": "electricity bill", "category": "electricity", "due_day": 10}]}))
+    assert setup_talk.draft("anything", TODAY)["bills"][0]["name"] == "Electricity bill"

@@ -266,3 +266,21 @@ def test_kid_update_needs_consent_and_goes_with_the_family(client, demo):
         users.purge_family(s, fam)
         s.commit()
         assert s.scalar(select(func.count()).select_from(KidUpdate)) == 0
+
+
+def test_a_parent_opens_the_corner_of_a_child_who_joined_without_consent(client, demo):
+    fam, members = demo
+    with client.app.state.factory() as s:
+        s.execute(ParentConsent.__table__.delete().where(ParentConsent.child_id == members["Meera"]["id"]))
+        s.commit()
+    assert client.get(url(fam, members, "Meera")).status_code == 403
+    body = {"parent_id": members["Priya"]["id"], "birth_date": "2016-05-01", "agree": True}
+    assert client.post(url(fam, members, "Meera", "/consent"), json=body | {"agree": False}).status_code == 422
+    assert client.post(url(fam, members, "Meera", "/consent"), json=body | {"parent_id": members["Kamala"]["id"]}).status_code == 422
+    assert client.post(url(fam, members, "Meera", "/consent"), json=body | {"birth_date": "2030-01-01"}).status_code == 422
+    assert client.post(url(fam, members, "Kamala", "/consent"), json=body).status_code == 404
+    assert client.post(url(fam, members, "Meera", "/consent"), json=body).status_code == 201
+    assert client.post(url(fam, members, "Meera", "/consent"), json=body).status_code == 201
+    assert client.get(url(fam, members, "Meera")).status_code == 200
+    with client.app.state.factory() as s:
+        assert s.scalar(select(func.count(ParentConsent.id)).where(ParentConsent.child_id == members["Meera"]["id"])) == 1

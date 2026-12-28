@@ -1,13 +1,15 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps import family_or_404, get_now, get_session, refused
+from app.api.deps import family_or_404, get_now, get_session, member_in_family, refused
 from app.api.intake import MemberSpeakIn, speak_reply
 from app.languages import Language
+from app.models import ADULT_ROLES, ParentConsent, Role
 from app.model_log import work_slip
 from app.services import kids_corner as service
 from app.services import sign_in_ids
@@ -32,6 +34,12 @@ class TaskIn(BaseModel):
     at: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
+class ConsentIn(BaseModel):
+    parent_id: int
+    birth_date: date
+    agree: bool
+
+
 class TextIn(BaseModel):
     text: str = Field(min_length=1, max_length=200)
     reveal: bool = False
@@ -51,6 +59,25 @@ def _kid(request: Request, session: Session = Depends(get_session)) -> service.K
         return service.kid_of(session, family_id, child_id)
     except service.KidError as error:
         raise HTTPException(error.status, str(error)) from error
+
+
+@router.post(BASE + "/consent", status_code=201)
+def kid_consent(family_id: int, child_id: int, body: ConsentIn, session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    family_or_404(session, family_id)
+    child = member_in_family(session, family_id, child_id)
+    if child.role != Role.CHILD:
+        raise HTTPException(404, "child not found")
+    if not body.agree:
+        raise HTTPException(422, "a parent's consent is needed before saving a child's details")
+    if member_in_family(session, family_id, body.parent_id).role not in ADULT_ROLES:
+        raise HTTPException(422, "the consenting parent must be an adult in the family")
+    if body.birth_date >= now.date() or body.birth_date.year < now.year - 25:
+        raise HTTPException(422, "please check the birth date")
+    child.birth_date = body.birth_date
+    if session.scalar(select(ParentConsent.id).where(ParentConsent.child_id == child.id)) is None:
+        session.add(ParentConsent(child_id=child.id, parent_id=body.parent_id, consented_at=now))
+    session.commit()
+    return {"child_id": child.id, "consented": True}
 
 
 def _run(session: Session, action):

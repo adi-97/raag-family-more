@@ -9,7 +9,8 @@ from app.calls.registry import CallResult, register_purpose, register_script_hoo
 from app.calls.service import address_of, new_call
 from app.models import AlertLevel, Call, CallStatus, ConsentStatus, Member, Role
 from app.models.care import ElderPrefs
-from app.policy import stopped_reason
+from app.policy import stopped_reason, window_for
+from app.reminders.call_policy import deliver_time
 from app.reminders.engine import REMINDER_CALL, reopen_lifted
 from app.services.safety import SimplePurpose, owner_name
 from app.timeutil import ist_at, ist_date, parse_hhmm
@@ -137,7 +138,7 @@ class ConsentPurpose(SimplePurpose):
         member.mood_consent = agreed and answers.get("mood_consent") == "yes"
         if agreed:
             reopen_lifted(session, member, now)
-            new_call(session, member, PRACTICE, now + PRACTICE_DELAY)
+            new_call(session, member, PRACTICE, deliver_time(now + PRACTICE_DELAY, False, window_for(member)))
             return
         address = address_of(member)
         text = f"{address} said no to the helper's calls, so no calls will be made. You can ask again after talking to {address}."
