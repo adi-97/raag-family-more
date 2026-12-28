@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 os.environ.setdefault("RUN_WORKER", "0")
 os.environ.setdefault("SARVAM_LOG", "-")
 os.environ.setdefault("MIGRATE_ON_START", "0")
