@@ -142,7 +142,7 @@ function tasks(ctx, screen, mode) {
   const rows = screen.tasks;
   return html`
     <ul class="rows">
-      ${rows.length ? join(rows.map((t) => html`<li class="row task ${t.done ? "done" : ""}"><div class="main"><strong>${t.title}</strong></div><div class="side"><button class="tick ${t.done ? "on" : ""}" data-action="done" data-id="${t.reminder_id}" aria-pressed="${t.done}" aria-label="${t.title}" ${t.done ? "disabled" : ""}>✓</button></div></li>`)) : html`<li class="row"><div class="main">${empty(ctx.tr("Nothing yet"))}</div></li>`}
+      ${rows.length ? join(rows.map((t) => html`<li class="row task ${t.done ? "done" : ""}"><div class="main"><strong>${ctx.local(t.title)}</strong></div><div class="side"><button class="tick ${t.done ? "on" : ""}" data-action="done" data-id="${t.reminder_id}" aria-pressed="${t.done}" aria-label="${t.title}" ${t.done ? "disabled" : ""}>✓</button></div></li>`)) : html`<li class="row"><div class="main">${empty(ctx.tr("Nothing yet"))}</div></li>`}
       ${mode === "teen" ? html`<li class="row"><div class="main"><form class="update" data-form="add-task"><input name="title" data-keep="task-${screen.child.id}" maxlength="120" placeholder="${ctx.tr("Add a task")}" aria-label="${ctx.tr("Add a task")}" autocomplete="off" required><input type="time" name="at" value="17:00" aria-label="${ctx.tr("Time")}"><button class="btn primary">＋</button></form></div></li>` : ""}
     </ul>`;
 }

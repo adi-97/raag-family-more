@@ -62,7 +62,7 @@ function alerts(ctx) {
   const me = ctx.owner();
   return html`<ul class="rows">${join(rows.map((a) => html`
     <li class="row alert ${a.level} ${a.kind === "video_call" ? "video" : ""} ${a.handled_by ? "done" : ""}">
-      <div class="main"><strong>${ctx.tr(LEVEL[a.level] ?? a.level)}</strong> · <span class="muted">${clock(a.created_at_ist)}</span><small style="color:var(--ink)">${a.text}</small>${a.assigned_to && !a.handled_by ? html`<small class="muted">${ctx.tr("For {name}", { name: a.assigned_to })}</small>` : ""}</div>
+      <div class="main"><strong>${ctx.tr(LEVEL[a.level] ?? a.level)}</strong> · <span class="muted">${clock(a.created_at_ist)}</span><small style="color:var(--ink)">${ctx.local(a.text)}</small>${a.assigned_to && !a.handled_by ? html`<small class="muted">${ctx.tr("For {name}", { name: a.assigned_to })}</small>` : ""}</div>
       <div class="side">${a.handled_by ? html`<small class="muted">${ctx.tr("{name} has it", { name: a.handled_by })}</small>` : a.kind === "video_call" ? videoReply(ctx, a, me) : html`${a.resource?.number ? html`<a class="btn sm" href="tel:${a.resource.number}" aria-label="${ctx.tr("Call {name}", { name: a.resource.name })}">📞 ${a.resource.number}</a>` : ""}<button class="btn sm" data-action="handle" data-id="${a.id}" data-by="${me?.id}">${ctx.tr("I'll handle it")}</button>`}</div>
     </li>`))}</ul>`;
 }
@@ -74,7 +74,7 @@ const SOON = 5;
 function entryTitle(ctx, e) {
   if (e.kind === "festival") return ctx.tr(e.title);
   if (e.kind === "birthday" && e.name) return e.age ? ctx.tr("{name}'s birthday (turns {n})", { name: e.name, n: e.age }) : ctx.tr("{name}'s birthday", { name: e.name });
-  return e.title;
+  return ctx.local(e.title);
 }
 
 function whenWords(ctx, n) {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">കരുതൽ ഒരു കുടുംബം പോലെ തോന്നുന്നിടത്ത്.</string>
+    <string name="scan_hint">ഫാമിലി ഹബിലെ (ഉപയോക്താക്കളും ആക്സസും) QR കോഡ് സ്കാൻ ചെയ്യൂ.</string>
+    <string name="scan">QR കോഡ് സ്കാൻ ചെയ്യൂ</string>
+    <string name="or_paste">അല്ലെങ്കിൽ ലിങ്ക് പേസ്റ്റ് ചെയ്യൂ:</string>
+    <string name="save">സേവ് ചെയ്ത് തുടരൂ</string>
+    <string name="overlay_hint">\"Hey Raag\" പറയുമ്പോൾ Raag തനിയെ തുറക്കാൻ, മറ്റ് ആപ്പുകൾക്ക് മുകളിൽ കാണിക്കാൻ അനുവദിക്കൂ.</string>
+    <string name="allowed">അനുവദിച്ചു ✓</string>
+    <string name="allow">Raag തനിയെ തുറക്കാൻ അനുവദിക്കൂ</string>
+    <string name="bad_link">ഇത് Raag ലിങ്ക് ആണെന്ന് തോന്നുന്നില്ല</string>
+    <string name="scan_failed">സ്കാൻ ചെയ്യാനായില്ല. ലിങ്ക് പേസ്റ്റ് ചെയ്യൂ.</string>
+    <string name="tap_to_talk">Raag-നോട് സംസാരിക്കാൻ ടാപ്പ് ചെയ്യൂ</string>
+    <string name="listening_channel">\"Hey Raag\"-നായി കേൾക്കുന്നു</string>
+    <string name="heard_channel">Raag നിങ്ങൾ പറഞ്ഞത് കേട്ടു</string>
+    <string name="say_hey">സംസാരിക്കാൻ \"Hey Raag\" എന്ന് പറയൂ</string>
+</resources>

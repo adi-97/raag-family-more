@@ -35,8 +35,11 @@ function seen(key) {
 
 export function tour(key, steps, { lang = storedLanguage("elderLang"), force = false, names = {} } = {}) {
   if (active || (!force && seen(key))) return;
-  names = { ...names, elder: names.elder || parentWord(lang) };
-  const list = steps.map((s) => ({ ...s, title: named(s.title, names), text: named(s.text, names) })).filter((s) => !s.target || visible(document.querySelector(s.target)));
+  const list = steps.filter((s) => !s.target || visible(document.querySelector(s.target)));
+  const say = (map) => {
+    const all = { ...names, elder: names.elder || parentWord(lang) };
+    return text(named(map, all), lang);
+  };
   if (!list.length) return;
   ensureStyles();
   const ring = el("div", "tour-ring");
@@ -94,7 +97,7 @@ export function tour(key, steps, { lang = storedLanguage("elderLang"), force = f
     next.type = "button";
     next.onclick = () => (last ? finish() : show(i + 1));
     nav.append(next);
-    card.append(head, el("h2", "tour-title", text(step.title, lang)), el("p", "tour-text", text(step.text, lang)), dots, nav);
+    card.append(head, el("h2", "tour-title", say(step.title)), el("p", "tour-text", say(step.text)), dots, nav);
     place();
     requestAnimationFrame(() => {
       if (target) target.scrollIntoView({ block: "center", behavior: "instant" });
@@ -109,8 +112,18 @@ export function tour(key, steps, { lang = storedLanguage("elderLang"), force = f
   addEventListener("scroll", place, true);
   addEventListener("resize", place);
   addEventListener("keydown", onKey);
-  active = { finish };
+  active = {
+    finish,
+    speak: (next) => {
+      lang = next;
+      show(index);
+    },
+  };
   show(0);
+}
+
+export function retellTour(lang) {
+  active?.speak(lang);
 }
 
 export function helpButton(lang, onClick) {

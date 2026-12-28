@@ -116,7 +116,7 @@ class WakeService : Service(), RecognitionListener {
         val alert = Notification.Builder(this, ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_raag)
             .setContentTitle("Raag")
-            .setContentText("Tap to talk to Raag")
+            .setContentText(getString(R.string.tap_to_talk))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_CALL)
@@ -127,8 +127,8 @@ class WakeService : Service(), RecognitionListener {
 
     private fun channels() {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(LISTENING_CHANNEL, "Listening for Hey Raag", NotificationManager.IMPORTANCE_LOW))
-        manager.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "Raag heard you", NotificationManager.IMPORTANCE_HIGH))
+        manager.createNotificationChannel(NotificationChannel(LISTENING_CHANNEL, getString(R.string.listening_channel), NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, getString(R.string.heard_channel), NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun listening(): Notification {
@@ -136,7 +136,7 @@ class WakeService : Service(), RecognitionListener {
         return Notification.Builder(this, LISTENING_CHANNEL)
             .setSmallIcon(R.drawable.ic_raag)
             .setContentTitle("Raag")
-            .setContentText("Say \"Hey Raag\" to talk")
+            .setContentText(getString(R.string.say_hey))
             .setContentIntent(open)
             .setOngoing(true)
             .build()

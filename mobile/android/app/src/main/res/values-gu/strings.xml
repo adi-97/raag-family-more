@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">જ્યાં સંભાળ પરિવાર જેવી લાગે છે.</string>
+    <string name="scan_hint">ફેમિલી હબ (વપરાશકર્તાઓ અને ઍક્સેસ)માંનો QR કોડ સ્કેન કરો.</string>
+    <string name="scan">QR કોડ સ્કેન કરો</string>
+    <string name="or_paste">અથવા લિંક પેસ્ટ કરો:</string>
+    <string name="save">સાચવો અને આગળ વધો</string>
+    <string name="overlay_hint">\"Hey Raag\" કહેતાં Raag જાતે ખૂલે તે માટે, તેને અન્ય ઍપ્સ પર દેખાવાની મંજૂરી આપો.</string>
+    <string name="allowed">મંજૂરી આપી ✓</string>
+    <string name="allow">Raagને જાતે ખૂલવા દો</string>
+    <string name="bad_link">આ Raagની લિંક જેવી લાગતી નથી</string>
+    <string name="scan_failed">સ્કેન ન થયું. લિંક પેસ્ટ કરો.</string>
+    <string name="tap_to_talk">Raag સાથે વાત કરવા ટૅપ કરો</string>
+    <string name="listening_channel">\"Hey Raag\" સાંભળી રહ્યું છે</string>
+    <string name="heard_channel">Raagએ તમારી વાત સાંભળી</string>
+    <string name="say_hey">વાત કરવા \"Hey Raag\" કહો</string>
+</resources>

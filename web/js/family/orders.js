@@ -15,7 +15,7 @@ function earlier(ctx) {
   const rows = (ctx.data.orders?.needs ?? []).filter((n) => !isOpen(n)).sort((a, b) => (b.resolved_at_ist ?? b.created_at_ist).localeCompare(a.resolved_at_ist ?? a.created_at_ist));
   if (!rows.length) return "";
   return html`<details><summary>${ctx.tr("Earlier requests")} (${rows.length})</summary><ul class="rows">${join(rows.map((n) => html`
-    <li class="row"><div class="main"><strong>${n.text}</strong><small>${n.member} · ${clock(n.created_at_ist)}${n.resolved_at_ist ? ` · ${ctx.tr("Done {when}", { when: clock(n.resolved_at_ist) })}` : ""}${n.claimed_by ? ` · ${ctx.tr("Done by {name}", { name: n.claimed_by })}` : ""}</small></div>
+    <li class="row"><div class="main"><strong>${ctx.needText(n)}</strong><small>${n.member} · ${clock(n.created_at_ist)}${n.resolved_at_ist ? ` · ${ctx.tr("Done {when}", { when: clock(n.resolved_at_ist) })}` : ""}${n.claimed_by ? ` · ${ctx.tr("Done by {name}", { name: n.claimed_by })}` : ""}</small></div>
     <div class="side">${chip(n.status, NEED, Object.fromEntries(Object.keys(NEED).map((k) => [k, ctx.tr(k)])))}</div></li>`))}</ul></details>`;
 }
 
@@ -23,7 +23,7 @@ function needs(ctx) {
   const rows = (ctx.data.orders?.needs ?? []).filter(isOpen);
   if (!rows.length) return empty(ctx.tr("No requests. {elder} can say “I need…” on any call."));
   return html`<ul class="rows">${join(rows.map((n) => html`
-    <li class="row"><div class="main"><strong>${n.text}</strong><small>${n.member} · ${clock(n.created_at_ist)}${n.claimed_by ? ` · ${ctx.tr("{name} is handling it", { name: n.claimed_by })}` : n.assigned_to ? ` · ${ctx.tr("For {name}", { name: n.assigned_to })}` : ""}</small></div>
+    <li class="row"><div class="main"><strong>${ctx.needText(n)}</strong><small>${n.member} · ${clock(n.created_at_ist)}${n.claimed_by ? ` · ${ctx.tr("{name} is handling it", { name: n.claimed_by })}` : n.assigned_to ? ` · ${ctx.tr("For {name}", { name: n.assigned_to })}` : ""}</small></div>
     <div class="side">${chip(n.status, NEED, Object.fromEntries(Object.keys(NEED).map((k) => [k, ctx.tr(k)])))}${n.status === "open" && !n.claimed_by ? html`<button class="btn sm" data-action="claim" data-id="${n.id}">${ctx.tr("I'll handle it")}</button><button class="btn sm primary" data-action="prefill" data-need="${n.id}" data-text="${n.text}">${ctx.tr("Order")}</button>` : ""}${n.status === "open" ? html`<button class="btn sm" data-action="done" data-id="${n.id}">${ctx.tr("Mark done")}</button>` : ""}</div></li>`))}</ul>`;
 }
 

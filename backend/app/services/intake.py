@@ -14,6 +14,7 @@ from app.model_log import record
 from app.jobs import new_trace_id
 from app.languages import LANGUAGE_NAMES
 from app.models import (
+    Alert,
     AlertLevel,
     CaptureDecision,
     CaptureVerdict,
@@ -35,6 +36,7 @@ from app.models import (
 from app.notifications import rupees
 from app.reminders import schedule as sched
 from app.services import check_in, closeness, dashboard, medical, refills, safety
+from app.services.check_in import EXPENSE_CATEGORIES, spending_kind
 from app.services.lines import line
 from app.services.needs import create_need, set_status as set_need_status
 from app.textmatch import normalise
@@ -48,6 +50,7 @@ NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 ONLY_SHE_CONFIRMS = frozenset({"medicine_taken", "mood"})
 PROPOSAL_KINDS = ("reading", "mood", "expense", "need", "medicine_taken", "concern", "story")
 EARLY_DOSE = timedelta(hours=2)
+SAFETY_KINDS = ("scam", "emergency", "help")
 OPEN_EVENT_STATES = (EventStatus.PENDING, EventStatus.PLANNED, EventStatus.LATER, EventStatus.DELIVERED)
 STORY_ALLOWED = ("story", "memory", "recipe")
 
@@ -124,13 +127,6 @@ PURCHASE_RE = re.compile(r"(?i)\b(?:bought|buy|got|purchased|picked\s+up|refille
 TABLET_COUNT_RE = re.compile(r"(?i)\b(\d{1,4})\s*(?:[^\W\d]+\s+){0,2}(?:tablets?|pills?|capsules?|maathirai|mathirai|goli\w*|gulika)\b")
 GENERIC_MED_WORDS = {"tablet", "tablets", "medicine", "medicines", "pill", "pills", "capsule", "capsules", "syrup", "the", "of"}
 MAX_PURCHASE = 1000
-
-EXPENSE_CATEGORIES = (
-    ("medicine", ("medicine", "tablet", "pill", "pharmacy", "medical", "maathirai", "dawa")),
-    ("groceries", ("vegetable", "vegetables", "grocery", "groceries", "milk", "dosa", "fruit", "fruits", "provision", "rice", "batter")),
-    ("transport", ("auto", "bus", "cab", "taxi", "rickshaw", "temple", "travel")),
-    ("bills", ("bill", "electricity", "water", "gas", "internet", "recharge")),
-)
 
 MOOD_PATTERNS = (
     (1, ("feeling terrible", "feeling awful", "very sad", "feeling depressed", "crying")),
@@ -501,6 +497,14 @@ def _record_decision(
     return row
 
 
+def _safety_alert_open(session: Session, elder: Member, now: datetime) -> bool:
+    return session.scalar(
+        select(Alert.id).where(
+            Alert.member_id == elder.id, Alert.kind.in_(SAFETY_KINDS), Alert.handled_at.is_(None), Alert.created_at >= now - DEDUPE_WINDOW
+        ).limit(1)
+    ) is not None
+
+
 def _apply_safety(session: Session, elder: Member, raw_text: str, source: str, trace_id: str, utterance: str, now: datetime) -> list[CaptureDecision]:
     return [_escalate(session, elder, signal, source, trace_id, utterance, now) for signal in safety.detect([raw_text])]
 
@@ -718,8 +722,8 @@ def _apply_proposal(
         amount = check_in._whole(args.get("amount_paise"), 1, check_in.MAX_PAISE)
         if amount is None:
             return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "invalid_amount", now)
-        category = (check_in._text(args.get("category"), 40) or "").lower() or None
         note = check_in._text(args.get("note"), 300)
+        category = spending_kind(check_in._text(args.get("category"), 40), note or "")
         note = safety.mask_secrets(note) if note else None
         payer = by or elder
         if _is_duplicate_expense(session, payer.id, amount, category, now):
@@ -780,6 +784,8 @@ def _apply_proposal(
         if concern_text is None:
             return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "empty_concern", now)
         concern_text = safety.mask_secrets(concern_text)
+        if _safety_alert_open(session, elder, now):
+            return _record_decision(session, elder, source, trace_id, ledger_utterance, kind, CaptureVerdict.DROPPED, "safety_alert_open", now)
         key = f"intake_concern:{elder.id}:{trace_id}:{zlib.crc32(concern_text.encode()):08x}"
         alert_text = check_in.TEXT["alerts"]["concern"].format(address=address_of(elder), text=concern_text)
         alert = create_alert(session, elder.family_id, elder.id, AlertLevel.ACTION, "concern", alert_text, key, now)

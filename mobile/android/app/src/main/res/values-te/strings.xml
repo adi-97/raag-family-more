@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">సంరక్షణ అనేది కుటుంబంలా అనిపించే చోట.</string>
+    <string name="scan_hint">ఫ్యామిలీ హబ్‌లోని (వినియోగదారులు, యాక్సెస్) QR కోడ్‌ను స్కాన్ చేయండి.</string>
+    <string name="scan">QR కోడ్ స్కాన్ చేయండి</string>
+    <string name="or_paste">లేదా లింక్‌ను అతికించండి:</string>
+    <string name="save">సేవ్ చేసి కొనసాగండి</string>
+    <string name="overlay_hint">\"Hey Raag\" అన్నప్పుడు Raag దానంతట అదే తెరుచుకోవడానికి, ఇతర యాప్‌లపై చూపేందుకు అనుమతించండి.</string>
+    <string name="allowed">అనుమతించబడింది ✓</string>
+    <string name="allow">Raag దానంతట అదే తెరుచుకునేలా అనుమతించండి</string>
+    <string name="bad_link">ఇది Raag లింక్‌లా కనిపించడం లేదు</string>
+    <string name="scan_failed">స్కాన్ కాలేదు. లింక్‌ను అతికించండి.</string>
+    <string name="tap_to_talk">Raagతో మాట్లాడటానికి నొక్కండి</string>
+    <string name="listening_channel">\"Hey Raag\" కోసం వింటోంది</string>
+    <string name="heard_channel">Raag మీ మాట విన్నది</string>
+    <string name="say_hey">మాట్లాడటానికి \"Hey Raag\" అనండి</string>
+</resources>
