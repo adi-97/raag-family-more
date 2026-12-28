@@ -242,3 +242,18 @@ def test_asking_about_a_bill_never_marks_it_paid(env):
     _, _, _, chat = env
     agent.set_planner(FakePlanner(ToolCall("bill_paid", {"bill_id": 1, "her_words": "கரண்ட் பில் எவ்வளவு"})))
     assert "bill_paid" not in chat("கரண்ட் பில் எவ்வளவு கட்டணும்?")
+
+
+def test_a_rejected_tool_still_gets_her_song_not_who_to_call(env):
+    _, _, _, chat = env
+    agent.set_planner(FakePlanner(ToolCall("emergency", {"her_words": "நெஞ்சு வலி"})))
+    r = chat("எனக்கு ஒரு பழைய பாட்டு போடு")
+    assert "choices" not in r and "youtube" in r["link"]["url"]
+
+
+def test_a_rejected_tool_falls_back_to_a_companion_reply(env, monkeypatch):
+    _, _, _, chat = env
+    agent.set_planner(FakePlanner(ToolCall("emergency", {"her_words": "நெஞ்சு வலி"})))
+    monkeypatch.setattr(agent, "warm_reply", lambda *a, **k: "சரிங்க, சொல்லுங்க.")
+    r = chat("இன்னைக்கு வானம் அழகா இருக்கு")
+    assert r["reply"] == "சரிங்க, சொல்லுங்க." and "choices" not in r
