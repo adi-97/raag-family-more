@@ -13,6 +13,7 @@ from app.models.greetings import Greeting, Occasion
 from app.models.todos import Todo
 from app.models.pets import Pet, Plant, Species
 from app.models.voice import VoiceClip
+from app.models.usage import SarvamUsage
 from app.models.closeness import ChatTurn, Conversation, Postcard, Story, TranslationStatus
 from app.models.core import (
     ADULT_ROLES,
@@ -74,5 +75,5 @@ __all__ = [
     "Budget", "ConsentStatus", "Conversation", "DeviceType", "DoneRule", "EventStatus", "Expense", "Family", "FamilySettings",
     "Job", "JobStatus", "Medicine", "Member", "MemberStatus", "Mood", "Need", "NeedStatus", "Notification", "Order",
     "OrderState", "ParentConsent", "Postcard", "Reading", "Reminder", "ReminderEvent", "ReminderKind", "Role", "Shop",
-    "Story", "TranslationStatus", "age_band_for",
+    "SarvamUsage", "Story", "TranslationStatus", "age_band_for",
 ]

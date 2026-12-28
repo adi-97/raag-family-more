@@ -1,3 +1,5 @@
+import hmac
+import os
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -50,6 +52,16 @@ def reset_clock(request: Request):
     _unlocked()
     request.app.state.clock.reset()
     return _clock_out(request)
+
+
+@router.api_route("/v1/cron/tick", methods=["GET", "POST"], include_in_schema=False)
+def cron_tick(request: Request):
+    secret = os.environ.get("CRON_SECRET", "")
+    given = request.headers.get("authorization", "")
+    if len(secret) < 16 or not hmac.compare_digest(given.encode(), f"Bearer {secret}".encode()):
+        raise HTTPException(404, "Not Found")
+    state = request.app.state
+    return run_once(state.factory, state.clock, state.provider, "cron")
 
 
 @demo_router.post("/v1/tick")

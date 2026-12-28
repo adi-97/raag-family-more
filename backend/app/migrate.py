@@ -5,6 +5,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
@@ -35,6 +36,12 @@ def upgrade(engine: Engine, revision: str = "head") -> None:
         if "families" in tables and "alembic_version" not in tables:
             command.stamp(config(connection), _adopted_at(connection))
         command.upgrade(config(connection), revision)
+
+
+def at_head(engine: Engine) -> bool:
+    with engine.connect() as connection:
+        current = set(MigrationContext.configure(connection).get_current_heads())
+    return current == set(ScriptDirectory.from_config(config(None)).get_heads())
 
 
 def revise(message: str) -> None:

@@ -21,6 +21,7 @@ PUBLIC_DEFAULT = 300
 IST = timezone(timedelta(hours=5, minutes=30))
 COOL_OFF_SECONDS = 300
 _budget = {"day": "", "used": 0, "paused_until": 0.0, "told": ""}
+_shared = {"count": None}
 
 
 class SarvamPaused(RuntimeError):
@@ -82,17 +83,39 @@ def _roll_day() -> None:
         _budget.update(day=day, used=0, told="")
 
 
+def share_count(count) -> None:
+    _shared["count"] = count
+
+
+def _caps() -> list[tuple[int, str]]:
+    return [(cap, reason) for cap, reason in ((daily_cap(), "daily_cap"), (public_cap(), "demo_budget")) if cap is not None]
+
+
+def _over_cap(day: str) -> str | None:
+    caps, count = _caps(), _shared["count"]
+    if caps and count is not None:
+        try:
+            used = count(day)
+        except Exception:
+            used = None
+        if used is not None:
+            with _lock:
+                _budget["used"] = used
+            return next((reason for cap, reason in caps if used > cap), None)
+    with _lock:
+        reason = next((reason for cap, reason in caps if _budget["used"] >= cap), None)
+        if reason is None:
+            _budget["used"] += 1
+        return reason
+
+
 def _admit(model: str, op: str) -> None:
     with _lock:
         _roll_day()
-        if time.time() < _budget["paused_until"]:
-            reason = "cooling_off"
-        elif (cap := daily_cap()) is not None and _budget["used"] >= cap:
-            reason = "daily_cap"
-        elif (cap := public_cap()) is not None and _budget["used"] >= cap:
-            reason = "demo_budget"
-        else:
-            _budget["used"] += 1
+        day, paused = _budget["day"], time.time() < _budget["paused_until"]
+    reason = "cooling_off" if paused else _over_cap(day)
+    with _lock:
+        if reason is None:
             _budget["told"] = ""
             return
         tell = _budget["told"] != reason
@@ -122,12 +145,18 @@ def record(model: str, op: str, outcome: str, **fields) -> None:
     entry = {"at": _now(), "model": model, "op": op, "outcome": outcome}
     entry.update({k: _field(k, v) for k, v in fields.items() if v is not None})
     line = json.dumps(entry, ensure_ascii=False, default=str)
+    if str(LOG_FILE) == "-":
+        print(line, flush=True)
+        return
     with _lock:
-        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        if LOG_FILE.exists() and LOG_FILE.stat().st_size > LOG_MAX_BYTES:
-            LOG_FILE.replace(LOG_FILE.with_suffix(".old.log"))
-        with LOG_FILE.open("a", encoding="utf-8") as handle:
-            handle.write(line + "\n")
+        try:
+            LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+            if LOG_FILE.exists() and LOG_FILE.stat().st_size > LOG_MAX_BYTES:
+                LOG_FILE.replace(LOG_FILE.with_suffix(".old.log"))
+            with LOG_FILE.open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+        except OSError:
+            print(line, flush=True)
 
 
 def _note(model: str, op: str, ms: int, ok: bool) -> None:

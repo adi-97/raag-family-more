@@ -8,10 +8,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import DataError
 
-from app import features, sarvam
+from app import features, model_log, sarvam
 from app.api import families, guard, link, sim, system
 from app.db import init_db, make_engine, make_session_factory
 from app.providers import RoutingProvider
+from app.services import usage
 from app.worker import Clock, start_background
 
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
@@ -74,6 +75,8 @@ def create_app(database_url: str | None = None, run_worker: bool | None = None) 
     sarvam.configure()
     db_engine = make_engine(database_url)
     init_db(db_engine)
+    if db_engine.dialect.name != "sqlite":
+        model_log.share_count(usage.counter(db_engine))
     factory = make_session_factory(db_engine)
     clock, provider = Clock(), RoutingProvider()
     if run_worker is None:
