@@ -108,3 +108,18 @@ def test_secrets_and_private_notes_never_ship_to_vercel():
     shipped = {line[2:] for line in ignored if line.startswith("!/")}
     assert shipped <= {"api", "backend", "web", "vercel.json", "requirements.txt", ".python-version", "backend/app", "backend/requirements.txt", "backend/requirements-postgres.txt"}
     assert "**/key.txt" in ignored and "**/.env" in ignored
+
+
+def test_a_database_in_an_env_file_is_never_picked_up_by_accident(tmp_path, monkeypatch):
+    from app import sarvam
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("PGHOST", raising=False)
+    monkeypatch.delenv("RAAG_TEST_FLAG", raising=False)
+    env = tmp_path / ".env"
+    env.write_text("DATABASE_URL=postgresql://x@neon/db\nPGHOST=neon\nRAAG_TEST_FLAG=on\n", encoding="utf-8")
+    sarvam.load_env(env)
+    import os
+
+    assert "DATABASE_URL" not in os.environ and "PGHOST" not in os.environ
+    assert os.environ.pop("RAAG_TEST_FLAG") == "on"
