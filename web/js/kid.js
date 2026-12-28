@@ -3,6 +3,7 @@ import { pick, storedLanguage } from "./languages.js";
 import { KEYED, translated } from "./family/catalog.js";
 import { applyTheme, wearClasses } from "./themes.js";
 import kids from "./family/kids.js";
+import { localize } from "./family/localize.js";
 
 const keyed = (lang) => Object.fromEntries(Object.entries(KEYED).map(([k, en]) => [k, translated(en, lang)]));
 const token = location.pathname.split("/").filter(Boolean)[1] ?? "";
@@ -26,6 +27,7 @@ const ctx = {
   say: (text, vars = {}) => fill(text, { elder: ctx.elderName(), assistant: ctx.prefs().assistant_name || "Sneham", ...vars }),
   tr: (text, vars = {}) => ctx.say(translated(text, ctx.lang), vars),
   count: (n, one, many) => ctx.tr(n === 1 ? one : many, { n }),
+  local: (text) => localize(text, ctx.lang),
   render: () => paint(),
   dress: () => dress(),
   refresh: () => load(),

@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Raag</string>
+    <string name="tagline">Where care sounds like family.</string>
+    <string name="scan_hint">Scan the QR code from the Family Hub (Users &amp; access).</string>
+    <string name="scan">Scan QR code</string>
+    <string name="or_paste">Or paste the link:</string>
+    <string name="save">Save and continue</string>
+    <string name="overlay_hint">For \"Hey Raag\" to open Raag by itself, allow it to display over other apps.</string>
+    <string name="allowed">Allowed ✓</string>
+    <string name="allow">Allow Raag to open by itself</string>
+    <string name="bad_link">That doesn\'t look like a Raag link</string>
+    <string name="scan_failed">Couldn\'t scan. Paste the link instead.</string>
+    <string name="tap_to_talk">Tap to talk to Raag</string>
+    <string name="listening_channel">Listening for \"Hey Raag\"</string>
+    <string name="heard_channel">Raag heard you</string>
+    <string name="say_hey">Say \"Hey Raag\" to talk</string>
 </resources>

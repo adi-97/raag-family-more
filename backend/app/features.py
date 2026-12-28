@@ -70,6 +70,7 @@ ROUTER_MODULES = [
     "app.api.greet",
     "app.api.due_now",
     "app.api.sign_in_ids",
+    "app.api.need_text",
 ]
 
 _loaded: list = []

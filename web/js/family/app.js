@@ -1,6 +1,8 @@
 import { $, AUTH_TOKEN_KEY, api, fill, html, istDate, join, toast, wireMenus } from "../lib.js";
-import { parentWord, pickerOptions, storedLanguage } from "../languages.js";
+import { UI_LANGS, parentWord, pickerOptions, storedLanguage } from "../languages.js";
 import { KEYED, translated } from "./catalog.js";
+import { localize } from "./localize.js";
+import { retellTour } from "../tour.js";
 import { watchReturns } from "./handoff.js";
 import { clock, dayText } from "./ui.js";
 import activity from "./activity.js";
@@ -175,6 +177,16 @@ const ctx = {
   },
   count(n, one, many) {
     return ctx.tr(n === 1 ? one : many, { n });
+  },
+  needTexts: {},
+  free(text) {
+    return ctx.needTexts[ctx.lang]?.byText?.[text] ?? text;
+  },
+  local(text) {
+    return localize(text, ctx.lang, ctx.free);
+  },
+  needText(need) {
+    return ctx.needTexts[ctx.lang]?.byId?.[need.id] ?? need.text;
   },
 };
 ctx.t = keyedStrings(ctx.lang);
@@ -427,6 +439,20 @@ async function load() {
   if (tab.load && (ctx.familyId || tab.allowAnonymous)) {
     ctx.extra[tab.id] = await tab.load(ctx).catch(() => ({}));
   }
+  await loadNeedTexts();
+}
+
+async function loadNeedTexts() {
+  const needs = ctx.data?.orders?.needs ?? [];
+  if (!ctx.familyId || ctx.lang === UI_LANGS[0] || !needs.length) return false;
+  const known = ctx.needTexts[ctx.lang];
+  if (known && needs.every((n) => n.id in known.seen)) return false;
+  const got = await api(`/v1/families/${ctx.familyId}/needs/in/${ctx.lang}`).catch(() => null);
+  if (!got) return false;
+  const byId = got.texts ?? {};
+  const byText = Object.fromEntries(needs.filter((n) => byId[n.id]).map((n) => [n.text, byId[n.id]]));
+  ctx.needTexts[ctx.lang] = { byId, byText, seen: Object.fromEntries(needs.map((n) => [n.id, true])) };
+  return true;
 }
 
 let chain = Promise.resolve();
@@ -577,6 +603,8 @@ function setLanguage(lang) {
   renderSectionBanner();
   renderSectionBar();
   renderPage(true);
+  retellTour(lang);
+  loadNeedTexts().then((changed) => changed && renderPage(true));
 }
 ctx.setLanguage = setLanguage;
 

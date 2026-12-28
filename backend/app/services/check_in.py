@@ -73,6 +73,27 @@ TEXT = {
 }
 
 
+EXPENSE_CATEGORIES = (
+    ("medicine", ("medicine", "tablet", "pill", "pharmacy", "medical", "maathirai", "dawa")),
+    ("groceries", ("vegetable", "vegetables", "grocery", "groceries", "milk", "dosa", "fruit", "fruits", "provision", "rice", "batter")),
+    ("transport", ("auto", "bus", "cab", "taxi", "rickshaw", "temple", "travel")),
+    ("bills", ("bill", "electricity", "water", "gas", "internet", "recharge")),
+)
+
+SPENDING = ("medicine", "groceries", "food", "bills", "transport", "other")
+SPENDING_ALIASES = {"medicines": "medicine", "grocery": "groceries", "bill": "bills"}
+
+
+def spending_kind(category: str | None, note: str = "") -> str | None:
+    key = (category or "").strip().lower()
+    key = SPENDING_ALIASES.get(key, key)
+    if key in SPENDING:
+        return key
+    low = f"{key} {note}".lower()
+    found = next((kind for kind, words in EXPENSE_CATEGORIES if any(w in low for w in words)), None)
+    return found or ("other" if key else None)
+
+
 def _whole(value, low: float, high: float) -> int | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
         return None
@@ -160,7 +181,7 @@ def log_expense(session: Session, call: Call, member: Member, args: dict, now: d
             family_id=call.family_id,
             member_id=member.id,
             amount_paise=amount,
-            category=(_text(args.get("category"), 40) or "").lower() or None,
+            category=spending_kind(_text(args.get("category"), 40), _text(args.get("note"), 300) or ""),
             note=_text(args.get("note"), 300),
             call_id=call.id,
             shared=_shared(call, "expense"),

@@ -23,7 +23,7 @@ function elderStatusCard(ctx, elder, liveCalls) {
   const alertLine = open.length
     ? ctx.count(open.length, "{n} alert open", "{n} alerts open")
     : ctx.tr("No open alerts");
-  const alertDetail = open.length ? open[0].text || ctx.tr("Open Today to see what needs you.") : ctx.tr("Everything looks steady.");
+  const alertDetail = open.length ? ctx.local(open[0].text) || ctx.tr("Open Today to see what needs you.") : ctx.tr("Everything looks steady.");
   const medsLine = meds.length
     ? ctx.tr("{done}/{total} medicines confirmed today", { done: doneMeds, total: meds.length })
     : ctx.tr("No medicines due today");
@@ -94,7 +94,7 @@ function needsYouItems(ctx) {
       icon: "🚨",
       tone: openAlerts.some((a) => a.level === "urgent") ? "bad" : "warn",
       title: ctx.count(openAlerts.length, "{n} alert needs attention", "{n} alerts need attention"),
-      sub: openAlerts[0].text,
+      sub: ctx.local(openAlerts[0].text),
       cta: ctx.tr("Review →"),
     });
   }
@@ -130,7 +130,7 @@ function needsYouItems(ctx) {
       icon: "🛒",
       tone: "warn",
       title: ctx.count(openNeeds.length, "{n} new request from parent", "{n} new requests from parent"),
-      sub: openNeeds.map((n) => n.text).join(" · "),
+      sub: openNeeds.map((n) => ctx.needText(n)).join(" · "),
       cta: ctx.tr("Handle →"),
     });
   }

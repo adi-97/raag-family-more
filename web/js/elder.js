@@ -7,7 +7,7 @@ import { mountHandsFree, repaintHandsFree, tryCommand } from "./elder-handsfree.
 import { playTracks } from "./elder-music.js";
 import { REPLY_ROLES, mountVoiceNotes, playVoice, replyTo } from "./elder-voice.js";
 import { mountHelp } from "./elder-help.js";
-import { helpButton, tour } from "./tour.js";
+import { helpButton, retellTour, tour } from "./tour.js";
 import { ELDER_TOUR } from "./tours.js";
 import { applyTheme, setThemeDefaults } from "./themes.js";
 import { watchCalls } from "./ring.js";
@@ -299,6 +299,7 @@ function setLanguage(lang) {
   state.t = strings(lang);
   localStorage.setItem(LANG_KEY, lang);
   renderChrome();
+  retellTour(lang);
   if (!state.data) return;
   renderContacts();
   renderMessages();

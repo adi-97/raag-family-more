@@ -25,7 +25,7 @@ function chime() {
 
 function show(ctx, alert) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const note = new Notification(`🚨 ${ctx.tr("Urgent")}`, { body: alert.text, tag: `raag-alert-${alert.id}`, icon: "/static/img/favicon.png" });
+  const note = new Notification(`🚨 ${ctx.tr("Urgent")}`, { body: ctx.local(alert.text), tag: `raag-alert-${alert.id}`, icon: "/static/img/favicon.png" });
   note.onclick = () => {
     window.focus();
     note.close();
