@@ -22,6 +22,9 @@ const WORDS = {
   idWait: ["Too many tries. Wait a few minutes and try again.", "பல முறை முயற்சித்தீர்கள். சில நிமிடங்கள் கழித்து மீண்டும் முயலுங்கள்.", "बहुत बार कोशिश हो गई। कुछ मिनट रुककर फिर कोशिश करें।", "വളരെയധികം ശ്രമങ്ങൾ. കുറച്ച് മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.", "অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।", "ઘણા પ્રયાસ થયા. થોડી મિનિટ પછી ફરી પ્રયાસ કરો.", "ತುಂಬಾ ಪ್ರಯತ್ನಗಳು. ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "खूप प्रयत्न झाले. काही मिनिटांनी पुन्हा प्रयत्न करा.", "ବହୁତ ଥର ଚେଷ୍ଟା ହେଲା। କିଛି ମିନିଟ୍ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।", "ਬਹੁਤ ਵਾਰ ਕੋਸ਼ਿਸ਼ ਹੋਈ। ਕੁਝ ਮਿੰਟਾਂ ਬਾਅਦ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।", "చాలా ప్రయత్నాలు. కొన్ని నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి."],
   wrongLogin: ["That email and password don't match.", "அந்த மின்னஞ்சலும் கடவுச்சொல்லும் பொருந்தவில்லை.", "ईमेल और पासवर्ड मेल नहीं खाते।", "ആ ഇമെയിലും പാസ്‌വേഡും പൊരുത്തപ്പെടുന്നില്ല.", "ইমেল আর পাসওয়ার্ড মিলছে না।", "ઇમેઇલ અને પાસવર્ડ મેળ ખાતા નથી.", "ಆ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.", "ईमेल आणि पासवर्ड जुळत नाहीत.", "ଇମେଲ୍ ଓ ପାସୱାର୍ଡ ମେଳ ଖାଉନାହିଁ।", "ਈਮੇਲ ਅਤੇ ਪਾਸਵਰਡ ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ।", "ఆ ఇమెయిల్ మరియు పాస్‌వర్డ్ సరిపోలడం లేదు."],
   demo: ["Try the demo family", "டெமோ குடும்பத்தை முயற்சிக்கவும்", "डेमो परिवार आज़माएँ", "ഡെമോ കുടുംബം പരീക്ഷിക്കുക", "ডেমো পরিবার চেষ্টা করুন", "ડેમો પરિવાર અજમાવો", "ಡೆಮೊ ಕುಟುಂಬ ಪ್ರಯತ್ನಿಸಿ", "डेमो कुटुंब वापरून पाहा", "ଡେମୋ ପରିବାର ଚେଷ୍ଟା କରନ୍ତୁ", "ਡੈਮੋ ਪਰਿਵਾਰ ਅਜ਼ਮਾਓ", "డెమో కుటుంబాన్ని ప్రయత్నించండి"],
+  close: ["Close", "மூடு", "बंद करें", "അടയ്ക്കുക", "বন্ধ করুন", "બંધ કરો", "ಮುಚ್ಚಿ", "बंद करा", "ବନ୍ଦ କରନ୍ତୁ", "ਬੰਦ ਕਰੋ", "మూసివేయండి"],
+  demoTip: ["New here? Open the demo family to see every feature. No sign-up needed.", "புதியவரா? எல்லா அம்சங்களையும் பார்க்க டெமோ குடும்பத்தைத் திறக்கவும். கணக்கு தேவையில்லை.", "पहली बार आए हैं? सारी सुविधाएँ देखने के लिए डेमो परिवार खोलें। खाता ज़रूरी नहीं।", "ആദ്യമായാണോ? എല്ലാ സൗകര്യങ്ങളും കാണാൻ ഡെമോ കുടുംബം തുറക്കൂ. അക്കൗണ്ട് വേണ്ട.", "প্রথমবার এলেন? সব সুবিধা দেখতে ডেমো পরিবার খুলুন। অ্যাকাউন্ট লাগবে না।", "પહેલી વાર આવ્યા છો? બધી સુવિધાઓ જોવા ડેમો પરિવાર ખોલો. ખાતાની જરૂર નથી.", "ಮೊದಲ ಬಾರಿಗೆ ಬಂದಿದ್ದೀರಾ? ಎಲ್ಲಾ ಸೌಲಭ್ಯ ನೋಡಲು ಡೆಮೊ ಕುಟುಂಬ ತೆರೆಯಿರಿ. ಖಾತೆ ಬೇಕಿಲ್ಲ.", "पहिल्यांदा आलात? सर्व सुविधा पाहण्यासाठी डेमो कुटुंब उघडा. खाते लागत नाही.", "ପ୍ରଥମ ଥର ଆସିଛନ୍ତି? ସବୁ ସୁବିଧା ଦେଖିବାକୁ ଡେମୋ ପରିବାର ଖୋଲନ୍ତୁ। ଖାତା ଦରକାର ନାହିଁ।", "ਪਹਿਲੀ ਵਾਰ ਆਏ ਹੋ? ਸਾਰੀਆਂ ਸਹੂਲਤਾਂ ਦੇਖਣ ਲਈ ਡੈਮੋ ਪਰਿਵਾਰ ਖੋਲ੍ਹੋ। ਖਾਤੇ ਦੀ ਲੋੜ ਨਹੀਂ।", "మొదటిసారి వచ్చారా? అన్ని సదుపాయాలు చూడటానికి డెమో కుటుంబాన్ని తెరవండి. ఖాతా అవసరం లేదు."],
+  demoWait: ["Please wait a little. We're running on a free hosting site 😅", "கொஞ்சம் காத்திருங்கள். இலவச ஹோஸ்டிங் தளத்தில் இயக்குகிறோம் 😅", "थोड़ा इंतज़ार करें। हम इसे मुफ़्त होस्टिंग साइट पर चला रहे हैं 😅", "അൽപ്പം കാത്തിരിക്കൂ. ഞങ്ങൾ ഇത് സൗജന്യ ഹോസ്റ്റിംഗ് സൈറ്റിലാണ് പ്രവർത്തിപ്പിക്കുന്നത് 😅", "একটু অপেক্ষা করুন। আমরা এটা বিনামূল্যের হোস্টিং সাইটে চালাচ্ছি 😅", "થોડી રાહ જુઓ. અમે આને મફત હોસ્ટિંગ સાઇટ પર ચલાવીએ છીએ 😅", "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾವು ಇದನ್ನು ಉಚಿತ ಹೋಸ್ಟಿಂಗ್ ಸೈಟ್‌ನಲ್ಲಿ ನಡೆಸುತ್ತಿದ್ದೇವೆ 😅", "थोडं थांबा. आम्ही हे मोफत होस्टिंग साइटवर चालवत आहोत 😅", "ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ। ଆମେ ଏହାକୁ ମାଗଣା ହୋଷ୍ଟିଂ ସାଇଟ୍‌ରେ ଚଲାଉଛୁ 😅", "ਥੋੜ੍ਹਾ ਇੰਤਜ਼ਾਰ ਕਰੋ। ਅਸੀਂ ਇਸਨੂੰ ਮੁਫ਼ਤ ਹੋਸਟਿੰਗ ਸਾਈਟ 'ਤੇ ਚਲਾ ਰਹੇ ਹਾਂ 😅", "కొంచెం వేచి ఉండండి. మేము దీన్ని ఉచిత హోస్టింగ్ సైట్‌లో నడుపుతున్నాము 😅"],
 };
 const LANG = storedLanguage("familyLang");
 const T = localize(WORDS, LANG);
@@ -40,7 +43,7 @@ function signInForm() {
       <p class="home-msg" role="alert" hidden></p>
       <button class="btn primary home-go">${T.go}</button>
       <button class="btn ghost home-switch" type="button" data-mode="register">${T.newHere}</button>
-      ${demo ? html`<button class="btn sm home-demo" type="button" data-demo>✨ ${T.demo}</button>` : ""}
+      ${demo ? html`<button class="btn sm home-demo" type="button" data-demo>✨ ${T.demo}</button><p class="home-wait" role="status"></p>` : ""}
     </form>`;
 }
 
@@ -60,6 +63,18 @@ function registerForm() {
 
 function paint() {
   $("#home-auth").innerHTML = (mode === "login" ? signInForm() : registerForm()).__html;
+}
+
+function paintTip() {
+  $("#home-tip").innerHTML = html`<button class="btn ghost sm" type="button" data-tip-close aria-label="${T.close}">✕</button><p>👋 ${T.demoTip}</p><button class="btn primary" type="button" data-tip-go>✨ ${T.demo}</button>`.__html;
+  $("#home-tip").hidden = !demo;
+}
+
+function demoFromTip() {
+  $("#home-tip").hidden = true;
+  mode = "login";
+  paint();
+  startDemo($("[data-demo]"));
 }
 
 function show(form, text) {
@@ -124,7 +139,9 @@ async function submit(form) {
 }
 
 async function startDemo(button) {
+  const wait = button.parentElement.querySelector(".home-wait");
   button.classList.add("busy");
+  wait.textContent = T.demoWait;
   try {
     const clock = await api("/v1/clock").catch(() => null);
     const day = istDate(clock?.now_ist ?? new Date().toISOString());
@@ -135,6 +152,7 @@ async function startDemo(button) {
     location.assign("/family");
   } catch (err) {
     toast(err.message);
+    wait.textContent = "";
     button.classList.remove("busy");
   }
 }
@@ -162,6 +180,7 @@ async function boot() {
   if (await route()) return;
   demo = Boolean(await api("/v1/clock").catch(() => null));
   paint();
+  paintTip();
 }
 
 $("#home-auth").addEventListener("input", (ev) => {
@@ -175,7 +194,14 @@ $("#home-auth").addEventListener("click", (ev) => {
     return paint();
   }
   const button = ev.target.closest("[data-demo]");
-  if (button) startDemo(button);
+  if (button) {
+    $("#home-tip").hidden = true;
+    startDemo(button);
+  }
+});
+$("#home-tip").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-tip-close]")) $("#home-tip").hidden = true;
+  else if (ev.target.closest("[data-tip-go]")) demoFromTip();
 });
 $("#home-auth").addEventListener("submit", (ev) => {
   const form = ev.target.closest("form");

@@ -11,3 +11,10 @@ body.home { background: linear-gradient(180deg, #eef7f1 0%, var(--bg) 60%); min-
 .home-msg { margin: 0; color: #b3261e; font-weight: 700; }
 .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--brand); }
 .home-demo { justify-self: center; }
+.home-wait { margin: 0; text-align: center; font-weight: 600; color: var(--ink-3); }
+.home-wait:empty { display: none; }
+.home-tip { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 20; width: 280px; display: grid; gap: 10px; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 36px rgb(20 50 35 / 22%); }
+.home-tip[hidden] { display: none; }
+.home-tip p { margin: 0; font-weight: 600; }
+.home-tip [data-tip-close] { justify-self: end; margin: -6px -8px -10px 0; }
+@media (max-width: 1080px) { .home-shell:has(.home-tip:not([hidden])) { padding-bottom: 260px; } }
