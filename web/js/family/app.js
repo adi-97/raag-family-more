@@ -439,7 +439,6 @@ async function load() {
   if (tab.load && (ctx.familyId || tab.allowAnonymous)) {
     ctx.extra[tab.id] = await tab.load(ctx).catch(() => ({}));
   }
-  await loadNeedTexts();
 }
 
 async function loadNeedTexts() {
@@ -470,6 +469,7 @@ function refresh(force = false) {
       renderSectionBar();
       renderPage(force);
       checkUrgent(ctx);
+      loadNeedTexts().then((changed) => changed && renderPage());
     })
     .catch(() => {})
     .finally(() => {
