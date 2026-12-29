@@ -13,7 +13,7 @@
 ![Python](https://img.shields.io/badge/python-3.11%2B-1565c0)
 ![FastAPI](https://img.shields.io/badge/FastAPI-SQLAlchemy-00897b)
 
-🌐 **Live app:** https://raag-family.vercel.app · ▶️ **Demo video:** https://www.youtube.com/watch?v=6CjWBxyihRE · 📸 **Screens:** [below](#screens)
+🌐 **Live app:** https://raag-family.vercel.app · ▶️ **Demo video:** https://www.youtube.com/watch?v=V6v_QMUX5i8 · 📸 **Screens:** [below](#screens)
 
 Raag is the home for everything an Indian family does to look after an ageing parent: her medicines, her health log, the house bills, the monthly budget, the calls, the messages, the festivals, even the pets and the plants. Push notifications get swiped away, so Raag **phones the parent in her own language** instead: it plays a grandchild's voice note, listens to her answer, and makes sure everyday care actually happens. Her children run it all from one calm family app, and the grandchildren get a corner of their own.
 
